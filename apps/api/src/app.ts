@@ -1,0 +1,62 @@
+import express, { Express } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { env } from './config/env.js';
+import { healthRouter } from './routes/health.routes.js';
+import { authRouter } from './routes/auth.routes.js';
+import { businessRouter } from './routes/business.routes.js';
+import { notFoundHandler } from './middleware/not-found.js';
+import { errorHandler } from './middleware/error-handler.js';
+
+export function createApp(): Express {
+  const app = express();
+
+  // Security HTTP headers
+  app.use(helmet());
+
+  // CORS restricted to configured frontend origin
+  app.use(
+    cors({
+      origin: env.WEB_ORIGIN,
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+    })
+  );
+
+  // Parse JSON request bodies
+  app.use(express.json());
+
+  // Parse URL-encoded request bodies
+  app.use(express.urlencoded({ extended: true }));
+
+  // Lightweight development request logger
+  if (env.NODE_ENV === 'development') {
+    app.use((req, res, next) => {
+      const start = Date.now();
+      res.on('finish', () => {
+        const duration = Date.now() - start;
+        console.log(
+          `[HTTP] ${req.method} ${req.originalUrl} ${res.statusCode} (${duration}ms)`
+        );
+      });
+      next();
+    });
+  }
+
+  // API Routes
+  app.use('/api', healthRouter);
+  app.use('/api/auth', authRouter);
+  app.use('/api/businesses', businessRouter);
+
+  // Centralized 404 handler
+  app.use(notFoundHandler);
+
+  // Centralized error handler
+  app.use(errorHandler);
+
+  return app;
+}
+
+export const app = createApp();
+
