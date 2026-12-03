@@ -5,6 +5,7 @@ import { env } from './config/env.js';
 import { healthRouter } from './routes/health.routes.js';
 import { authRouter } from './routes/auth.routes.js';
 import { businessRouter } from './routes/business.routes.js';
+import { warehouseRouter } from './routes/warehouse.routes.js';
 import { notFoundHandler } from './middleware/not-found.js';
 import { errorHandler } from './middleware/error-handler.js';
 
@@ -48,6 +49,7 @@ export function createApp(): Express {
   app.use('/api', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/businesses', businessRouter);
+  app.use('/api/warehouses', warehouseRouter);
 
   // Centralized 404 handler
   app.use(notFoundHandler);

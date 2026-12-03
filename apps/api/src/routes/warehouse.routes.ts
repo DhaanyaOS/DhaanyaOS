@@ -1,0 +1,434 @@
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { requireAuth } from '../middleware/auth.js';
+import { createUserSupabaseClient } from '../lib/supabase.js';
+
+export const warehouseRouter = Router();
+
+const optionalTextField = (maxLen: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(maxLen, `${label} must not exceed ${maxLen} characters`)
+    .optional()
+    .nullable()
+    .transform((val) => (val && val.length > 0 ? val : null));
+
+// Note: warehouseCode is NOT accepted from the client; it is generated atomically in PostgreSQL.
+const warehousePayloadSchema = z.object({
+  name: z
+    .string({ required_error: 'Warehouse name is required.' })
+    .trim()
+    .min(2, 'Warehouse name must be at least 2 characters.')
+    .max(100, 'Warehouse name must not exceed 100 characters.'),
+  address: optionalTextField(250, 'Address'),
+  city: optionalTextField(100, 'City'),
+  state: optionalTextField(100, 'State'),
+  storageFocus: optionalTextField(100, 'Storage focus'),
+});
+
+const uuidSchema = z.string().uuid('Invalid warehouse ID.');
+
+interface WarehouseRow {
+  id: string;
+  business_id: string;
+  warehouse_code: string;
+  name: string;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  storage_focus: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapWarehouse(row: WarehouseRow) {
+  return {
+    id: row.id,
+    businessId: row.business_id,
+    warehouseCode: row.warehouse_code,
+    name: row.name,
+    address: row.address,
+    city: row.city,
+    state: row.state,
+    storageFocus: row.storage_focus ?? null,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/**
+ * Resolves the authenticated user's single unambiguous active business membership.
+ * Returns 409 Conflict if multiple active memberships exist, or 403 if none exist.
+ */
+async function resolveSingleBusinessMembership(
+  token: string,
+  res: Response
+): Promise<{ businessId: string; role: string } | null> {
+  const userClient = createUserSupabaseClient(token);
+
+  const { data: memberships, error } = await userClient
+    .from('business_memberships')
+    .select('id, business_id, role, created_at')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('[Warehouse Route] Membership lookup error:', error);
+    res.status(500).json({
+      success: false,
+      error: {
+        message: error.message || 'Failed to verify business membership.',
+        code: 'MEMBERSHIP_LOOKUP_FAILED',
+      },
+    });
+    return null;
+  }
+
+  if (!memberships || memberships.length === 0) {
+    res.status(403).json({
+      success: false,
+      error: {
+        message: 'No active business membership found. Please complete business onboarding first.',
+        code: 'NO_ACTIVE_BUSINESS',
+      },
+    });
+    return null;
+  }
+
+  if (memberships.length > 1) {
+    res.status(409).json({
+      success: false,
+      error: {
+        message:
+          'Multiple active business memberships found. An unambiguous current business cannot be determined.',
+        code: 'AMBIGUOUS_BUSINESS_MEMBERSHIP',
+      },
+    });
+    return null;
+  }
+
+  return {
+    businessId: memberships[0].business_id,
+    role: memberships[0].role,
+  };
+}
+
+/**
+ * GET /api/warehouses
+ * Returns warehouses belonging to the authenticated user's active business under RLS.
+ */
+warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promise<void> => {
+  const token = req.token;
+  if (!token) {
+    res.status(401).json({
+      success: false,
+      error: {
+        message: 'Authentication token missing.',
+        code: 'UNAUTHORIZED',
+      },
+    });
+    return;
+  }
+
+  try {
+    const membership = await resolveSingleBusinessMembership(token, res);
+    if (!membership) return;
+
+    const userClient = createUserSupabaseClient(token);
+    const { data, error } = await userClient
+      .from('warehouses')
+      .select(
+        'id, business_id, warehouse_code, name, address, city, state, storage_focus, status, created_at, updated_at'
+      )
+      .eq('business_id', membership.businessId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('[Warehouse Route] Error listing warehouses:', error);
+      const statusCode = error.code === '42501' ? 403 : 500;
+      res.status(statusCode).json({
+        success: false,
+        error: {
+          message: error.message || 'Failed to fetch warehouses.',
+          code: error.code || 'FETCH_WAREHOUSES_FAILED',
+        },
+      });
+      return;
+    }
+
+    const warehouses = (data || []).map((row) => mapWarehouse(row as WarehouseRow));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        warehouses,
+        role: membership.role,
+      },
+    });
+  } catch (err) {
+    console.error('[Warehouse Route] Unexpected error listing warehouses:', err);
+    res.status(500).json({
+      success: false,
+      error: {
+        message: 'Internal server error fetching warehouses.',
+        code: 'INTERNAL_ERROR',
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/warehouses
+ * Creates a new warehouse with an atomic, server-generated code (WH-001, WH-002, ...).
+ * Restricted to OWNER and ADMIN memberships via public.create_warehouse RPC.
+ */
+warehouseRouter.post('/', requireAuth, async (req: Request, res: Response): Promise<void> => {
+  const token = req.token;
+  if (!token) {
+    res.status(401).json({
+      success: false,
+      error: {
+        message: 'Authentication token missing.',
+        code: 'UNAUTHORIZED',
+      },
+    });
+    return;
+  }
+
+  const validationResult = warehousePayloadSchema.safeParse(req.body);
+  if (!validationResult.success) {
+    const issue = validationResult.error.issues[0];
+    res.status(400).json({
+      success: false,
+      error: {
+        message: issue?.message || 'Invalid warehouse payload.',
+        code: 'VALIDATION_ERROR',
+        details: validationResult.error.format(),
+      },
+    });
+    return;
+  }
+
+  const { name, address, city, state, storageFocus } = validationResult.data;
+
+  try {
+    const membership = await resolveSingleBusinessMembership(token, res);
+    if (!membership) return;
+
+    const normalizedRole = (membership.role || '').toUpperCase();
+    if (normalizedRole !== 'OWNER' && normalizedRole !== 'ADMIN') {
+      res.status(403).json({
+        success: false,
+        error: {
+          message: 'Only OWNER and ADMIN members can create warehouses.',
+          code: 'FORBIDDEN',
+        },
+      });
+      return;
+    }
+
+    const userClient = createUserSupabaseClient(token);
+    const { data: created, error: rpcError } = await userClient.rpc('create_warehouse', {
+      p_name: name,
+      p_address: address,
+      p_city: city,
+      p_state: state,
+      p_storage_focus: storageFocus,
+    });
+
+    if (rpcError) {
+      console.error('[Warehouse Route] create_warehouse RPC error:', rpcError);
+
+      if (rpcError.code === '21000') {
+        res.status(409).json({
+          success: false,
+          error: {
+            message: rpcError.message || 'Ambiguous business membership.',
+            code: 'AMBIGUOUS_BUSINESS_MEMBERSHIP',
+          },
+        });
+        return;
+      }
+
+      if (rpcError.code === '23505') {
+        res.status(409).json({
+          success: false,
+          error: {
+            message: 'Warehouse code conflict occurred. Please retry.',
+            code: 'DUPLICATE_WAREHOUSE_CODE',
+          },
+        });
+        return;
+      }
+
+      if (rpcError.code === '42501') {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: rpcError.message || 'You do not have permission to create warehouses.',
+            code: 'FORBIDDEN',
+          },
+        });
+        return;
+      }
+
+      res.status(400).json({
+        success: false,
+        error: {
+          message: rpcError.message || 'Failed to create warehouse.',
+          code: rpcError.code || 'WAREHOUSE_CREATION_FAILED',
+        },
+      });
+      return;
+    }
+
+    const row = Array.isArray(created) ? created[0] : created;
+    res.status(201).json({
+      success: true,
+      data: {
+        warehouse: mapWarehouse(row as WarehouseRow),
+      },
+    });
+  } catch (err) {
+    console.error('[Warehouse Route] Unexpected error creating warehouse:', err);
+    res.status(500).json({
+      success: false,
+      error: {
+        message: 'Internal server error creating warehouse.',
+        code: 'INTERNAL_ERROR',
+      },
+    });
+  }
+});
+
+/**
+ * PATCH /api/warehouses/:id
+ * Edits mutable warehouse fields (name, address, city, state, storageFocus) via public.update_warehouse RPC.
+ * Warehouse ID, warehouseCode, and businessId remain strictly immutable.
+ */
+async function handleUpdateWarehouse(req: Request, res: Response): Promise<void> {
+  const token = req.token;
+  if (!token) {
+    res.status(401).json({
+      success: false,
+      error: {
+        message: 'Authentication token missing.',
+        code: 'UNAUTHORIZED',
+      },
+    });
+    return;
+  }
+
+  const idResult = uuidSchema.safeParse(req.params.id);
+  if (!idResult.success) {
+    res.status(400).json({
+      success: false,
+      error: {
+        message: 'Invalid warehouse ID.',
+        code: 'VALIDATION_ERROR',
+      },
+    });
+    return;
+  }
+
+  const validationResult = warehousePayloadSchema.safeParse(req.body);
+  if (!validationResult.success) {
+    const issue = validationResult.error.issues[0];
+    res.status(400).json({
+      success: false,
+      error: {
+        message: issue?.message || 'Invalid warehouse payload.',
+        code: 'VALIDATION_ERROR',
+        details: validationResult.error.format(),
+      },
+    });
+    return;
+  }
+
+  const warehouseId = idResult.data;
+  const { name, address, city, state, storageFocus } = validationResult.data;
+
+  try {
+    const membership = await resolveSingleBusinessMembership(token, res);
+    if (!membership) return;
+
+    const normalizedRole = (membership.role || '').toUpperCase();
+    if (normalizedRole !== 'OWNER' && normalizedRole !== 'ADMIN') {
+      res.status(403).json({
+        success: false,
+        error: {
+          message: 'Only OWNER and ADMIN members can edit warehouses.',
+          code: 'FORBIDDEN',
+        },
+      });
+      return;
+    }
+
+    const userClient = createUserSupabaseClient(token);
+    const { data: updated, error: rpcError } = await userClient.rpc('update_warehouse', {
+      p_warehouse_id: warehouseId,
+      p_name: name,
+      p_address: address,
+      p_city: city,
+      p_state: state,
+      p_storage_focus: storageFocus,
+    });
+
+    if (rpcError) {
+      console.error('[Warehouse Route] update_warehouse RPC error:', rpcError);
+
+      if (rpcError.code === 'P0002') {
+        res.status(404).json({
+          success: false,
+          error: {
+            message: 'Warehouse not found.',
+            code: 'NOT_FOUND',
+          },
+        });
+        return;
+      }
+
+      if (rpcError.code === '42501') {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: rpcError.message || 'You do not have permission to edit this warehouse.',
+            code: 'FORBIDDEN',
+          },
+        });
+        return;
+      }
+
+      res.status(400).json({
+        success: false,
+        error: {
+          message: rpcError.message || 'Failed to update warehouse.',
+          code: rpcError.code || 'WAREHOUSE_UPDATE_FAILED',
+        },
+      });
+      return;
+    }
+
+    const row = Array.isArray(updated) ? updated[0] : updated;
+    res.status(200).json({
+      success: true,
+      data: {
+        warehouse: mapWarehouse(row as WarehouseRow),
+      },
+    });
+  } catch (err) {
+    console.error('[Warehouse Route] Unexpected error updating warehouse:', err);
+    res.status(500).json({
+      success: false,
+      error: {
+        message: 'Internal server error updating warehouse.',
+        code: 'INTERNAL_ERROR',
+      },
+    });
+  }
+}
+
+warehouseRouter.patch('/:id', requireAuth, handleUpdateWarehouse);
+warehouseRouter.put('/:id', requireAuth, handleUpdateWarehouse);

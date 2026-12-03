@@ -1,0 +1,576 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Warehouse as WarehouseIcon,
+  Plus,
+  MapPin,
+  Hash,
+  CheckCircle2,
+  Loader2,
+  AlertTriangle,
+  Building2,
+  X,
+  ArrowRight,
+  Pencil,
+  Package,
+  Info,
+} from 'lucide-react';
+import { useTranslation } from '../../i18n/LanguageContext';
+import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { FormInput } from '../../components/FormInput';
+import {
+  getCurrentBusiness,
+  getWarehouses,
+  createWarehouse,
+  updateWarehouse,
+  BusinessData,
+  Warehouse,
+} from '../../lib/api';
+
+interface WarehouseFormValues {
+  name: string;
+  address: string;
+  city: string;
+  state: string;
+  storageFocus: string;
+}
+
+interface WarehouseFormErrors {
+  name?: string;
+}
+
+export const WarehousesPage: React.FC = () => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [business, setBusiness] = useState<BusinessData | null>(null);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [userRole, setUserRole] = useState<string>('OWNER');
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Shared Create / Edit form state
+  const [showForm, setShowForm] = useState(false);
+  const [editingWarehouse, setEditingWarehouse] = useState<Warehouse | null>(null);
+  const [values, setValues] = useState<WarehouseFormValues>({
+    name: '',
+    address: '',
+    city: '',
+    state: '',
+    storageFocus: '',
+  });
+  const [touchedName, setTouchedName] = useState(false);
+  const [errors, setErrors] = useState<WarehouseFormErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoadError(null);
+      const businessRes = await getCurrentBusiness();
+      if (!businessRes?.hasBusiness || !businessRes.business) {
+        navigate('/onboarding', { replace: true });
+        return;
+      }
+
+      setBusiness(businessRes.business);
+      setUserRole(businessRes.business.role || 'OWNER');
+
+      const warehouseRes = await getWarehouses();
+      setWarehouses(warehouseRes.warehouses || []);
+      if (warehouseRes.role) {
+        setUserRole(warehouseRes.role);
+      }
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : t.auth.genericError);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [navigate, t.auth.genericError]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const canManageWarehouses =
+    userRole.toUpperCase() === 'OWNER' || userRole.toUpperCase() === 'ADMIN';
+
+  const validateForm = (formVals: WarehouseFormValues): WarehouseFormErrors => {
+    const nextErrors: WarehouseFormErrors = {};
+    const trimmedName = formVals.name.trim();
+
+    if (!trimmedName) {
+      nextErrors.name = t.validation.warehouseNameRequired;
+    } else if (trimmedName.length < 2) {
+      nextErrors.name = t.validation.warehouseNameMinLength;
+    }
+
+    return nextErrors;
+  };
+
+  const handleChange = (field: keyof WarehouseFormValues, value: string) => {
+    const updated = { ...values, [field]: value };
+    setValues(updated);
+    setFormError(null);
+
+    if (field === 'name' && touchedName) {
+      setErrors(validateForm(updated));
+    }
+  };
+
+  const resetForm = () => {
+    setValues({
+      name: '',
+      address: '',
+      city: '',
+      state: '',
+      storageFocus: '',
+    });
+    setTouchedName(false);
+    setErrors({});
+    setFormError(null);
+    setEditingWarehouse(null);
+  };
+
+  const openCreateForm = () => {
+    resetForm();
+    setSuccessMessage(null);
+    setShowForm(true);
+  };
+
+  const openEditForm = (warehouse: Warehouse) => {
+    setSuccessMessage(null);
+    setFormError(null);
+    setErrors({});
+    setTouchedName(false);
+    setEditingWarehouse(warehouse);
+    setValues({
+      name: warehouse.name || '',
+      address: warehouse.address || '',
+      city: warehouse.city || '',
+      state: warehouse.state || '',
+      storageFocus: warehouse.storageFocus || '',
+    });
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const closeForm = () => {
+    resetForm();
+    setShowForm(false);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+
+    setTouchedName(true);
+    setFormError(null);
+    setSuccessMessage(null);
+
+    const validationErrors = validateForm(values);
+    setErrors(validationErrors);
+    if (Object.keys(validationErrors).length > 0) {
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    const payload = {
+      name: values.name.trim(),
+      address: values.address.trim() || undefined,
+      city: values.city.trim() || undefined,
+      state: values.state.trim() || undefined,
+      storageFocus: values.storageFocus.trim() || undefined,
+    };
+
+    try {
+      if (editingWarehouse) {
+        await updateWarehouse(editingWarehouse.id, payload);
+        setSuccessMessage(t.warehouses.updateSuccess);
+      } else {
+        await createWarehouse(payload);
+        setSuccessMessage(t.warehouses.createSuccess);
+      }
+
+      closeForm();
+      await loadData();
+    } catch (err) {
+      const apiErr = err as Error & { code?: string; status?: number };
+      if (apiErr.code === 'DUPLICATE_WAREHOUSE_CODE' || apiErr.status === 409) {
+        setFormError(apiErr.message || t.warehouses.duplicateCodeError);
+      } else if (apiErr.code === 'FORBIDDEN' || apiErr.status === 403) {
+        setFormError(t.warehouses.permissionDenied);
+      } else {
+        setFormError(apiErr.message || t.auth.genericError);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const totalCount = warehouses.length;
+  const activeCount = warehouses.filter(
+    (w) => (w.status || '').toUpperCase() === 'ACTIVE'
+  ).length;
+
+  return (
+    <WorkspaceLayout businessName={business?.name}>
+      <div className="space-y-6">
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] tracking-tight flex items-center gap-2.5">
+              <WarehouseIcon className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />
+              <span>{t.warehouses.pageTitle}</span>
+            </h1>
+            <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+              {t.warehouses.pageSubtitle}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {!isLoading && (
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-[#202B36] dark:text-[#F3F4F6]">
+                  {t.warehouses.totalLabel}: {totalCount}
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+                  {t.warehouses.activeLabel}: {activeCount}
+                </span>
+              </div>
+            )}
+
+            {canManageWarehouses && !isLoading && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (showForm) {
+                    closeForm();
+                  } else {
+                    openCreateForm();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40"
+              >
+                {showForm ? (
+                  <>
+                    <X className="w-4 h-4" />
+                    <span>{t.warehouses.cancelButton}</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-4 h-4" />
+                    <span>{t.warehouses.addWarehouse}</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Success Alert */}
+        {successMessage && (
+          <div
+            className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-3"
+            role="status"
+          >
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="font-semibold">{successMessage}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSuccessMessage(null)}
+              className="text-emerald-700 dark:text-emerald-300 hover:opacity-75"
+              aria-label="Dismiss"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Load Error Alert */}
+        {loadError && (
+          <div
+            className="p-4 rounded-xl bg-red-50/80 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs sm:text-sm text-red-700 dark:text-red-300 flex items-start gap-3"
+            role="alert"
+          >
+            <AlertTriangle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+            <span>{loadError}</span>
+          </div>
+        )}
+
+        {/* Shared Create / Edit Warehouse Form */}
+        {showForm && canManageWarehouses && (
+          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200">
+            <div className="flex items-start justify-between gap-4 mb-5">
+              <div>
+                <h2 className="text-lg sm:text-xl font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                  {editingWarehouse ? t.warehouses.editFormTitle : t.warehouses.formTitle}
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                  {editingWarehouse ? t.warehouses.editFormSubtitle : t.warehouses.formSubtitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeForm}
+                className="p-1.5 rounded-lg text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334]"
+                aria-label={t.warehouses.cancelButton}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Read-only code badge (when editing) or auto-code notice (when creating) */}
+            {editingWarehouse ? (
+              <div className="mb-5 p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between gap-3">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]">
+                  {t.warehouses.codeInputLabel}
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-xs font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                  <Hash className="w-3.5 h-3.5" />
+                  <span>{editingWarehouse.warehouseCode}</span>
+                </span>
+              </div>
+            ) : (
+              <div className="mb-5 p-3.5 rounded-xl bg-blue-50/70 dark:bg-sky-950/30 border border-blue-100 dark:border-sky-900/40 text-xs text-[#15548A] dark:text-sky-300 flex items-center gap-2.5">
+                <Info className="w-4 h-4 text-[#258DB1] shrink-0" />
+                <span>{t.warehouses.autoCodeNotice}</span>
+              </div>
+            )}
+
+            {formError && (
+              <div
+                className="mb-5 p-4 rounded-xl bg-red-50/80 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 flex items-start gap-3"
+                role="alert"
+              >
+                <AlertTriangle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                <span className="font-semibold">{formError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormInput
+                  id="warehouse-name-input"
+                  label={t.warehouses.nameLabel}
+                  type="text"
+                  value={values.name}
+                  disabled={isSubmitting}
+                  placeholder={t.warehouses.namePlaceholder}
+                  error={touchedName ? errors.name : undefined}
+                  onChange={(e) => handleChange('name', e.target.value)}
+                  onBlur={() => {
+                    setTouchedName(true);
+                    setErrors(validateForm(values));
+                  }}
+                  leftIcon={<Building2 className="w-4 h-4" />}
+                />
+
+                <FormInput
+                  id="warehouse-storage-focus-input"
+                  label={t.warehouses.storageFocusLabel}
+                  type="text"
+                  value={values.storageFocus}
+                  disabled={isSubmitting}
+                  placeholder={t.warehouses.storageFocusPlaceholder}
+                  onChange={(e) => handleChange('storageFocus', e.target.value)}
+                  leftIcon={<Package className="w-4 h-4" />}
+                />
+              </div>
+
+              <FormInput
+                id="warehouse-address-input"
+                label={t.warehouses.addressInputLabel}
+                type="text"
+                value={values.address}
+                disabled={isSubmitting}
+                placeholder={t.warehouses.addressPlaceholder}
+                onChange={(e) => handleChange('address', e.target.value)}
+                leftIcon={<MapPin className="w-4 h-4" />}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormInput
+                  id="warehouse-city-input"
+                  label={t.warehouses.cityLabel}
+                  type="text"
+                  value={values.city}
+                  disabled={isSubmitting}
+                  placeholder={t.warehouses.cityPlaceholder}
+                  onChange={(e) => handleChange('city', e.target.value)}
+                />
+
+                <FormInput
+                  id="warehouse-state-input"
+                  label={t.warehouses.stateLabel}
+                  type="text"
+                  value={values.state}
+                  disabled={isSubmitting}
+                  placeholder={t.warehouses.statePlaceholder}
+                  onChange={(e) => handleChange('state', e.target.value)}
+                />
+              </div>
+
+              <div className="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={closeForm}
+                  className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#1F2937] transition-colors disabled:opacity-50"
+                >
+                  {t.warehouses.cancelButton}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed group"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>
+                        {editingWarehouse ? t.warehouses.savingChanges : t.warehouses.submitting}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        {editingWarehouse ? t.warehouses.saveChanges : t.warehouses.submitButton}
+                      </span>
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Warehouse List / Loading / Empty State */}
+        {isLoading ? (
+          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs flex flex-col items-center justify-center gap-4">
+            <Loader2 className="w-9 h-9 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
+            <p className="text-sm font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+              {t.warehouses.loadingList}
+            </p>
+          </div>
+        ) : warehouses.length === 0 ? (
+          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#258DB1]/20 flex items-center justify-center text-[#15548A] dark:text-[#38BDF8]">
+              <WarehouseIcon className="w-7 h-7" />
+            </div>
+            <div className="max-w-md space-y-1.5">
+              <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                {t.warehouses.emptyTitle}
+              </h2>
+              <p className="text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                {t.warehouses.emptyDesc}
+              </p>
+            </div>
+            {canManageWarehouses && !showForm && (
+              <button
+                type="button"
+                onClick={openCreateForm}
+                className="mt-2 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{t.warehouses.addWarehouse}</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {warehouses.map((warehouse) => {
+              const isActive = (warehouse.status || '').toUpperCase() === 'ACTIVE';
+              const locationParts = [warehouse.city, warehouse.state].filter(Boolean);
+              const locationText =
+                locationParts.length > 0 ? locationParts.join(', ') : t.warehouses.noLocation;
+
+              return (
+                <div
+                  key={warehouse.id}
+                  className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4 transition-colors duration-200"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                          <Hash className="w-3 h-3" />
+                          <span>{warehouse.warehouseCode}</span>
+                        </span>
+
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                            isActive
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isActive ? 'bg-emerald-500' : 'bg-slate-400'
+                            }`}
+                          />
+                          <span>
+                            {isActive
+                              ? t.warehouses.statusActive
+                              : warehouse.status || t.warehouses.statusInactive}
+                          </span>
+                        </span>
+                      </div>
+
+                      <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] truncate pt-0.5">
+                        {warehouse.name}
+                      </h3>
+                    </div>
+
+                    {canManageWarehouses && (
+                      <button
+                        type="button"
+                        onClick={() => openEditForm(warehouse)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8] hover:text-[#15548A] dark:hover:text-[#38BDF8] transition-colors shrink-0"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>{t.warehouses.editWarehouse}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Storage Focus Tag */}
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-amber-900 dark:text-amber-200 font-medium">
+                      <Package className="w-3.5 h-3.5 text-[#F4B51B]" />
+                      <span>
+                        {warehouse.storageFocus || t.warehouses.generalStorage}
+                      </span>
+                    </span>
+                  </div>
+
+                  {/* Location & Address */}
+                  <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] space-y-1.5 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                    <div className="flex items-center gap-2">
+                      <MapPin className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
+                      <span className="font-medium text-[#202B36] dark:text-[#F3F4F6]">
+                        {locationText}
+                      </span>
+                    </div>
+                    {warehouse.address && (
+                      <p className="pl-5.5 text-[11px] leading-relaxed break-words">
+                        {warehouse.address}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </WorkspaceLayout>
+  );
+};

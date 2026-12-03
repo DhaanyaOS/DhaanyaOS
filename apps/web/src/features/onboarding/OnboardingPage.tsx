@@ -26,7 +26,7 @@ import {
 
 export const OnboardingPage: React.FC = () => {
   const { signOut } = useAuth();
-  const { t, language } = useTranslation();
+  const { t, language, refreshLanguagePreference } = useTranslation();
   const navigate = useNavigate();
 
   // Pre-check: Does user already have an active business?
@@ -122,6 +122,8 @@ export const OnboardingPage: React.FC = () => {
         businessType,
         defaultLanguage,
       });
+
+      await refreshLanguagePreference();
 
       // Navigate to dashboard workspace shell upon successful creation
       navigate('/dashboard', { replace: true });

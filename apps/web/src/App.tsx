@@ -7,6 +7,7 @@ import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { AuthenticatedPlaceholder } from './features/dashboard/AuthenticatedPlaceholder';
 import { OnboardingPage } from './features/onboarding/OnboardingPage';
+import { WarehousesPage } from './features/warehouses/WarehousesPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -19,8 +20,8 @@ const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
 export const App: React.FC = () => {
   return (
     <ThemeProvider>
-      <LanguageProvider>
-        <AuthProvider>
+      <AuthProvider>
+        <LanguageProvider>
           <Routes>
             <Route
               path="/login"
@@ -54,11 +55,19 @@ export const App: React.FC = () => {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/warehouses"
+              element={
+                <ProtectedRoute>
+                  <WarehousesPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </AuthProvider>
-      </LanguageProvider>
+        </LanguageProvider>
+      </AuthProvider>
     </ThemeProvider>
   );
 };
