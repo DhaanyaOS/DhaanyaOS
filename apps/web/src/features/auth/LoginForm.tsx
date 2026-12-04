@@ -1,35 +1,61 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Mail, Lock, Eye, EyeOff, Loader2, Info, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Mail, Phone, Lock, Eye, EyeOff, Loader2, Info, AlertTriangle, ArrowRight } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { FormInput } from '../../components/FormInput';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { validateLoginForm, FormErrors } from '../../lib/validation';
+import { buildEmployeeAuthEmail, isValidMobileNumber } from '../../lib/phoneAuth';
 
 export const LoginForm: React.FC = () => {
   const { t } = useTranslation();
   const { signIn, isConfigured } = useAuth();
   const navigate = useNavigate();
 
+  const [loginMode, setLoginMode] = useState<'email' | 'phone'>('email');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [touched, setTouched] = useState<{ email?: boolean; password?: boolean }>({});
+  const [errors, setErrors] = useState<FormErrors & { phone?: string }>({});
+  const [touched, setTouched] = useState<{ email?: boolean; phone?: boolean; password?: boolean }>({});
   const [isLoading, setIsLoading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showForgotNotice, setShowForgotNotice] = useState(false);
 
+  const validatePhoneLogin = (rawPhone: string, rawPassword: string) => {
+    const next: { phone?: string; password?: string } = {};
+    if (!rawPhone.trim()) {
+      next.phone = t.validation.phoneRequired;
+    } else if (!isValidMobileNumber(rawPhone)) {
+      next.phone = t.validation.phoneInvalid;
+    }
+    if (!rawPassword) {
+      next.password = t.validation.passwordRequired;
+    } else if (rawPassword.length < 6) {
+      next.password = t.validation.passwordMinLength;
+    }
+    return next;
+  };
+
   // Validate field on blur
-  const handleBlur = (field: 'email' | 'password') => {
+  const handleBlur = (field: 'email' | 'phone' | 'password') => {
     setTouched((prev) => ({ ...prev, [field]: true }));
-    const currentErrors = validateLoginForm({ email, password }, t);
-    setErrors((prev) => ({
-      ...prev,
-      [field]: currentErrors[field],
-    }));
+    if (loginMode === 'phone') {
+      const currentErrors = validatePhoneLogin(phone, password);
+      setErrors((prev) => ({
+        ...prev,
+        [field]: currentErrors[field as 'phone' | 'password'],
+      }));
+    } else {
+      const currentErrors = validateLoginForm({ email, password }, t);
+      setErrors((prev) => ({
+        ...prev,
+        [field]: currentErrors[field as 'email' | 'password'],
+      }));
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -38,11 +64,14 @@ export const LoginForm: React.FC = () => {
     // Prevent duplicate submissions
     if (isLoading) return;
 
-    setTouched({ email: true, password: true });
+    setTouched({ email: true, phone: true, password: true });
     setShowForgotNotice(false);
     setServerError(null);
 
-    const validationErrors = validateLoginForm({ email, password }, t);
+    const validationErrors =
+      loginMode === 'phone'
+        ? validatePhoneLogin(phone, password)
+        : validateLoginForm({ email, password }, t);
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) {
@@ -57,7 +86,9 @@ export const LoginForm: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const { error } = await signIn(email, password);
+      const identifier =
+        loginMode === 'phone' ? buildEmployeeAuthEmail(phone) : email;
+      const { error } = await signIn(identifier, password);
 
       if (error) {
         setIsLoading(false);
@@ -68,7 +99,11 @@ export const LoginForm: React.FC = () => {
           errMsg.toLowerCase().includes('invalid_grant') ||
           errMsg.toLowerCase().includes('invalid credentials')
         ) {
-          setServerError(t.auth.invalidCredentials);
+          setServerError(
+            loginMode === 'phone'
+              ? t.auth.invalidPhoneCredentials
+              : t.auth.invalidCredentials
+          );
         } else if (errMsg === 'SUPABASE_NOT_CONFIGURED') {
           setServerError(t.auth.configMissing);
         } else {
@@ -77,7 +112,7 @@ export const LoginForm: React.FC = () => {
         return;
       }
 
-      // Successful login: navigate to authenticated dashboard
+      // Successful login: navigate to authenticated dashboard (redirects employees to /employee-home)
       setIsLoading(false);
       navigate('/dashboard', { replace: true });
     } catch {
@@ -148,29 +183,88 @@ export const LoginForm: React.FC = () => {
 
         {/* Form */}
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <FormInput
-            id="email-input"
-            label={t.auth.emailLabel}
-            type="email"
-            autoComplete="email"
-            value={email}
-            disabled={isLoading}
-            placeholder={t.auth.emailPlaceholder}
-            error={touched.email ? errors.email : undefined}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              setServerError(null);
-              if (touched.email) {
-                const currentErrors = validateLoginForm(
-                  { email: e.target.value, password },
-                  t
-                );
-                setErrors((prev) => ({ ...prev, email: currentErrors.email }));
-              }
-            }}
-            onBlur={() => handleBlur('email')}
-            leftIcon={<Mail className="w-4 h-4" />}
-          />
+          {/* Email vs Mobile Number Toggle */}
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
+            <button
+              type="button"
+              onClick={() => {
+                setLoginMode('email');
+                setErrors({});
+                setServerError(null);
+              }}
+              className={`py-1.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                loginMode === 'email'
+                  ? 'bg-white dark:bg-[#1F2937] text-[#15548A] dark:text-[#38BDF8] shadow-2xs'
+                  : 'text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6]'
+              }`}
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>{t.auth.loginModeEmail}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLoginMode('phone');
+                setErrors({});
+                setServerError(null);
+              }}
+              className={`py-1.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                loginMode === 'phone'
+                  ? 'bg-white dark:bg-[#1F2937] text-[#15548A] dark:text-[#38BDF8] shadow-2xs'
+                  : 'text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6]'
+              }`}
+            >
+              <Phone className="w-3.5 h-3.5" />
+              <span>{t.auth.loginModePhone}</span>
+            </button>
+          </div>
+
+          {loginMode === 'email' ? (
+            <FormInput
+              id="email-input"
+              label={t.auth.emailLabel}
+              type="email"
+              autoComplete="email"
+              value={email}
+              disabled={isLoading}
+              placeholder={t.auth.emailPlaceholder}
+              error={touched.email ? errors.email : undefined}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setServerError(null);
+                if (touched.email) {
+                  const currentErrors = validateLoginForm(
+                    { email: e.target.value, password },
+                    t
+                  );
+                  setErrors((prev) => ({ ...prev, email: currentErrors.email }));
+                }
+              }}
+              onBlur={() => handleBlur('email')}
+              leftIcon={<Mail className="w-4 h-4" />}
+            />
+          ) : (
+            <FormInput
+              id="phone-input"
+              label={t.auth.phoneLabel}
+              type="tel"
+              autoComplete="tel"
+              value={phone}
+              disabled={isLoading}
+              placeholder={t.auth.phonePlaceholder}
+              error={touched.phone ? errors.phone : undefined}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                setServerError(null);
+                if (touched.phone) {
+                  const currentErrors = validatePhoneLogin(e.target.value, password);
+                  setErrors((prev) => ({ ...prev, phone: currentErrors.phone }));
+                }
+              }}
+              onBlur={() => handleBlur('phone')}
+              leftIcon={<Phone className="w-4 h-4" />}
+            />
+          )}
 
           <FormInput
             id="password-input"

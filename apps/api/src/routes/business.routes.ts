@@ -31,7 +31,8 @@ const createBusinessSchema = z.object({
  */
 businessRouter.post('/', requireAuth, async (req: Request, res: Response): Promise<void> => {
   const token = req.token;
-  if (!token) {
+  const userId = req.user?.id;
+  if (!token || !userId) {
     res.status(401).json({
       success: false,
       error: {
@@ -67,6 +68,8 @@ businessRouter.post('/', requireAuth, async (req: Request, res: Response): Promi
     const { data: existingMemberships, error: checkError } = await userClient
       .from('business_memberships')
       .select('id, business_id, role')
+      .eq('user_id', userId)
+      .eq('status', 'ACTIVE')
       .limit(1);
 
     if (checkError) {
@@ -136,7 +139,8 @@ businessRouter.post('/', requireAuth, async (req: Request, res: Response): Promi
  */
 async function fetchCurrentBusiness(req: Request, res: Response): Promise<void> {
   const token = req.token;
-  if (!token) {
+  const userId = req.user?.id;
+  if (!token || !userId) {
     res.status(401).json({
       success: false,
       error: {
@@ -152,7 +156,9 @@ async function fetchCurrentBusiness(req: Request, res: Response): Promise<void> 
   try {
     const { data: memberships, error: membershipError } = await userClient
       .from('business_memberships')
-      .select('id, business_id, role, created_at')
+      .select('id, business_id, role, status, employee_code, created_at')
+      .eq('user_id', userId)
+      .eq('status', 'ACTIVE')
       .order('created_at', { ascending: false });
 
     if (membershipError) {
@@ -173,6 +179,18 @@ async function fetchCurrentBusiness(req: Request, res: Response): Promise<void> 
         data: {
           hasBusiness: false,
           business: null,
+        },
+      });
+      return;
+    }
+
+    if (memberships.length > 1) {
+      res.status(409).json({
+        success: false,
+        error: {
+          message:
+            'Multiple active business memberships found. An unambiguous current business cannot be determined.',
+          code: 'AMBIGUOUS_BUSINESS_MEMBERSHIP',
         },
       });
       return;
@@ -217,7 +235,8 @@ async function fetchCurrentBusiness(req: Request, res: Response): Promise<void> 
           name: business.name,
           businessType: business.business_type,
           defaultLanguage: business.default_language,
-          role: activeMembership.role || 'OWNER',
+          role: activeMembership.role,
+          employeeCode: activeMembership.employee_code ?? null,
         },
       },
     });

@@ -8,6 +8,9 @@ import { RegisterPage } from './features/auth/RegisterPage';
 import { AuthenticatedPlaceholder } from './features/dashboard/AuthenticatedPlaceholder';
 import { OnboardingPage } from './features/onboarding/OnboardingPage';
 import { WarehousesPage } from './features/warehouses/WarehousesPage';
+import { EmployeesPage } from './features/employees/EmployeesPage';
+import { EmployeeLandingPage } from './features/employees/EmployeeLandingPage';
+import { AcceptInvitationPage } from './features/invitations/AcceptInvitationPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -39,6 +42,15 @@ export const App: React.FC = () => {
                 </PublicOnlyRoute>
               }
             />
+            <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+            <Route
+              path="/employee-home"
+              element={
+                <ProtectedRoute>
+                  <EmployeeLandingPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/onboarding"
               element={
@@ -60,6 +72,14 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <WarehousesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/employees"
+              element={
+                <ProtectedRoute>
+                  <EmployeesPage />
                 </ProtectedRoute>
               }
             />

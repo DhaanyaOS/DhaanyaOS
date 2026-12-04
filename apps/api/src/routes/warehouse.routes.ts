@@ -65,13 +65,16 @@ function mapWarehouse(row: WarehouseRow) {
  */
 async function resolveSingleBusinessMembership(
   token: string,
+  userId: string,
   res: Response
 ): Promise<{ businessId: string; role: string } | null> {
   const userClient = createUserSupabaseClient(token);
 
   const { data: memberships, error } = await userClient
     .from('business_memberships')
-    .select('id, business_id, role, created_at')
+    .select('id, business_id, role, status, created_at')
+    .eq('user_id', userId)
+    .eq('status', 'ACTIVE')
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -121,7 +124,8 @@ async function resolveSingleBusinessMembership(
  */
 warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promise<void> => {
   const token = req.token;
-  if (!token) {
+  const userId = req.user?.id;
+  if (!token || !userId) {
     res.status(401).json({
       success: false,
       error: {
@@ -133,7 +137,7 @@ warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promi
   }
 
   try {
-    const membership = await resolveSingleBusinessMembership(token, res);
+    const membership = await resolveSingleBusinessMembership(token, userId, res);
     if (!membership) return;
 
     const userClient = createUserSupabaseClient(token);
@@ -186,7 +190,8 @@ warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promi
  */
 warehouseRouter.post('/', requireAuth, async (req: Request, res: Response): Promise<void> => {
   const token = req.token;
-  if (!token) {
+  const userId = req.user?.id;
+  if (!token || !userId) {
     res.status(401).json({
       success: false,
       error: {
@@ -214,7 +219,7 @@ warehouseRouter.post('/', requireAuth, async (req: Request, res: Response): Prom
   const { name, address, city, state, storageFocus } = validationResult.data;
 
   try {
-    const membership = await resolveSingleBusinessMembership(token, res);
+    const membership = await resolveSingleBusinessMembership(token, userId, res);
     if (!membership) return;
 
     const normalizedRole = (membership.role || '').toUpperCase();
@@ -310,7 +315,8 @@ warehouseRouter.post('/', requireAuth, async (req: Request, res: Response): Prom
  */
 async function handleUpdateWarehouse(req: Request, res: Response): Promise<void> {
   const token = req.token;
-  if (!token) {
+  const userId = req.user?.id;
+  if (!token || !userId) {
     res.status(401).json({
       success: false,
       error: {
@@ -351,7 +357,7 @@ async function handleUpdateWarehouse(req: Request, res: Response): Promise<void>
   const { name, address, city, state, storageFocus } = validationResult.data;
 
   try {
-    const membership = await resolveSingleBusinessMembership(token, res);
+    const membership = await resolveSingleBusinessMembership(token, userId, res);
     if (!membership) return;
 
     const normalizedRole = (membership.role || '').toUpperCase();

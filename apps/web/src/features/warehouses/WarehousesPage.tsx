@@ -75,7 +75,13 @@ export const WarehousesPage: React.FC = () => {
       }
 
       setBusiness(businessRes.business);
-      setUserRole(businessRes.business.role || 'OWNER');
+      const role = (businessRes.business.role || '').toUpperCase();
+      if (role === 'EMPLOYEE' || (role !== 'OWNER' && role !== 'ADMIN')) {
+        navigate('/employee-home', { replace: true });
+        return;
+      }
+
+      setUserRole(role);
 
       const warehouseRes = await getWarehouses();
       setWarehouses(warehouseRes.warehouses || []);

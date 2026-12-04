@@ -43,3 +43,20 @@ export function createUserSupabaseClient(token: string): SupabaseClient {
     },
   });
 }
+
+/**
+ * Server-side Supabase admin client using the service-role key.
+ * Bypasses RLS — use strictly on the backend for privileged operations
+ * (such as storing invitation token hashes) and never expose to the frontend.
+ */
+export const supabaseAdmin: SupabaseClient = createClient(
+  cleanedUrl,
+  env.SUPABASE_SERVICE_ROLE_KEY.trim(),
+  {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  }
+);

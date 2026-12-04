@@ -26,6 +26,10 @@ const envSchema = z.object({
     .string()
     .min(1, 'SUPABASE_ANON_KEY is required')
     .default('placeholder-anon-key'),
+  SUPABASE_SERVICE_ROLE_KEY: z
+    .string({ required_error: 'SUPABASE_SERVICE_ROLE_KEY is required' })
+    .trim()
+    .min(1, 'SUPABASE_SERVICE_ROLE_KEY is required'),
 });
 
 const parsed = envSchema.safeParse(process.env);

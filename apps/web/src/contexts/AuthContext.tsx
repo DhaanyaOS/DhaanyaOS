@@ -85,10 +85,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
+
+      if (!error && data.session) {
+        setSession(data.session);
+        setUser(data.session.user);
+      }
 
       return { error };
     } catch (err) {

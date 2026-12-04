@@ -32,14 +32,30 @@ export const AuthenticatedPlaceholder: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
+    setIsLoading(true);
+    setBusiness(null);
+    setWarehouses([]);
+    setError(null);
 
     async function loadBusinessData() {
+      if (!user?.id) return;
       try {
         const result = await getCurrentBusiness();
         if (!isMounted) return;
 
         if (!result?.hasBusiness || !result.business) {
           navigate('/onboarding', { replace: true });
+          return;
+        }
+
+        const role = (result.business.role || '').toUpperCase();
+        if (role === 'EMPLOYEE') {
+          navigate('/employee-home', { replace: true });
+          return;
+        }
+
+        if (role !== 'OWNER' && role !== 'ADMIN') {
+          setError('Insufficient permissions for workspace overview.');
           return;
         }
 
@@ -73,7 +89,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [navigate]);
+  }, [navigate, user?.id]);
 
   const getBusinessTypeIcon = (type?: string) => {
     switch (type) {

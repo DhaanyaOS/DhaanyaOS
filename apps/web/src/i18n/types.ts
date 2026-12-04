@@ -55,6 +55,11 @@ export interface TranslationSchema {
     emailVerificationCheckInbox: string;
     userAlreadyRegistered: string;
     rateLimitExceeded: string;
+    loginModeEmail: string;
+    loginModePhone: string;
+    phoneLabel: string;
+    phonePlaceholder: string;
+    invalidPhoneCredentials: string;
   };
   dashboard: {
     title: string;
@@ -82,6 +87,7 @@ export interface TranslationSchema {
     loadingBusiness: string;
     navOverview: string;
     navWarehouses: string;
+    navEmployees: string;
     totalWarehouses: string;
     activeWarehouses: string;
     manageWarehouses: string;
@@ -139,6 +145,68 @@ export interface TranslationSchema {
     storageFocusBadge: string;
     generalStorage: string;
   };
+  employees: {
+    pageTitle: string;
+    pageSubtitle: string;
+    addEmployee: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    loadingPage: string;
+    onlyOwnerAdminNote: string;
+    dialogTitle: string;
+    dialogSubtitle: string;
+    fullNameLabel: string;
+    fullNamePlaceholder: string;
+    phoneLabel: string;
+    phonePlaceholder: string;
+    roleBadgeLabel: string;
+    roleEmployee: string;
+    cancelButton: string;
+    sendButton: string;
+    sending: string;
+    successTitle: string;
+    successSubtitle: string;
+    employeeNameLabel: string;
+    expiresAtLabel: string;
+    invitationLinkLabel: string;
+    copyLink: string;
+    copiedLink: string;
+    shareWhatsApp: string;
+    doneButton: string;
+    duplicatePhoneError: string;
+    permissionDenied: string;
+    unauthorizedError: string;
+  };
+  acceptInvitation: {
+    title: string;
+    subtitle: string;
+    verifying: string;
+    invalidTitle: string;
+    invalidDesc: string;
+    businessLabel: string;
+    employeeLabel: string;
+    phoneLabel: string;
+    phoneLockedNote: string;
+    phonePlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    confirmPasswordLabel: string;
+    confirmPasswordPlaceholder: string;
+    acceptButton: string;
+    accepting: string;
+    backToLogin: string;
+    alreadySignedInWarning: string;
+  };
+  employeeHome: {
+    badge: string;
+    welcomeTitle: string;
+    welcomeSubtitle: string;
+    businessNameLabel: string;
+    employeeCodeLabel: string;
+    roleLabel: string;
+    pendingWarehouseTitle: string;
+    pendingWarehouseDesc: string;
+  };
   onboarding: {
     welcome: string;
     ownerRegistered: string;
@@ -179,6 +247,10 @@ export interface TranslationSchema {
     warehouseNameRequired: string;
     warehouseNameMinLength: string;
     warehouseCodeRequired: string;
+    employeeNameRequired: string;
+    employeeNameMinLength: string;
+    phoneRequired: string;
+    phoneInvalid: string;
   };
   footer: {
     copyright: string;

@@ -9,6 +9,7 @@ export interface BusinessData {
   businessType: BusinessType;
   defaultLanguage: BusinessLanguage;
   role: string;
+  employeeCode?: string | null;
 }
 
 export interface BusinessStatusResponse {
@@ -36,6 +37,44 @@ export interface WarehousePayload {
   city?: string;
   state?: string;
   storageFocus?: string;
+}
+
+export interface CreateEmployeeInvitationPayload {
+  fullName: string;
+  phone?: string;
+}
+
+export interface EmployeeInvitationResult {
+  invitationId: string;
+  fullName: string;
+  invitedRole: 'EMPLOYEE';
+  employeeCode: string | null;
+  expiresAt: string;
+  invitationUrl: string;
+  whatsappUrl: string;
+}
+
+export interface VerifyInvitationResult {
+  fullName: string;
+  businessName: string;
+  invitedRole: 'EMPLOYEE';
+  expiresAt: string;
+  hasPhone: boolean;
+  phone: string | null;
+}
+
+export interface AcceptInvitationPayload {
+  token: string;
+  password: string;
+  phone?: string;
+}
+
+export interface AcceptInvitationResult {
+  fullName: string;
+  businessName: string;
+  employeeCode: string | null;
+  phone: string;
+  authEmail: string;
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
@@ -198,5 +237,82 @@ export async function saveUserLanguagePreference(preferredLanguage: BusinessLang
     const json = await res.json().catch(() => ({}));
     throw new Error(json?.error?.message || `Failed to save language preference: HTTP ${res.status}`);
   }
+}
+
+/**
+ * Create a pending EMPLOYEE invitation (OWNER or ADMIN only)
+ */
+export async function createEmployeeInvitation(
+  payload: CreateEmployeeInvitationPayload
+): Promise<EmployeeInvitationResult> {
+  const res = await fetchWithAuth('/api/invitations', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
+  const json = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to send employee invitation: HTTP ${res.status}`
+    ) as Error & {
+      code?: string;
+      status?: number;
+    };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return json.data;
+}
+
+/**
+ * Verify a public employee invitation token before acceptance
+ */
+export async function verifyEmployeeInvitation(token: string): Promise<VerifyInvitationResult> {
+  const url = `${API_BASE_URL}/api/invitations/verify?token=${encodeURIComponent(token)}`;
+  const res = await fetch(url, {
+    method: 'GET',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to verify invitation: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return json.data;
+}
+
+/**
+ * Accept a single-use employee invitation and create the employee's account
+ */
+export async function acceptEmployeeInvitation(
+  payload: AcceptInvitationPayload
+): Promise<AcceptInvitationResult> {
+  const url = `${API_BASE_URL}/api/invitations/accept`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to accept invitation: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return json.data;
 }
 

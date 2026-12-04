@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Warehouse as WarehouseIcon,
+  Users,
   LogOut,
   Loader2,
   Menu,
@@ -76,6 +77,12 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
       label: t.workspace.navWarehouses,
       icon: WarehouseIcon,
       isActive: location.pathname.startsWith('/warehouses'),
+    },
+    {
+      to: '/employees',
+      label: t.workspace.navEmployees,
+      icon: Users,
+      isActive: location.pathname.startsWith('/employees'),
     },
   ];
 
