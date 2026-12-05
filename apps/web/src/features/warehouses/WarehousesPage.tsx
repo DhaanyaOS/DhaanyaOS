@@ -14,6 +14,7 @@ import {
   Pencil,
   Package,
   Info,
+  Users,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
@@ -558,18 +559,50 @@ export const WarehousesPage: React.FC = () => {
                   </div>
 
                   {/* Location & Address */}
-                  <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] space-y-1.5 text-xs text-[#64748B] dark:text-[#AAB5C2]">
-                    <div className="flex items-center gap-2">
-                      <MapPin className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
-                      <span className="font-medium text-[#202B36] dark:text-[#F3F4F6]">
-                        {locationText}
-                      </span>
+                  <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] space-y-2.5 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <MapPin className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
+                        <span className="font-medium text-[#202B36] dark:text-[#F3F4F6]">
+                          {locationText}
+                        </span>
+                      </div>
+                      {warehouse.address && (
+                        <p className="pl-5.5 text-[11px] leading-relaxed break-words">
+                          {warehouse.address}
+                        </p>
+                      )}
                     </div>
-                    {warehouse.address && (
-                      <p className="pl-5.5 text-[11px] leading-relaxed break-words">
-                        {warehouse.address}
-                      </p>
-                    )}
+
+                    {/* Assigned Employees */}
+                    <div className="pt-2.5 border-t border-[#E5E9EF]/70 dark:border-[#374151]/70 space-y-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                        <span>{t.warehouses.assignedEmployeesLabel}</span>
+                      </span>
+
+                      {warehouse.assignedEmployees && warehouse.assignedEmployees.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {warehouse.assignedEmployees.map((emp) => (
+                            <span
+                              key={emp.userId}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-semibold text-[#202B36] dark:text-[#F3F4F6]"
+                            >
+                              <span>{emp.fullName}</span>
+                              {emp.employeeCode && (
+                                <span className="font-mono text-[#15548A] dark:text-[#38BDF8]">
+                                  ({emp.employeeCode})
+                                </span>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] italic text-[#64748B] dark:text-[#AAB5C2]">
+                          {t.warehouses.noEmployeesAssigned}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

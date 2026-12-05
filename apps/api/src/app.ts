@@ -7,6 +7,7 @@ import { authRouter } from './routes/auth.routes.js';
 import { businessRouter } from './routes/business.routes.js';
 import { warehouseRouter } from './routes/warehouse.routes.js';
 import { invitationRouter } from './routes/invitation.routes.js';
+import { employeeRouter } from './routes/employee.routes.js';
 import { notFoundHandler } from './middleware/not-found.js';
 import { errorHandler } from './middleware/error-handler.js';
 
@@ -52,6 +53,7 @@ export function createApp(): Express {
   app.use('/api/businesses', businessRouter);
   app.use('/api/warehouses', warehouseRouter);
   app.use('/api/invitations', invitationRouter);
+  app.use('/api/employees', employeeRouter);
 
   // Centralized 404 handler
   app.use(notFoundHandler);

@@ -15,15 +15,24 @@ import {
   Calendar,
   Link2,
   ShieldCheck,
+  Clock,
+  Hash,
+  Warehouse as WarehouseIcon,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { FormInput } from '../../components/FormInput';
 import {
   getCurrentBusiness,
+  getEmployees,
+  getWarehouses,
   createEmployeeInvitation,
+  updateEmployeeWarehouses,
   BusinessData,
   EmployeeInvitationResult,
+  ActiveEmployee,
+  PendingInvitation,
+  Warehouse,
 } from '../../lib/api';
 
 interface InviteFormValues {
@@ -43,6 +52,8 @@ export const EmployeesPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [business, setBusiness] = useState<BusinessData | null>(null);
   const [userRole, setUserRole] = useState<string>('OWNER');
+  const [employees, setEmployees] = useState<ActiveEmployee[]>([]);
+  const [pendingInvitations, setPendingInvitations] = useState<PendingInvitation[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Invite dialog state
@@ -63,6 +74,16 @@ export const EmployeesPage: React.FC = () => {
   const [invitationResult, setInvitationResult] = useState<EmployeeInvitationResult | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // Assign Warehouse modal state
+  const [assigningEmployee, setAssigningEmployee] = useState<ActiveEmployee | null>(null);
+  const [availableWarehouses, setAvailableWarehouses] = useState<Warehouse[]>([]);
+  const [isLoadingWarehouses, setIsLoadingWarehouses] = useState(false);
+  const [selectedWarehouseIds, setSelectedWarehouseIds] = useState<string[]>([]);
+  const [initiallyAssignedIds, setInitiallyAssignedIds] = useState<Set<string>>(new Set());
+  const [isSavingAssignments, setIsSavingAssignments] = useState(false);
+  const [assignError, setAssignError] = useState<string | null>(null);
+  const [assignSuccessMessage, setAssignSuccessMessage] = useState<string | null>(null);
+
   const loadBusinessContext = useCallback(async () => {
     try {
       setLoadError(null);
@@ -80,6 +101,10 @@ export const EmployeesPage: React.FC = () => {
       }
 
       setUserRole(role);
+
+      const empRes = await getEmployees();
+      setEmployees(empRes.employees || []);
+      setPendingInvitations(empRes.pendingInvitations || []);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : t.auth.genericError);
     } finally {
@@ -174,6 +199,7 @@ export const EmployeesPage: React.FC = () => {
       setInviteDialogOpen(false);
       setCopied(false);
       setInvitationResult(result);
+      await loadBusinessContext();
     } catch (err) {
       const apiErr = err as Error & { code?: string; status?: number };
       if (apiErr.status === 409 || apiErr.code === 'DUPLICATE_PENDING_INVITATION') {
@@ -221,6 +247,58 @@ export const EmployeesPage: React.FC = () => {
     }
   };
 
+  const openAssignDialog = async (emp: ActiveEmployee) => {
+    setAssignSuccessMessage(null);
+    setAssignError(null);
+    setAssigningEmployee(emp);
+
+    const currentIds = emp.warehouses.map((w) => w.id);
+    setSelectedWarehouseIds(currentIds);
+    setInitiallyAssignedIds(new Set(currentIds));
+    setIsLoadingWarehouses(true);
+
+    try {
+      const res = await getWarehouses();
+      setAvailableWarehouses(res.warehouses || []);
+    } catch (err) {
+      setAssignError(err instanceof Error ? err.message : t.auth.genericError);
+    } finally {
+      setIsLoadingWarehouses(false);
+    }
+  };
+
+  const closeAssignDialog = () => {
+    if (isSavingAssignments) return;
+    setAssigningEmployee(null);
+    setAssignError(null);
+  };
+
+  const toggleWarehouseSelection = (warehouseId: string) => {
+    setSelectedWarehouseIds((prev) =>
+      prev.includes(warehouseId)
+        ? prev.filter((id) => id !== warehouseId)
+        : [...prev, warehouseId]
+    );
+  };
+
+  const handleSaveAssignments = async () => {
+    if (!assigningEmployee || isSavingAssignments) return;
+
+    setIsSavingAssignments(true);
+    setAssignError(null);
+
+    try {
+      await updateEmployeeWarehouses(assigningEmployee.userId, selectedWarehouseIds);
+      setAssigningEmployee(null);
+      setAssignSuccessMessage(t.employees.assignSuccess);
+      await loadBusinessContext();
+    } catch (err) {
+      setAssignError(err instanceof Error ? err.message : t.auth.genericError);
+    } finally {
+      setIsSavingAssignments(false);
+    }
+  };
+
   return (
     <WorkspaceLayout businessName={business?.name}>
       <div className="space-y-6">
@@ -249,6 +327,27 @@ export const EmployeesPage: React.FC = () => {
           )}
         </div>
 
+        {/* Assignment Success Alert */}
+        {assignSuccessMessage && (
+          <div
+            className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-3"
+            role="status"
+          >
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="font-semibold">{assignSuccessMessage}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAssignSuccessMessage(null)}
+              className="text-emerald-700 dark:text-emerald-300 hover:opacity-75"
+              aria-label="Dismiss"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         {/* Load Error Alert */}
         {loadError && (
           <div
@@ -260,7 +359,7 @@ export const EmployeesPage: React.FC = () => {
           </div>
         )}
 
-        {/* Loading or Empty State */}
+        {/* Loading, Empty State, or Employee & Pending Lists */}
         {isLoading ? (
           <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs flex flex-col items-center justify-center gap-4">
             <Loader2 className="w-9 h-9 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
@@ -268,7 +367,7 @@ export const EmployeesPage: React.FC = () => {
               {t.employees.loadingPage}
             </p>
           </div>
-        ) : (
+        ) : employees.length === 0 && pendingInvitations.length === 0 ? (
           <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4 transition-colors duration-200">
             <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#258DB1]/20 flex items-center justify-center text-[#15548A] dark:text-[#38BDF8]">
               <Users className="w-7 h-7" />
@@ -296,8 +395,303 @@ export const EmployeesPage: React.FC = () => {
               </p>
             )}
           </div>
+        ) : (
+          <div className="space-y-8">
+            {/* Active Employees Section */}
+            <section className="space-y-3" aria-label={t.employees.activeEmployeesTitle}>
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-base sm:text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                  {t.employees.activeEmployeesTitle}
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
+                  {employees.length}
+                </span>
+              </div>
+
+              {employees.length === 0 ? (
+                <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                  {t.employees.emptyDesc}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {employees.map((emp) => (
+                    <div
+                      key={emp.membershipId}
+                      className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-4 transition-colors duration-200"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {emp.employeeCode && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                                <Hash className="w-3 h-3" />
+                                <span>{emp.employeeCode}</span>
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                              <span>{t.employees.statusActive}</span>
+                            </span>
+                          </div>
+
+                          <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] truncate pt-0.5">
+                            {emp.fullName}
+                          </h3>
+                        </div>
+
+                        {canInviteEmployees && (
+                          <button
+                            type="button"
+                            onClick={() => openAssignDialog(emp)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] text-[#15548A] dark:text-[#38BDF8] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors shrink-0"
+                          >
+                            <WarehouseIcon className="w-3.5 h-3.5" />
+                            <span>{t.employees.assignWarehouseButton}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="space-y-2.5 pt-3 border-t border-[#E5E9EF] dark:border-[#374151] text-xs">
+                        <div className="flex items-center gap-2 text-[#64748B] dark:text-[#AAB5C2]">
+                          <Phone className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
+                          <span className="font-mono font-medium text-[#202B36] dark:text-[#F3F4F6]">
+                            {emp.phone || t.employees.noPhoneLabel}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
+                            <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                            <span>{t.employees.assignedWarehousesLabel}</span>
+                          </span>
+                          {emp.warehouses.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {emp.warehouses.map((wh) => (
+                                <span
+                                  key={wh.id}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-semibold text-[#202B36] dark:text-[#F3F4F6]"
+                                >
+                                  <span>{wh.name}</span>
+                                  <span className="font-mono text-[#64748B] dark:text-[#AAB5C2]">
+                                    ({wh.warehouseCode})
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-amber-900 dark:text-amber-200 font-medium">
+                              <Clock className="w-3.5 h-3.5 text-[#F4B51B] shrink-0" />
+                              <span>{t.employees.warehouseAssignmentPending}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Pending Invitations Section (strictly separate from active employees) */}
+            {pendingInvitations.length > 0 && (
+              <section className="space-y-3" aria-label={t.employees.pendingInvitationsTitle}>
+                <div>
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="text-base sm:text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                      {t.employees.pendingInvitationsTitle}
+                    </h2>
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800">
+                      {pendingInvitations.length}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] dark:text-[#AAB5C2] mt-0.5">
+                    {t.employees.pendingInvitationsDesc}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {pendingInvitations.map((inv) => (
+                    <div
+                      key={inv.id}
+                      className="bg-white dark:bg-[#1F2937] border border-dashed border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 transition-colors duration-200"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1 min-w-0">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800">
+                            <Clock className="w-3 h-3 text-[#F4B51B]" />
+                            <span>{t.employees.statusPending}</span>
+                          </span>
+                          <h3 className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6] truncate pt-0.5">
+                            {inv.fullName}
+                          </h3>
+                        </div>
+                      </div>
+
+                      <div className="pt-2.5 border-t border-[#E5E9EF] dark:border-[#374151] flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                        <div className="flex items-center gap-1.5">
+                          <Phone className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
+                          <span className="font-mono">
+                            {inv.phone || t.employees.noPhoneLabel}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {t.employees.expiresOnLabel}: {formatExpiryDate(inv.expiresAt)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
         )}
       </div>
+
+      {/* Assign Warehouse Modal */}
+      {assigningEmployee && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="assign-warehouse-dialog-title"
+        >
+          <div className="w-full max-w-lg bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200 space-y-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
+                <h2
+                  id="assign-warehouse-dialog-title"
+                  className="text-xl font-bold text-[#202B36] dark:text-[#F3F4F6]"
+                >
+                  {t.employees.assignModalTitle}
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                  {t.employees.assignModalSubtitle}{' '}
+                  <span className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                    {assigningEmployee.fullName}
+                  </span>
+                  {assigningEmployee.employeeCode ? ` (${assigningEmployee.employeeCode})` : ''}.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeAssignDialog}
+                disabled={isSavingAssignments}
+                className="p-1.5 rounded-lg text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334] disabled:opacity-50"
+                aria-label={t.employees.cancelButton}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {assignError && (
+              <div
+                className="p-3.5 rounded-xl bg-red-50/80 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5"
+                role="alert"
+              >
+                <AlertTriangle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                <span className="font-semibold">{assignError}</span>
+              </div>
+            )}
+
+            {isLoadingWarehouses ? (
+              <div className="py-10 flex flex-col items-center justify-center gap-3">
+                <Loader2 className="w-7 h-7 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
+                <p className="text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                  {t.employees.assignLoadingWarehouses}
+                </p>
+              </div>
+            ) : availableWarehouses.length === 0 ? (
+              <div className="p-6 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-center text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                {t.employees.assignNoWarehouses}
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {availableWarehouses.map((wh) => {
+                  const isChecked = selectedWarehouseIds.includes(wh.id);
+                  const wasAlreadyAssigned = initiallyAssignedIds.has(wh.id);
+                  const locationText = [wh.city, wh.state].filter(Boolean).join(', ');
+
+                  return (
+                    <label
+                      key={wh.id}
+                      className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                        isChecked
+                          ? 'border-[#15548A] dark:border-[#38BDF8] bg-[#15548A]/5 dark:bg-[#38BDF8]/10'
+                          : 'border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] hover:border-slate-300 dark:hover:border-slate-600'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        disabled={isSavingAssignments}
+                        onChange={() => toggleWarehouseSelection(wh.id)}
+                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#15548A] focus:ring-[#15548A]"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6] truncate">
+                            {wh.name}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="px-2 py-0.5 rounded bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-[10px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                              {wh.warehouseCode}
+                            </span>
+                            {wasAlreadyAssigned && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                {t.employees.assignAlreadyAssigned}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {(locationText || wh.storageFocus) && (
+                          <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
+                            {[locationText, wh.storageFocus].filter(Boolean).join(' • ')}
+                          </p>
+                        )}
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-[#E5E9EF] dark:border-[#374151]">
+              <span className="text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                {selectedWarehouseIds.length} {t.employees.assignSelectedCount}
+              </span>
+              <div className="flex flex-col-reverse sm:flex-row gap-2.5">
+                <button
+                  type="button"
+                  onClick={closeAssignDialog}
+                  disabled={isSavingAssignments}
+                  className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#1F2937] transition-colors disabled:opacity-50"
+                >
+                  {t.employees.cancelButton}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveAssignments}
+                  disabled={isSavingAssignments || isLoadingWarehouses || availableWarehouses.length === 0}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {isSavingAssignments ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>{t.employees.assignSaving}</span>
+                    </>
+                  ) : (
+                    <span>{t.employees.assignSaveButton}</span>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Invite Employee Dialog */}
       {inviteDialogOpen && (

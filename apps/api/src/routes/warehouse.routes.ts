@@ -141,13 +141,58 @@ warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promi
     if (!membership) return;
 
     const userClient = createUserSupabaseClient(token);
-    const { data, error } = await userClient
+    const callerRole = (membership.role || '').toUpperCase();
+    const isOwnerOrAdmin = callerRole === 'OWNER' || callerRole === 'ADMIN';
+
+    let assignedWarehouseIdFilter: string[] | null = null;
+    if (!isOwnerOrAdmin) {
+      // Employees may only view warehouses explicitly assigned to them with status ACTIVE
+      const { data: myAssignments, error: myAssignErr } = await userClient.rpc(
+        'get_business_warehouse_assignments'
+      );
+
+      if (myAssignErr) {
+        console.error('[Warehouse Route] Error checking employee assignments:', myAssignErr);
+        res.status(myAssignErr.code === '42501' ? 403 : 500).json({
+          success: false,
+          error: {
+            message: myAssignErr.message || 'Failed to verify warehouse access.',
+            code: myAssignErr.code || 'FETCH_ASSIGNMENTS_FAILED',
+          },
+        });
+        return;
+      }
+
+      assignedWarehouseIdFilter = ((myAssignments || []) as Array<{ warehouse_id: string; user_id: string }>)
+        .filter((a) => a.user_id === userId)
+        .map((a) => a.warehouse_id)
+        .filter((id): id is string => Boolean(id));
+
+      if (assignedWarehouseIdFilter.length === 0) {
+        res.status(200).json({
+          success: true,
+          data: {
+            warehouses: [],
+            role: membership.role,
+          },
+        });
+        return;
+      }
+    }
+
+    let warehouseQuery = userClient
       .from('warehouses')
       .select(
         'id, business_id, warehouse_code, name, address, city, state, storage_focus, status, created_at, updated_at'
       )
       .eq('business_id', membership.businessId)
       .order('created_at', { ascending: false });
+
+    if (assignedWarehouseIdFilter !== null) {
+      warehouseQuery = warehouseQuery.in('id', assignedWarehouseIdFilter);
+    }
+
+    const { data, error } = await warehouseQuery;
 
     if (error) {
       console.error('[Warehouse Route] Error listing warehouses:', error);
@@ -162,7 +207,99 @@ warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promi
       return;
     }
 
-    const warehouses = (data || []).map((row) => mapWarehouse(row as WarehouseRow));
+    const warehouseRows = (data || []) as WarehouseRow[];
+    const warehouseIds = warehouseRows.map((w) => w.id);
+
+    // Enrich warehouses with assigned active employees (for OWNER/ADMIN visibility)
+    const employeesByWarehouse = new Map<
+      string,
+      Array<{ userId: string; fullName: string; employeeCode: string | null }>
+    >();
+
+    if (isOwnerOrAdmin && warehouseIds.length > 0) {
+      const { data: allAssignRows } = await userClient.rpc(
+        'get_business_warehouse_assignments'
+      );
+
+      const warehouseIdSet = new Set(warehouseIds);
+      const assignRows = ((allAssignRows || []) as Array<{
+        warehouse_id: string;
+        user_id: string;
+      }>).filter((a) => a.warehouse_id && warehouseIdSet.has(a.warehouse_id));
+
+      const assignedUserIds = Array.from(
+        new Set(
+          (assignRows || [])
+            .map((a) => a.user_id)
+            .filter((id): id is string => Boolean(id))
+        )
+      );
+
+      if (assignedUserIds.length > 0) {
+        const [{ data: empMemberships }, { data: profiles }, { data: acceptedInvites }] =
+          await Promise.all([
+            userClient
+              .from('business_memberships')
+              .select('user_id, employee_code, role, status')
+              .eq('business_id', membership.businessId)
+              .eq('role', 'EMPLOYEE')
+              .eq('status', 'ACTIVE')
+              .in('user_id', assignedUserIds),
+            userClient
+              .from('user_profiles')
+              .select('id, full_name')
+              .in('id', assignedUserIds),
+            userClient
+              .from('business_invitations')
+              .select('accepted_by, full_name')
+              .eq('business_id', membership.businessId)
+              .eq('status', 'ACCEPTED')
+              .in('accepted_by', assignedUserIds),
+          ]);
+
+        const activeEmpMap = new Map<string, string | null>();
+        for (const m of empMemberships || []) {
+          activeEmpMap.set(m.user_id, m.employee_code || null);
+        }
+
+        const nameMap = new Map<string, string>();
+        for (const inv of acceptedInvites || []) {
+          if (inv.accepted_by && inv.full_name?.trim()) {
+            nameMap.set(inv.accepted_by, inv.full_name.trim());
+          }
+        }
+        for (const p of profiles || []) {
+          if (p.id && p.full_name?.trim()) {
+            nameMap.set(p.id, p.full_name.trim());
+          }
+        }
+
+        const seenPerWarehouse = new Map<string, Set<string>>();
+        for (const a of assignRows || []) {
+          if (!a.warehouse_id || !a.user_id || !activeEmpMap.has(a.user_id)) continue;
+
+          const seen = seenPerWarehouse.get(a.warehouse_id) || new Set<string>();
+          if (seen.has(a.user_id)) continue;
+          seen.add(a.user_id);
+          seenPerWarehouse.set(a.warehouse_id, seen);
+
+          const empCode = activeEmpMap.get(a.user_id) ?? null;
+          const fullName = nameMap.get(a.user_id) || empCode || 'Employee';
+          const list = employeesByWarehouse.get(a.warehouse_id) || [];
+          list.push({
+            userId: a.user_id,
+            fullName,
+            employeeCode: empCode,
+          });
+          employeesByWarehouse.set(a.warehouse_id, list);
+        }
+      }
+    }
+
+    const warehouses = warehouseRows.map((row) => ({
+      ...mapWarehouse(row),
+      assignedEmployees: employeesByWarehouse.get(row.id) || [],
+    }));
 
     res.status(200).json({
       success: true,

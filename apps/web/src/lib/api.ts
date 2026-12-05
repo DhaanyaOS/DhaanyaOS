@@ -17,6 +17,12 @@ export interface BusinessStatusResponse {
   business: BusinessData | null;
 }
 
+export interface AssignedEmployeeSummary {
+  userId: string;
+  fullName: string;
+  employeeCode: string | null;
+}
+
 export interface Warehouse {
   id: string;
   businessId: string;
@@ -29,6 +35,7 @@ export interface Warehouse {
   status: string;
   createdAt: string;
   updatedAt: string;
+  assignedEmployees?: AssignedEmployeeSummary[];
 }
 
 export interface WarehousePayload {
@@ -75,6 +82,40 @@ export interface AcceptInvitationResult {
   employeeCode: string | null;
   phone: string;
   authEmail: string;
+}
+
+export interface EmployeeWarehouseSummary {
+  id: string;
+  name: string;
+  warehouseCode: string;
+}
+
+export interface ActiveEmployee {
+  membershipId: string;
+  userId: string;
+  employeeCode: string | null;
+  fullName: string;
+  phone: string | null;
+  role: string;
+  status: string;
+  joinedAt: string;
+  warehouses: EmployeeWarehouseSummary[];
+}
+
+export interface PendingInvitation {
+  id: string;
+  fullName: string;
+  phone: string | null;
+  invitedRole: string;
+  status: string;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface EmployeesListResponse {
+  employees: ActiveEmployee[];
+  pendingInvitations: PendingInvitation[];
+  role?: string;
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
@@ -307,6 +348,56 @@ export async function acceptEmployeeInvitation(
   if (!res.ok) {
     const err = new Error(
       json?.error?.message || `Failed to accept invitation: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return json.data;
+}
+
+/**
+ * Fetch active EMPLOYEE memberships and pending invitations for the current business (OWNER/ADMIN only)
+ */
+export async function getEmployees(): Promise<EmployeesListResponse> {
+  const res = await fetchWithAuth('/api/employees', {
+    method: 'GET',
+  });
+
+  const json = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+    throw new Error(json?.error?.message || `Failed to load employees: HTTP ${res.status}`);
+  }
+
+  return {
+    employees: json?.data?.employees || [],
+    pendingInvitations: json?.data?.pendingInvitations || [],
+    role: json?.data?.role,
+  };
+}
+
+/**
+ * Update an active employee's assigned warehouses (OWNER/ADMIN only)
+ */
+export async function updateEmployeeWarehouses(
+  employeeUserId: string,
+  warehouseIds: string[]
+): Promise<{ userId: string; warehouseIds: string[] }> {
+  const res = await fetchWithAuth(
+    `/api/employees/${encodeURIComponent(employeeUserId)}/warehouses`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ warehouseIds }),
+    }
+  );
+
+  const json = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to update warehouse assignments: HTTP ${res.status}`
     ) as Error & { code?: string; status?: number };
     err.code = json?.error?.code;
     err.status = res.status;

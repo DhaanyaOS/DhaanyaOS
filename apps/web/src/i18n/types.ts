@@ -144,6 +144,8 @@ export interface TranslationSchema {
     storageFocusPlaceholder: string;
     storageFocusBadge: string;
     generalStorage: string;
+    assignedEmployeesLabel: string;
+    noEmployeesAssigned: string;
   };
   employees: {
     pageTitle: string;
@@ -176,6 +178,25 @@ export interface TranslationSchema {
     duplicatePhoneError: string;
     permissionDenied: string;
     unauthorizedError: string;
+    activeEmployeesTitle: string;
+    pendingInvitationsTitle: string;
+    pendingInvitationsDesc: string;
+    statusActive: string;
+    statusPending: string;
+    warehouseAssignmentPending: string;
+    assignedWarehousesLabel: string;
+    noPhoneLabel: string;
+    expiresOnLabel: string;
+    assignWarehouseButton: string;
+    assignModalTitle: string;
+    assignModalSubtitle: string;
+    assignLoadingWarehouses: string;
+    assignNoWarehouses: string;
+    assignAlreadyAssigned: string;
+    assignSelectedCount: string;
+    assignSaveButton: string;
+    assignSaving: string;
+    assignSuccess: string;
   };
   acceptInvitation: {
     title: string;
