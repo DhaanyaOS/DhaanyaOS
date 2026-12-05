@@ -1,20 +1,30 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Building2,
   User,
   BadgeCheck,
-  ShieldCheck,
   Clock,
   LogOut,
   Loader2,
   AlertTriangle,
+  Warehouse as WarehouseIcon,
+  MapPin,
+  Hash,
+  Package,
+  ArrowRight,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { ThemeToggle } from '../../components/ThemeToggle';
-import { getCurrentBusiness, BusinessData } from '../../lib/api';
+import {
+  getCurrentBusiness,
+  getWarehouses,
+  BusinessData,
+  Warehouse,
+} from '../../lib/api';
 
 export const EmployeeLandingPage: React.FC = () => {
   const { user, signOut } = useAuth();
@@ -23,55 +33,51 @@ export const EmployeeLandingPage: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(true);
   const [business, setBusiness] = useState<BusinessData | null>(null);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
-  useEffect(() => {
-    let isMounted = true;
+  const loadEmployeeWorkspace = useCallback(async () => {
+    if (!user?.id) return;
+
     setIsLoading(true);
-    setBusiness(null);
     setError(null);
+    setBusiness(null);
+    setWarehouses([]);
 
-    async function loadMembership() {
-      if (!user?.id) return;
-      try {
-        const res = await getCurrentBusiness();
-        if (!isMounted) return;
+    try {
+      const res = await getCurrentBusiness();
 
-        if (!res?.hasBusiness || !res.business) {
-          navigate('/onboarding', { replace: true });
-          return;
-        }
-
-        // Owners/Admins belong on the main workspace overview
-        const role = (res.business.role || '').toUpperCase();
-        if (role === 'OWNER' || role === 'ADMIN') {
-          navigate('/dashboard', { replace: true });
-          return;
-        }
-
-        if (role !== 'EMPLOYEE') {
-          setError('Active EMPLOYEE membership is required for this page.');
-          return;
-        }
-
-        setBusiness(res.business);
-      } catch (err) {
-        if (!isMounted) return;
-        setError(err instanceof Error ? err.message : t.auth.genericError);
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+      if (!res?.hasBusiness || !res.business) {
+        navigate('/onboarding', { replace: true });
+        return;
       }
+
+      const role = (res.business.role || '').toUpperCase();
+      if (role === 'OWNER' || role === 'ADMIN') {
+        navigate('/dashboard', { replace: true });
+        return;
+      }
+
+      if (role !== 'EMPLOYEE') {
+        setError('Active EMPLOYEE membership is required for this page.');
+        return;
+      }
+
+      setBusiness(res.business);
+
+      const whRes = await getWarehouses();
+      setWarehouses(whRes.warehouses || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.auth.genericError);
+    } finally {
+      setIsLoading(false);
     }
-
-    loadMembership();
-
-    return () => {
-      isMounted = false;
-    };
   }, [navigate, t.auth.genericError, user?.id]);
+
+  useEffect(() => {
+    loadEmployeeWorkspace();
+  }, [loadEmployeeWorkspace]);
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
@@ -93,11 +99,17 @@ export const EmployeeLandingPage: React.FC = () => {
               className="h-8 w-auto object-contain"
             />
           </div>
+          <span className="hidden sm:inline text-sm font-extrabold tracking-tight text-[#15548A] dark:text-[#38BDF8]">
+            {t.brand.name}
+          </span>
           {business?.name && (
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] min-w-0 max-w-xs">
-              <Building2 className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8] shrink-0" />
-              <span className="text-xs font-bold truncate">{business.name}</span>
-            </div>
+            <>
+              <div className="hidden sm:block h-5 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
+              <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] min-w-0 max-w-xs">
+                <Building2 className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8] shrink-0" />
+                <span className="text-xs font-bold truncate">{business.name}</span>
+              </div>
+            </>
           )}
         </div>
 
@@ -125,90 +137,192 @@ export const EmployeeLandingPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="flex-1 max-w-2xl mx-auto w-full px-4 sm:px-6 py-10 flex flex-col justify-center">
+      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-8 py-8 sm:py-10 space-y-8">
         {isLoading ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs flex flex-col items-center gap-4">
+          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs flex flex-col items-center justify-center gap-4">
             <Loader2 className="w-9 h-9 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
             <p className="text-sm font-semibold text-[#64748B] dark:text-[#AAB5C2]">
               {t.workspace.loadingBusiness}
             </p>
           </div>
         ) : error ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 shadow-xs">
-            <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300">
+          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 shadow-xs space-y-4">
+            <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs sm:text-sm text-red-700 dark:text-red-300">
               <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
-              <span>{error}</span>
+              <div className="space-y-1">
+                <p className="font-bold text-red-800 dark:text-red-200">
+                  {t.employeeHome.loadErrorTitle}
+                </p>
+                <p>{error}</p>
+              </div>
+            </div>
+            <div>
+              <button
+                type="button"
+                onClick={loadEmployeeWorkspace}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm transition-colors"
+              >
+                <RefreshCw className="w-4 h-4" />
+                <span>{t.employeeHome.retryButton}</span>
+              </button>
             </div>
           </div>
         ) : (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs space-y-6">
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 mb-3">
-                <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>{t.employeeHome.badge}</span>
+          <>
+            {/* Welcome & Employee Identity Banner */}
+            <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 mb-3">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>{t.employeeHome.badge}</span>
+                    </span>
+                    {business?.employeeCode && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
+                        <Hash className="w-3.5 h-3.5" />
+                        <span>{business.employeeCode}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex flex-wrap items-center gap-2">
+                    <span>{t.employeeHome.welcomeTitle}</span>
+                    {fullName && (
+                      <span className="text-[#15548A] dark:text-[#38BDF8] inline-flex items-center gap-1.5">
+                        <User className="w-6 h-6 shrink-0" />
+                        <span>{fullName}</span>
+                      </span>
+                    )}
+                  </h1>
+                  <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                    {t.employeeHome.welcomeSubtitle}
+                  </p>
+                </div>
+
+                {business?.name && (
+                  <div className="sm:text-right p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] shrink-0">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] block">
+                      {t.employeeHome.businessNameLabel}
+                    </span>
+                    <span className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                      {business.name}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* My Warehouses Section */}
+            <section className="space-y-4" aria-label={t.employeeHome.myWarehousesHeading}>
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
+                  <h2 className="text-xl sm:text-2xl font-bold text-[#202B36] dark:text-[#F3F4F6] flex items-center gap-2.5">
+                    <WarehouseIcon className="w-6 h-6 text-[#15548A] dark:text-[#38BDF8]" />
+                    <span>{t.employeeHome.myWarehousesHeading}</span>
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
+                      {warehouses.length}
+                    </span>
+                  </h2>
+                  <p className="mt-0.5 text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                    {t.employeeHome.myWarehousesSubtitle}
+                  </p>
+                </div>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                {t.employeeHome.welcomeTitle}
-              </h1>
-              {fullName && (
-                <p className="mt-1.5 text-base font-semibold text-[#15548A] dark:text-[#38BDF8] flex items-center gap-2">
-                  <User className="w-4 h-4" />
-                  <span>{fullName}</span>
-                </p>
+              {warehouses.length === 0 ? (
+                <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 sm:p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+                  <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-[#F4B51B]">
+                    <Clock className="w-7 h-7" />
+                  </div>
+                  <div className="max-w-md space-y-1.5">
+                    <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                      {t.employeeHome.pendingWarehouseTitle}
+                    </h3>
+                    <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+                      {t.employeeHome.pendingWarehouseDesc}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {warehouses.map((wh) => {
+                    const isActive = (wh.status || '').toUpperCase() === 'ACTIVE';
+                    const locationParts = [wh.city, wh.state].filter(Boolean);
+                    const locationText =
+                      locationParts.length > 0
+                        ? locationParts.join(', ')
+                        : t.warehouses.noLocation;
+
+                    return (
+                      <Link
+                        key={wh.id}
+                        to={`/employee/warehouses/${encodeURIComponent(wh.id)}`}
+                        className="group bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] hover:border-[#15548A] dark:hover:border-[#38BDF8] rounded-2xl p-5 sm:p-6 shadow-xs hover:shadow-md flex flex-col justify-between gap-4 transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                              <Hash className="w-3 h-3" />
+                              <span>{wh.warehouseCode}</span>
+                            </span>
+
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                                isActive
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  isActive ? 'bg-emerald-500' : 'bg-slate-400'
+                                }`}
+                              />
+                              <span>
+                                {isActive ? t.warehouses.statusActive : wh.status}
+                              </span>
+                            </span>
+                          </div>
+
+                          <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] group-hover:text-[#15548A] dark:group-hover:text-[#38BDF8] transition-colors truncate">
+                            {wh.name}
+                          </h3>
+
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 font-medium">
+                            <Package className="w-3.5 h-3.5 text-[#F4B51B] shrink-0" />
+                            <span className="truncate">
+                              {wh.storageFocus || t.warehouses.generalStorage}
+                            </span>
+                          </div>
+
+                          <div className="space-y-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                            <div className="flex items-center gap-1.5">
+                              <MapPin className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
+                              <span className="font-medium text-[#202B36] dark:text-[#F3F4F6] truncate">
+                                {locationText}
+                              </span>
+                            </div>
+                            {wh.address && (
+                              <p className="pl-5 text-[11px] line-clamp-2">
+                                {wh.address}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between text-xs font-bold text-[#15548A] dark:text-[#38BDF8]">
+                          <span>{t.employeeHome.openWarehouseAction}</span>
+                          <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
               )}
-              <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                {t.employeeHome.welcomeSubtitle}
-              </p>
-            </div>
-
-            {/* Employee Metadata */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="p-4 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] block mb-1">
-                  {t.employeeHome.businessNameLabel}
-                </span>
-                <span className="text-sm font-bold flex items-center gap-1.5">
-                  <Building2 className="w-4 h-4 text-[#15548A] dark:text-[#38BDF8] shrink-0" />
-                  <span className="truncate">{business?.name}</span>
-                </span>
-              </div>
-
-              <div className="p-4 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] block mb-1">
-                  {t.employeeHome.employeeCodeLabel}
-                </span>
-                <span className="text-sm font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
-                  {business?.employeeCode || '—'}
-                </span>
-              </div>
-
-              <div className="p-4 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] block mb-1">
-                  {t.employeeHome.roleLabel}
-                </span>
-                <span className="text-sm font-bold inline-flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#258DB1]" />
-                  <span>{business?.role || 'EMPLOYEE'}</span>
-                </span>
-              </div>
-            </div>
-
-            {/* Pending Warehouse Assignment Card */}
-            <div className="p-5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex items-start gap-3.5">
-              <div className="p-2 rounded-lg bg-[#F4B51B]/20 text-amber-800 dark:text-[#F4B51B] shrink-0">
-                <Clock className="w-5 h-5" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-sm font-bold text-amber-900 dark:text-amber-200">
-                  {t.employeeHome.pendingWarehouseTitle}
-                </h2>
-                <p className="text-xs text-amber-900/90 dark:text-amber-200/80 leading-relaxed">
-                  {t.employeeHome.pendingWarehouseDesc}
-                </p>
-              </div>
-            </div>
-          </div>
+            </section>
+          </>
         )}
       </main>
 

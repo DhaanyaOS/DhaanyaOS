@@ -201,6 +201,33 @@ export async function getWarehouses(): Promise<{ warehouses: Warehouse[]; role?:
 }
 
 /**
+ * Fetch a single warehouse by ID (for employees, backend enforces active warehouse assignment)
+ */
+export async function getWarehouseById(
+  warehouseId: string
+): Promise<{ warehouse: Warehouse; role?: string }> {
+  const res = await fetchWithAuth(`/api/warehouses/${encodeURIComponent(warehouseId)}`, {
+    method: 'GET',
+  });
+
+  const json = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to load warehouse: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return {
+    warehouse: json?.data?.warehouse,
+    role: json?.data?.role,
+  };
+}
+
+/**
  * Create a new warehouse (OWNER or ADMIN only; warehouseCode is auto-generated)
  */
 export async function createWarehouse(payload: WarehousePayload): Promise<Warehouse> {

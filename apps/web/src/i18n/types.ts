@@ -227,6 +227,24 @@ export interface TranslationSchema {
     roleLabel: string;
     pendingWarehouseTitle: string;
     pendingWarehouseDesc: string;
+    myWarehousesHeading: string;
+    myWarehousesSubtitle: string;
+    openWarehouseAction: string;
+    retryButton: string;
+    loadErrorTitle: string;
+  };
+  employeeWarehouse: {
+    backToMyWarehouses: string;
+    breadcrumbMyWarehouses: string;
+    comingSoonBadge: string;
+    stockOverviewTitle: string;
+    stockOverviewDesc: string;
+    inwardTitle: string;
+    inwardDesc: string;
+    outwardTitle: string;
+    outwardDesc: string;
+    accessDeniedTitle: string;
+    accessDeniedDesc: string;
   };
   onboarding: {
     welcome: string;

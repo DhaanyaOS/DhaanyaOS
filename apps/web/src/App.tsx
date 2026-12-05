@@ -10,6 +10,7 @@ import { OnboardingPage } from './features/onboarding/OnboardingPage';
 import { WarehousesPage } from './features/warehouses/WarehousesPage';
 import { EmployeesPage } from './features/employees/EmployeesPage';
 import { EmployeeLandingPage } from './features/employees/EmployeeLandingPage';
+import { EmployeeWarehouseDashboardPage } from './features/employees/EmployeeWarehouseDashboardPage';
 import { AcceptInvitationPage } from './features/invitations/AcceptInvitationPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
@@ -48,6 +49,14 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <EmployeeLandingPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/employee/warehouses/:warehouseId"
+              element={
+                <ProtectedRoute>
+                  <EmployeeWarehouseDashboardPage />
                 </ProtectedRoute>
               }
             />

@@ -189,7 +189,9 @@ warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promi
       .order('created_at', { ascending: false });
 
     if (assignedWarehouseIdFilter !== null) {
-      warehouseQuery = warehouseQuery.in('id', assignedWarehouseIdFilter);
+      warehouseQuery = warehouseQuery
+        .in('id', assignedWarehouseIdFilter)
+        .eq('status', 'ACTIVE');
     }
 
     const { data, error } = await warehouseQuery;
@@ -314,6 +316,138 @@ warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promi
       success: false,
       error: {
         message: 'Internal server error fetching warehouses.',
+        code: 'INTERNAL_ERROR',
+      },
+    });
+  }
+});
+
+/**
+ * GET /api/warehouses/:id
+ * Retrieves a single warehouse for the caller's active business.
+ * For EMPLOYEE users, strictly enforces an ACTIVE assignment in warehouse_assignments (403 otherwise).
+ */
+warehouseRouter.get('/:id', requireAuth, async (req: Request, res: Response): Promise<void> => {
+  const token = req.token;
+  const userId = req.user?.id;
+  if (!token || !userId) {
+    res.status(401).json({
+      success: false,
+      error: { message: 'Authentication token missing.', code: 'UNAUTHORIZED' },
+    });
+    return;
+  }
+
+  const idResult = uuidSchema.safeParse(req.params.id);
+  if (!idResult.success) {
+    res.status(400).json({
+      success: false,
+      error: { message: 'Invalid warehouse ID.', code: 'VALIDATION_ERROR' },
+    });
+    return;
+  }
+
+  const warehouseId = idResult.data;
+
+  try {
+    const membership = await resolveSingleBusinessMembership(token, userId, res);
+    if (!membership) return;
+
+    const userClient = createUserSupabaseClient(token);
+    const callerRole = (membership.role || '').toUpperCase();
+    const isOwnerOrAdmin = callerRole === 'OWNER' || callerRole === 'ADMIN';
+
+    // 1. Verify warehouse exists and belongs to the caller's active business
+    const { data: warehouseRow, error: whErr } = await userClient
+      .from('warehouses')
+      .select(
+        'id, business_id, warehouse_code, name, address, city, state, storage_focus, status, created_at, updated_at'
+      )
+      .eq('id', warehouseId)
+      .eq('business_id', membership.businessId)
+      .maybeSingle();
+
+    if (whErr) {
+      console.error('[Warehouse Route] Error fetching warehouse detail:', whErr);
+      res.status(whErr.code === '42501' ? 403 : 500).json({
+        success: false,
+        error: {
+          message: whErr.message || 'Failed to fetch warehouse.',
+          code: whErr.code || 'FETCH_WAREHOUSE_FAILED',
+        },
+      });
+      return;
+    }
+
+    if (!warehouseRow) {
+      res.status(403).json({
+        success: false,
+        error: {
+          message: 'Warehouse not found in your business or access denied.',
+          code: 'FORBIDDEN',
+        },
+      });
+      return;
+    }
+
+    // 2. For EMPLOYEE role, enforce active warehouse status + active warehouse_assignments row
+    if (!isOwnerOrAdmin) {
+      if ((warehouseRow.status || '').toUpperCase() !== 'ACTIVE') {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: 'This warehouse is not currently active.',
+            code: 'FORBIDDEN',
+          },
+        });
+        return;
+      }
+
+      const { data: myAssignments, error: assignErr } = await userClient.rpc(
+        'get_business_warehouse_assignments'
+      );
+
+      if (assignErr) {
+        console.error('[Warehouse Route] Error verifying warehouse assignment:', assignErr);
+        res.status(assignErr.code === '42501' ? 403 : 500).json({
+          success: false,
+          error: {
+            message: assignErr.message || 'Failed to verify warehouse assignment.',
+            code: assignErr.code || 'ASSIGNMENT_CHECK_FAILED',
+          },
+        });
+        return;
+      }
+
+      const hasAssignment = ((myAssignments || []) as Array<{ warehouse_id: string; user_id: string }>).some(
+        (a) => a.user_id === userId && a.warehouse_id === warehouseId
+      );
+
+      if (!hasAssignment) {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: 'You are not assigned to this warehouse.',
+            code: 'WAREHOUSE_NOT_ASSIGNED',
+          },
+        });
+        return;
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        warehouse: mapWarehouse(warehouseRow as WarehouseRow),
+        role: membership.role,
+      },
+    });
+  } catch (err) {
+    console.error('[Warehouse Route] Unexpected error fetching warehouse detail:', err);
+    res.status(500).json({
+      success: false,
+      error: {
+        message: 'Internal server error fetching warehouse.',
         code: 'INTERNAL_ERROR',
       },
     });
