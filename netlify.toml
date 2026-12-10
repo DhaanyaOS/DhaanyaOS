@@ -1,0 +1,6 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
