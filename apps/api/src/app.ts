@@ -57,7 +57,8 @@ export function createApp(): Express {
     });
   }
 
-  // API Routes
+  // Root & Health Routes
+  app.use('/', healthRouter);
   app.use('/api', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/businesses', businessRouter);
