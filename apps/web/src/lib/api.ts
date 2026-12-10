@@ -139,7 +139,25 @@ export interface WarehouseCommodity {
   assignedAt: string;
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+
+/**
+ * Ping the DhaanyaOS Express API health endpoint to check if the backend is awake.
+ */
+export async function checkSystemHealth(signal?: AbortSignal): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/health`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal,
+    });
+    if (!res.ok) return false;
+    const json = await res.json().catch(() => null);
+    return Boolean(json?.success);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Helper to make authenticated requests to the DhaanyaOS Express API

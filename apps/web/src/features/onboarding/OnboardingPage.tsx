@@ -16,6 +16,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { SystemStatusBadge } from '../../components/SystemStatusBadge';
 import { FormInput } from '../../components/FormInput';
 import {
   BusinessType,
@@ -168,8 +169,9 @@ export const OnboardingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Controls: Language, Theme, and Sign Out */}
+          {/* Controls: System Status, Language, Theme, and Sign Out */}
           <div className="flex items-center gap-2 sm:gap-3">
+            <SystemStatusBadge />
             <LanguageSelector />
             <ThemeToggle />
             <button

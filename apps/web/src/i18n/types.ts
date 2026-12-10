@@ -103,6 +103,10 @@ export interface TranslationSchema {
     expandSidebar: string;
     openMenu: string;
     closeMenu: string;
+    systemOnline: string;
+    systemOffline: string;
+    systemOnlineHint: string;
+    systemOfflineHint: string;
   };
   warehouses: {
     pageTitle: string;

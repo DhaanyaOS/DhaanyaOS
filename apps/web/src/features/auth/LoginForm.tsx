@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { FormInput } from '../../components/FormInput';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { SystemStatusBadge } from '../../components/SystemStatusBadge';
 import { validateLoginForm, FormErrors } from '../../lib/validation';
 import { buildEmployeeAuthEmail, isValidMobileNumber } from '../../lib/phoneAuth';
 
@@ -129,8 +130,9 @@ export const LoginForm: React.FC = () => {
 
   return (
     <div className="w-full max-w-md mx-auto flex flex-col justify-between h-full py-4">
-      {/* Top action bar: Language Selector & Theme Toggle */}
-      <div className="flex justify-end items-center gap-2 mb-6">
+      {/* Top action bar: System Status, Language Selector & Theme Toggle */}
+      <div className="flex flex-wrap justify-end items-center gap-2 mb-6">
+        <SystemStatusBadge />
         <LanguageSelector />
         <ThemeToggle />
       </div>

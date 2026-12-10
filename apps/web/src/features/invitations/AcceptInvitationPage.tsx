@@ -17,6 +17,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { SystemStatusBadge } from '../../components/SystemStatusBadge';
 import { FormInput } from '../../components/FormInput';
 import { BrandingPanel } from '../auth/BrandingPanel';
 import { isValidMobileNumber } from '../../lib/phoneAuth';
@@ -200,7 +201,8 @@ export const AcceptInvitationPage: React.FC = () => {
           aria-label="Accept Employee Invitation"
         >
           <div className="w-full max-w-md mx-auto flex flex-col justify-between h-full py-4">
-            <div className="flex justify-end items-center gap-2 mb-6">
+            <div className="flex flex-wrap justify-end items-center gap-2 mb-6">
+              <SystemStatusBadge />
               <LanguageSelector />
               <ThemeToggle />
             </div>

@@ -16,6 +16,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { FormInput } from '../../components/FormInput';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { SystemStatusBadge } from '../../components/SystemStatusBadge';
 import {
   validateRegisterForm,
   RegisterFormValues,
@@ -145,7 +146,8 @@ export const RegisterForm: React.FC = () => {
   return (
     <div className="w-full max-w-md mx-auto flex flex-col justify-between h-full py-4">
       {/* Top action bar */}
-      <div className="flex justify-end items-center gap-2 mb-6">
+      <div className="flex flex-wrap justify-end items-center gap-2 mb-6">
+        <SystemStatusBadge />
         <LanguageSelector />
         <ThemeToggle />
       </div>

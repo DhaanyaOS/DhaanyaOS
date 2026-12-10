@@ -104,6 +104,10 @@ export const translations: Record<SupportedLanguage, TranslationSchema> = {
       expandSidebar: 'Expand sidebar',
       openMenu: 'Open navigation menu',
       closeMenu: 'Close navigation menu',
+      systemOnline: 'System Online',
+      systemOffline: 'System Offline',
+      systemOnlineHint: 'Backend server is online (click to recheck)',
+      systemOfflineHint: 'Backend server is waking up or offline (click to retry)',
     },
     warehouses: {
       pageTitle: 'Warehouses',
@@ -673,6 +677,10 @@ export const translations: Record<SupportedLanguage, TranslationSchema> = {
       expandSidebar: 'साइडबार बड़ा करें',
       openMenu: 'नेविगेशन मेनू खोलें',
       closeMenu: 'नेविगेशन मेनू बंद करें',
+      systemOnline: 'सिस्टम ऑनलाइन',
+      systemOffline: 'सिस्टम ऑफ़लाइन',
+      systemOnlineHint: 'बैकएंड सर्वर ऑनलाइन है (पुनः जांचने के लिए क्लिक करें)',
+      systemOfflineHint: 'बैकएंड सर्वर शुरू हो रहा है या ऑफ़लाइन है (पुनः प्रयास के लिए क्लिक करें)',
     },
     warehouses: {
       pageTitle: 'गोदाम',
@@ -1242,6 +1250,10 @@ export const translations: Record<SupportedLanguage, TranslationSchema> = {
       expandSidebar: 'साइडबार मोठा करा',
       openMenu: 'नेव्हिगेशन मेनू उघडा',
       closeMenu: 'नेव्हिगेशन मेनू बंद करा',
+      systemOnline: 'सिस्टम ऑनलाइन',
+      systemOffline: 'सिस्टम ऑफलाइन',
+      systemOnlineHint: 'बॅकएंड सर्व्हर ऑनलाइन आहे (पुन्हा तपासण्यासाठी क्लिक करा)',
+      systemOfflineHint: 'बॅकएंड सर्व्हर सुरू होत आहे किंवा ऑफलाइन आहे (पुन्हा प्रयत्न करण्यासाठी क्लिक करा)',
     },
     warehouses: {
       pageTitle: 'गोदामे',

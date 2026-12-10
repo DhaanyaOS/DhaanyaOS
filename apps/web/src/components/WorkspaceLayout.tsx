@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -20,6 +20,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../i18n/LanguageContext';
 import { LanguageSelector } from './LanguageSelector';
 import { ThemeToggle } from './ThemeToggle';
+import { SystemStatusBadge } from './SystemStatusBadge';
 
 interface WorkspaceLayoutProps {
   businessName?: string;
@@ -72,11 +73,75 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const drawerScrollRef = useRef<HTMLDivElement | null>(null);
 
-  // Close mobile drawer automatically after navigation
+  // Close mobile drawer automatically after navigation or Escape key
   useEffect(() => {
     setMobileDrawerOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 1024px)');
+    const handleViewportChange = (event: MediaQueryListEvent | MediaQueryList) => {
+      if (event.matches) {
+        setMobileDrawerOpen(false);
+      }
+    };
+
+    handleViewportChange(mediaQuery);
+    mediaQuery.addEventListener('change', handleViewportChange);
+    return () => mediaQuery.removeEventListener('change', handleViewportChange);
+  }, []);
+
+  // Lock background page scroll on medium and smaller screens while the mobile drawer is open
+  useEffect(() => {
+    if (!mobileDrawerOpen || window.innerWidth >= 1024) return;
+
+    const { body, documentElement } = document;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+    const prevHtmlOverflow = documentElement.style.overflow;
+    const prevHtmlOverscroll = documentElement.style.overscrollBehavior;
+
+    documentElement.style.overflow = 'hidden';
+    documentElement.style.overscrollBehavior = 'none';
+    body.style.overflow = 'hidden';
+    body.style.overscrollBehavior = 'none';
+
+    const shouldAllowDrawerScroll = (target: EventTarget | null): boolean => {
+      const container = drawerScrollRef.current;
+      if (!container || !(target instanceof Node) || !container.contains(target)) {
+        return false;
+      }
+      return container.scrollHeight > container.clientHeight;
+    };
+
+    const handleScrollAttempt = (event: TouchEvent | WheelEvent) => {
+      if (!shouldAllowDrawerScroll(event.target)) {
+        event.preventDefault();
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileDrawerOpen(false);
+      }
+    };
+
+    document.addEventListener('touchmove', handleScrollAttempt, { passive: false });
+    document.addEventListener('wheel', handleScrollAttempt, { passive: false });
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('touchmove', handleScrollAttempt);
+      document.removeEventListener('wheel', handleScrollAttempt);
+      document.removeEventListener('keydown', handleKeyDown);
+      documentElement.style.overflow = prevHtmlOverflow;
+      documentElement.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [mobileDrawerOpen]);
 
   const toggleCollapse = () => {
     setIsCollapsed((prev) => {
@@ -230,10 +295,27 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
       </div>
     );
 
+  const renderSignOutButton = (className = '') => (
+    <button
+      type="button"
+      onClick={handleSignOut}
+      disabled={isSigningOut}
+      aria-label={isSigningOut ? t.dashboard.signingOut : t.dashboard.signOutButton}
+      title={isSigningOut ? t.dashboard.signingOut : t.dashboard.signOutButton}
+      className={`inline-flex items-center justify-center p-2 rounded-lg text-xs font-semibold bg-[#15548A]/10 hover:bg-[#15548A]/20 dark:bg-[#258DB1]/20 dark:hover:bg-[#258DB1]/30 text-[#15548A] dark:text-[#38BDF8] transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 shrink-0 ${className}`}
+    >
+      {isSigningOut ? (
+        <Loader2 className="w-4 h-4 animate-spin" />
+      ) : (
+        <LogOut className="w-4 h-4" />
+      )}
+    </button>
+  );
+
   return (
     <div className="min-h-screen bg-[#F7F8F7] dark:bg-[#111827] text-[#202B36] dark:text-[#F3F4F6] flex flex-col transition-colors duration-200">
       {/* Top Navbar */}
-      <header className="bg-white dark:bg-[#1F2937] border-b border-[#E5E9EF] dark:border-[#374151] px-3 sm:px-6 h-16 sticky top-0 z-40 shadow-2xs flex items-center justify-between gap-3">
+      <header className="bg-white dark:bg-[#1F2937] border-b border-[#E5E9EF] dark:border-[#374151] px-3 sm:px-6 h-16 sticky top-0 z-50 shadow-2xs flex items-center justify-between gap-3">
         {/* Left: Mobile Menu Toggle + Brand + Current Business Name */}
         <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
           <button
@@ -275,39 +357,20 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
           )}
         </div>
 
-        {/* Right: Language, Theme, User & Sign Out */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Right: System Status, Language, Theme, User & Sign Out */}
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <SystemStatusBadge />
           <LanguageSelector />
           <ThemeToggle />
 
           {userDisplayName && (
             <span
-              className="hidden xl:inline-block text-xs font-medium text-[#64748B] dark:text-[#AAB5C2] max-w-[160px] truncate px-2"
+              className="hidden xl:inline-block text-xs font-medium text-[#64748B] dark:text-[#AAB5C2] max-w-[160px] truncate pl-1"
               title={userDisplayName}
             >
               {userDisplayName}
             </span>
           )}
-
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={isSigningOut}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#15548A]/10 hover:bg-[#15548A]/20 dark:bg-[#258DB1]/20 dark:hover:bg-[#258DB1]/30 text-[#15548A] dark:text-[#38BDF8] transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50"
-            title={t.dashboard.signOutButton}
-          >
-            {isSigningOut ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span className="hidden sm:inline">{t.dashboard.signingOut}</span>
-              </>
-            ) : (
-              <>
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{t.dashboard.signOutButton}</span>
-              </>
-            )}
-          </button>
         </div>
       </header>
 
@@ -315,21 +378,28 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
       <div className="flex-1 flex relative">
         {/* Mobile Backdrop Overlay */}
         {mobileDrawerOpen && (
-          <div
-            className="fixed inset-0 top-16 bg-slate-900/40 backdrop-blur-[1px] z-30 lg:hidden"
+          <button
+            type="button"
             onClick={() => setMobileDrawerOpen(false)}
-            aria-hidden="true"
+            aria-label={t.workspace.closeMenu}
+            className="fixed top-16 right-0 bottom-0 left-0 bg-slate-900/40 backdrop-blur-[1px] z-40 touch-none cursor-default lg:hidden"
           />
         )}
 
         {/* Mobile Slide-Out Drawer */}
         <aside
-          className={`fixed top-16 bottom-0 left-0 z-35 w-64 bg-white dark:bg-[#1F2937] border-r border-[#E5E9EF] dark:border-[#374151] flex flex-col transition-transform duration-200 ease-out lg:hidden ${
-            mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full'
+          className={`fixed top-16 bottom-0 left-0 z-[45] w-64 bg-white dark:bg-[#1F2937] border-r border-[#E5E9EF] dark:border-[#374151] flex flex-col overscroll-contain transition-transform duration-200 ease-out lg:hidden ${
+            mobileDrawerOpen
+              ? 'translate-x-0 pointer-events-auto'
+              : '-translate-x-full pointer-events-none'
           }`}
           aria-label="Mobile Navigation"
+          aria-hidden={!mobileDrawerOpen}
         >
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+          <div
+            ref={drawerScrollRef}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
+          >
             {effectiveBusinessName && (
               <div className="sm:hidden flex items-center gap-2 px-3 py-2 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
                 <Building2 className="w-4 h-4 text-[#15548A] dark:text-[#38BDF8] shrink-0" />
@@ -363,7 +433,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
 
           {/* Mobile Profile Card */}
           <div className="shrink-0 p-3 border-t border-[#E5E9EF] dark:border-[#374151] space-y-2.5">
-            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 p-2.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
+            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 p-2.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
               {renderAvatar()}
               <div className="min-w-0">
                 <p
@@ -378,6 +448,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
                   </p>
                 )}
               </div>
+              {renderSignOutButton()}
             </div>
             <p className="px-1 text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
               {t.brand.tagline}
@@ -447,8 +518,8 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
                 }
                 className={`rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] ${
                   isCollapsed
-                    ? 'flex items-center justify-center p-2'
-                    : 'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 p-2.5'
+                    ? 'flex flex-col items-center gap-2 p-2'
+                    : 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 p-2.5'
                 }`}
               >
                 {renderAvatar()}
@@ -467,6 +538,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
                     )}
                   </div>
                 )}
+                {renderSignOutButton(isCollapsed ? 'w-full' : '')}
               </div>
             </div>
           </div>
