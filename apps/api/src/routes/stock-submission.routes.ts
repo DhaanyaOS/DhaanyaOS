@@ -29,6 +29,7 @@ const listQuerySchema = z.object({
 const mineQuerySchema = z.object({
   status: submissionStatusSchema.optional(),
   warehouseId: z.string().uuid('Invalid warehouse ID.').optional(),
+  transactionType: transactionTypeSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -184,7 +185,7 @@ stockSubmissionRouter.get('/mine', requireAuth, async (req: Request, res: Respon
       return;
     }
 
-    const { status = 'ALL', warehouseId, limit, offset } = parsed.data;
+    const { status = 'ALL', warehouseId, transactionType, limit, offset } = parsed.data;
     const userClient = createUserSupabaseClient(context.token);
     let query = userClient
       .from('stock_transaction_submissions')
@@ -197,6 +198,7 @@ stockSubmissionRouter.get('/mine', requireAuth, async (req: Request, res: Respon
 
     if (status !== 'ALL') query = query.eq('status', status);
     if (warehouseId) query = query.eq('warehouse_id', warehouseId);
+    if (transactionType) query = query.eq('transaction_type', transactionType);
 
     const { data, error, count } = await query;
     if (error) {
@@ -204,10 +206,34 @@ stockSubmissionRouter.get('/mine', requireAuth, async (req: Request, res: Respon
       return;
     }
 
+    const submissions = data || [];
+    const submissionIds = submissions.map((s) => s.id).filter(Boolean);
+    const itemsBySubmission = new Map<string, Array<Record<string, unknown>>>();
+
+    if (submissionIds.length > 0) {
+      const { data: itemRows } = await userClient
+        .from('stock_transaction_submission_items')
+        .select('*')
+        .eq('business_id', context.membership.businessId)
+        .in('submission_id', submissionIds)
+        .order('line_order', { ascending: true });
+
+      for (const item of itemRows || []) {
+        const list = itemsBySubmission.get(item.submission_id) || [];
+        list.push(item);
+        itemsBySubmission.set(item.submission_id, list);
+      }
+    }
+
+    const enrichedSubmissions = submissions.map((s) => ({
+      ...s,
+      items: itemsBySubmission.get(s.id) || [],
+    }));
+
     res.status(200).json({
       success: true,
       data: {
-        submissions: data || [],
+        submissions: enrichedSubmissions,
         pagination: { limit, offset, total: count || 0 },
       },
     });

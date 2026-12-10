@@ -15,6 +15,24 @@ const optionalTextField = (maxLen: number, label: string) =>
     .nullable()
     .transform((val) => (val && val.length > 0 ? val : null));
 
+const optionalCapacityField = z
+  .union([z.number(), z.string()])
+  .optional()
+  .nullable()
+  .transform((val, ctx) => {
+    if (val === undefined || val === null) return null;
+    if (typeof val === 'string' && val.trim() === '') return null;
+    const parsed = typeof val === 'number' ? val : Number(val);
+    if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 1_000_000_000) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Total capacity must be a positive number up to 1,000,000,000 kg.',
+      });
+      return z.NEVER;
+    }
+    return Math.round(parsed * 1000) / 1000;
+  });
+
 // Note: warehouseCode is NOT accepted from the client; it is generated atomically in PostgreSQL.
 const warehousePayloadSchema = z.object({
   name: z
@@ -26,6 +44,7 @@ const warehousePayloadSchema = z.object({
   city: optionalTextField(100, 'City'),
   state: optionalTextField(100, 'State'),
   storageFocus: optionalTextField(100, 'Storage focus'),
+  totalCapacityKg: optionalCapacityField,
 });
 
 const uuidSchema = z.string().uuid('Invalid warehouse ID.');
@@ -39,12 +58,17 @@ interface WarehouseRow {
   city: string | null;
   state: string | null;
   storage_focus: string | null;
+  total_capacity_kg: number | string | null;
   status: string;
   created_at: string;
   updated_at: string;
 }
 
 function mapWarehouse(row: WarehouseRow) {
+  const rawCapacity =
+    row.total_capacity_kg !== null && row.total_capacity_kg !== undefined
+      ? Number(row.total_capacity_kg)
+      : null;
   return {
     id: row.id,
     businessId: row.business_id,
@@ -54,6 +78,10 @@ function mapWarehouse(row: WarehouseRow) {
     city: row.city,
     state: row.state,
     storageFocus: row.storage_focus ?? null,
+    totalCapacityKg:
+      rawCapacity !== null && Number.isFinite(rawCapacity)
+        ? Math.round(rawCapacity * 1000) / 1000
+        : null,
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -184,7 +212,7 @@ warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promi
     let warehouseQuery = userClient
       .from('warehouses')
       .select(
-        'id, business_id, warehouse_code, name, address, city, state, storage_focus, status, created_at, updated_at'
+        'id, business_id, warehouse_code, name, address, city, state, storage_focus, total_capacity_kg, status, created_at, updated_at'
       )
       .eq('business_id', membership.businessId)
       .order('created_at', { ascending: false });
@@ -362,7 +390,7 @@ warehouseRouter.get('/:id', requireAuth, async (req: Request, res: Response): Pr
     const { data: warehouseRow, error: whErr } = await userClient
       .from('warehouses')
       .select(
-        'id, business_id, warehouse_code, name, address, city, state, storage_focus, status, created_at, updated_at'
+        'id, business_id, warehouse_code, name, address, city, state, storage_focus, total_capacity_kg, status, created_at, updated_at'
       )
       .eq('id', warehouseId)
       .eq('business_id', membership.businessId)
@@ -942,7 +970,7 @@ warehouseRouter.post('/', requireAuth, async (req: Request, res: Response): Prom
     return;
   }
 
-  const { name, address, city, state, storageFocus } = validationResult.data;
+  const { name, address, city, state, storageFocus, totalCapacityKg } = validationResult.data;
 
   try {
     const membership = await resolveSingleBusinessMembership(token, userId, res);
@@ -967,6 +995,7 @@ warehouseRouter.post('/', requireAuth, async (req: Request, res: Response): Prom
       p_city: city,
       p_state: state,
       p_storage_focus: storageFocus,
+      p_total_capacity_kg: totalCapacityKg,
     });
 
     if (rpcError) {
@@ -1080,7 +1109,7 @@ async function handleUpdateWarehouse(req: Request, res: Response): Promise<void>
   }
 
   const warehouseId = idResult.data;
-  const { name, address, city, state, storageFocus } = validationResult.data;
+  const { name, address, city, state, storageFocus, totalCapacityKg } = validationResult.data;
 
   try {
     const membership = await resolveSingleBusinessMembership(token, userId, res);
@@ -1106,6 +1135,7 @@ async function handleUpdateWarehouse(req: Request, res: Response): Promise<void>
       p_city: city,
       p_state: state,
       p_storage_focus: storageFocus,
+      p_total_capacity_kg: totalCapacityKg,
     });
 
     if (rpcError) {
