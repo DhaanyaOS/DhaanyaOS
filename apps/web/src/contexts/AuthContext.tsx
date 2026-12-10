@@ -1,6 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { User, Session, AuthError } from '@supabase/supabase-js';
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import {
+  supabase,
+  isSupabaseConfigured,
+  isInvalidAuthSessionError,
+  clearLocalAuthSession,
+  onSessionInvalidated,
+} from '../lib/supabase';
 
 interface AuthContextType {
   user: User | null;
@@ -39,11 +45,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const { data, error } = await supabase.auth.getSession();
         if (error) {
           console.error('[DhaanyaOS Auth] Error restoring session:', error.message);
+          if (isInvalidAuthSessionError(error.message)) {
+            await clearLocalAuthSession();
+            if (isMounted) {
+              setSession(null);
+              setUser(null);
+              setLoading(false);
+            }
+            return;
+          }
+        }
+
+        let activeSession = data.session;
+        let activeUser = data.session?.user ?? null;
+
+        // Validate cached session against Supabase Auth so revoked/missing sessions redirect to login
+        if (activeSession?.access_token) {
+          const { data: userData, error: userError } = await supabase.auth.getUser(
+            activeSession.access_token
+          );
+
+          if (userError) {
+            const isDefinitiveAuthFailure =
+              userError.status === 401 ||
+              userError.status === 403 ||
+              isInvalidAuthSessionError(userError.message);
+
+            if (isDefinitiveAuthFailure) {
+              const { data: refreshed, error: refreshError } =
+                await supabase.auth.refreshSession();
+
+              if (!refreshError && refreshed.session) {
+                activeSession = refreshed.session;
+                activeUser = refreshed.session.user;
+              } else {
+                await clearLocalAuthSession();
+                activeSession = null;
+                activeUser = null;
+              }
+            }
+          } else if (userData?.user) {
+            activeUser = userData.user;
+          }
         }
 
         if (isMounted) {
-          setSession(data.session);
-          setUser(data.session?.user ?? null);
+          setSession(activeSession);
+          setUser(activeUser);
           setLoading(false);
         }
       } catch (err) {
@@ -67,10 +115,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(false);
     });
 
-    // 3. Clean up subscription on unmount
+    const unsubscribeInvalidated = onSessionInvalidated(() => {
+      if (!isMounted) return;
+      setSession(null);
+      setUser(null);
+      setLoading(false);
+    });
+
+    // 3. Clean up subscriptions on unmount
     return () => {
       isMounted = false;
       subscription.unsubscribe();
+      unsubscribeInvalidated();
     };
   }, []);
 
@@ -143,12 +199,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async (): Promise<{ error: AuthError | Error | null }> => {
     try {
       const { error } = await supabase.auth.signOut();
-      if (!error) {
-        setUser(null);
-        setSession(null);
+      if (error) {
+        await clearLocalAuthSession();
       }
+      setUser(null);
+      setSession(null);
       return { error };
     } catch (err) {
+      await clearLocalAuthSession();
+      setUser(null);
+      setSession(null);
       return {
         error: err instanceof Error ? err : new Error(String(err)),
       };

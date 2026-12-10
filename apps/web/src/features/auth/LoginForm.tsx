@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Mail, Phone, Lock, Eye, EyeOff, Loader2, Info, AlertTriangle, ArrowRight } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -9,12 +9,10 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import { SystemStatusBadge } from '../../components/SystemStatusBadge';
 import { validateLoginForm, FormErrors } from '../../lib/validation';
 import { buildEmployeeAuthEmail, isValidMobileNumber } from '../../lib/phoneAuth';
-import { ROUTES } from '../../lib/routes';
 
 export const LoginForm: React.FC = () => {
   const { t } = useTranslation();
   const { signIn, isConfigured } = useAuth();
-  const navigate = useNavigate();
 
   const [loginMode, setLoginMode] = useState<'email' | 'phone'>('email');
   const [email, setEmail] = useState('');
@@ -114,9 +112,8 @@ export const LoginForm: React.FC = () => {
         return;
       }
 
-      // Successful login: navigate to owner dashboard (redirects employees to /employee/dashboard)
+      // Successful login: PublicOnlyRoute resolves the exact role home via RoleHomeRedirect
       setIsLoading(false);
-      navigate(ROUTES.OWNER.DASHBOARD, { replace: true });
     } catch {
       setIsLoading(false);
       setServerError(t.auth.genericError);
@@ -131,8 +128,8 @@ export const LoginForm: React.FC = () => {
 
   return (
     <div className="w-full max-w-md mx-auto flex flex-col justify-between h-full py-4">
-      {/* Top action bar: System Status, Language Selector & Theme Toggle */}
-      <div className="flex flex-wrap justify-end items-center gap-2 mb-6">
+      {/* Top action bar (desktop; mobile/medium controls live in the sticky top header) */}
+      <div className="hidden lg:flex justify-end items-center gap-2 mb-6">
         <SystemStatusBadge />
         <LanguageSelector />
         <ThemeToggle />

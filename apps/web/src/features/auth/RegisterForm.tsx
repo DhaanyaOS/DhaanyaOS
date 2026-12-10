@@ -145,8 +145,8 @@ export const RegisterForm: React.FC = () => {
 
   return (
     <div className="w-full max-w-md mx-auto flex flex-col justify-between h-full py-4">
-      {/* Top action bar */}
-      <div className="flex flex-wrap justify-end items-center gap-2 mb-6">
+      {/* Top action bar (desktop; mobile/medium controls live in the sticky top header) */}
+      <div className="hidden lg:flex justify-end items-center gap-2 mb-6">
         <SystemStatusBadge />
         <LanguageSelector />
         <ThemeToggle />

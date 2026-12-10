@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { supabase, isInvalidAuthSessionError, clearLocalAuthSession } from './supabase';
 
 export type BusinessType = 'DAL_MILL' | 'TRADING' | 'BOTH';
 export type BusinessLanguage = 'en' | 'hi' | 'mr';
@@ -159,24 +159,63 @@ export async function checkSystemHealth(signal?: AbortSignal): Promise<boolean> 
   }
 }
 
-/**
- * Helper to make authenticated requests to the DhaanyaOS Express API
- */
-export async function fetchWithAuth(endpoint: string, options: RequestInit = {}): Promise<Response> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-
+function performAuthFetch(
+  url: string,
+  options: RequestInit,
+  token?: string
+): Promise<Response> {
   const headers = new Headers(options.headers || {});
   headers.set('Content-Type', 'application/json');
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
   return fetch(url, {
     ...options,
     headers,
   });
+}
+
+/**
+ * Helper to make authenticated requests to the DhaanyaOS Express API.
+ * Attempts a single token refresh on 401 and clears the local session if auth is missing/expired.
+ */
+export async function fetchWithAuth(endpoint: string, options: RequestInit = {}): Promise<Response> {
+  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
+
+  const { data, error } = await supabase.auth.getSession();
+  let token = data.session?.access_token;
+
+  if (error || !token) {
+    const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+    if (!refreshError && refreshed.session?.access_token) {
+      token = refreshed.session.access_token;
+    } else {
+      await clearLocalAuthSession();
+    }
+  }
+
+  const res = await performAuthFetch(url, options, token);
+  if (res.status !== 401) {
+    return res;
+  }
+
+  const errBody = await res.clone().json().catch(() => null);
+  const errMessage: string | undefined = errBody?.error?.message;
+
+  const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+  if (!refreshError && refreshed.session?.access_token && refreshed.session.access_token !== token) {
+    const retryRes = await performAuthFetch(url, options, refreshed.session.access_token);
+    if (retryRes.status !== 401) {
+      return retryRes;
+    }
+  }
+
+  if (res.status === 401 || isInvalidAuthSessionError(errMessage)) {
+    await clearLocalAuthSession();
+  }
+
+  return res;
 }
 
 /**

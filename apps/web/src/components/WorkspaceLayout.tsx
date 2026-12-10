@@ -312,8 +312,8 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
 
   return (
     <div className="min-h-screen bg-[#F7F8F7] dark:bg-[#111827] text-[#202B36] dark:text-[#F3F4F6] flex flex-col transition-colors duration-200">
-      {/* Top Navbar */}
-      <header className="bg-white dark:bg-[#1F2937] border-b border-[#E5E9EF] dark:border-[#374151] px-3 sm:px-6 h-16 sticky top-0 z-50 shadow-2xs flex items-center justify-between gap-3">
+      {/* Top Navbar (fixed on mobile/medium so body scroll-lock never detaches it; sticky on lg+) */}
+      <header className="bg-white dark:bg-[#1F2937] border-b border-[#E5E9EF] dark:border-[#374151] px-3 sm:px-6 h-16 fixed top-0 inset-x-0 lg:sticky lg:inset-x-auto z-50 shadow-2xs flex items-center justify-between gap-3">
         {/* Left: Mobile Menu Toggle + Brand + Current Business Name */}
         <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
           <button
@@ -371,6 +371,9 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
           )}
         </div>
       </header>
+
+      {/* Spacer for fixed mobile/medium navbar */}
+      <div className="h-16 shrink-0 lg:hidden" aria-hidden="true" />
 
       {/* Body: Left Sidebar + Main Content */}
       <div className="flex-1 flex relative">

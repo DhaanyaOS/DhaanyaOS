@@ -188,7 +188,9 @@ export const AcceptInvitationPage: React.FC = () => {
               className="h-9 w-auto object-contain"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <SystemStatusBadge />
+            <LanguageSelector />
             <ThemeToggle />
           </div>
         </div>
@@ -202,7 +204,7 @@ export const AcceptInvitationPage: React.FC = () => {
           aria-label="Accept Employee Invitation"
         >
           <div className="w-full max-w-md mx-auto flex flex-col justify-between h-full py-4">
-            <div className="flex flex-wrap justify-end items-center gap-2 mb-6">
+            <div className="hidden lg:flex justify-end items-center gap-2 mb-6">
               <SystemStatusBadge />
               <LanguageSelector />
               <ThemeToggle />

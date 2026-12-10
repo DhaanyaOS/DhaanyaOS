@@ -18,12 +18,13 @@ import { EmployeeSubmissionsPage } from './features/employees/EmployeeSubmission
 import { StockApprovalsPage } from './features/stock/StockApprovalsPage';
 import { AcceptInvitationPage } from './features/invitations/AcceptInvitationPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { RoleHomeRedirect } from './components/RoleHomeRedirect';
 import { ROUTES } from './lib/routes';
 
 const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, loading } = useAuth();
+  const { user, session, loading } = useAuth();
   if (loading) return null;
-  if (user) return <Navigate to={ROUTES.OWNER.DASHBOARD} replace />;
+  if (user && session) return <RoleHomeRedirect />;
   return <>{children}</>;
 };
 
@@ -161,7 +162,7 @@ export const App: React.FC = () => {
             <Route path="/commodities" element={<Navigate to={ROUTES.OWNER.COMMODITIES} replace />} />
             <Route path="/stock-approvals" element={<Navigate to={ROUTES.OWNER.STOCK_APPROVALS} replace />} />
 
-            <Route path="/" element={<Navigate to={ROUTES.OWNER.DASHBOARD} replace />} />
+            <Route path="/" element={<RoleHomeRedirect />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </LanguageProvider>
