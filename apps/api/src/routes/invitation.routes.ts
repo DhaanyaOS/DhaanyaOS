@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
-import { env } from '../config/env.js';
+import { resolveWebOrigin } from '../config/env.js';
 import { requireAuth } from '../middleware/auth.js';
 import { createUserSupabaseClient, supabaseAdmin } from '../lib/supabase.js';
 
@@ -273,7 +273,7 @@ invitationRouter.post('/', requireAuth, async (req: Request, res: Response): Pro
     }
 
     // 7. Construct invitation link and WhatsApp share URL
-    const webOrigin = env.WEB_ORIGIN.replace(/\/+$/, '');
+    const webOrigin = resolveWebOrigin(req.get('origin'));
     const invitationUrl = `${webOrigin}/accept-invitation?token=${encodeURIComponent(rawToken)}`;
     const whatsappUrl = buildWhatsAppShareUrl({
       phone,

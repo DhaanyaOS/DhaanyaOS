@@ -1,7 +1,7 @@
 import express, { Express } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { env } from './config/env.js';
+import { env, getAllowedOrigins } from './config/env.js';
 import { healthRouter } from './routes/health.routes.js';
 import { authRouter } from './routes/auth.routes.js';
 import { businessRouter } from './routes/business.routes.js';
@@ -17,10 +17,10 @@ export function createApp(): Express {
   // Security HTTP headers
   app.use(helmet());
 
-  // CORS restricted to configured frontend origin
+  // CORS restricted to configured frontend origin(s)
   app.use(
     cors({
-      origin: env.WEB_ORIGIN,
+      origin: getAllowedOrigins(),
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],

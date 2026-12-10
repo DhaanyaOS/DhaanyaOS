@@ -1,10 +1,10 @@
 import { app } from './app.js';
-import { env } from './config/env.js';
+import { env, getAllowedOrigins } from './config/env.js';
 
 const server = app.listen(env.PORT, () => {
   console.log(`[DhaanyaOS API] Server running on port ${env.PORT}`);
   console.log(`[DhaanyaOS API] Environment: ${env.NODE_ENV}`);
-  console.log(`[DhaanyaOS API] Allowed Web Origin: ${env.WEB_ORIGIN}`);
+  console.log(`[DhaanyaOS API] Allowed Web Origins: ${getAllowedOrigins().join(', ')}`);
   console.log(`[DhaanyaOS API] Health Endpoint: http://localhost:${env.PORT}/api/health`);
 });
 

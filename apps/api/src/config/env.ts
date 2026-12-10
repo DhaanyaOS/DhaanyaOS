@@ -41,3 +41,24 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+/**
+ * Parse comma-separated WEB_ORIGIN entries into normalized origin strings.
+ */
+export function getAllowedOrigins(): string[] {
+  return env.WEB_ORIGIN.split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+}
+
+/**
+ * Pick the active web origin for generating absolute links (matching the request origin if allowed).
+ */
+export function resolveWebOrigin(requestOrigin?: string): string {
+  const allowed = getAllowedOrigins();
+  const normalizedRequest = requestOrigin?.trim().replace(/\/+$/, '');
+  if (normalizedRequest && allowed.includes(normalizedRequest)) {
+    return normalizedRequest;
+  }
+  return allowed[0] || 'http://localhost:5173';
+}
