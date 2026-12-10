@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Warehouse as WarehouseIcon,
   Users,
+  Package,
   LogOut,
   Loader2,
   Menu,
@@ -83,6 +84,12 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
       label: t.workspace.navEmployees,
       icon: Users,
       isActive: location.pathname.startsWith('/employees'),
+    },
+    {
+      to: '/commodities',
+      label: t.workspace.navCommodities,
+      icon: Package,
+      isActive: location.pathname.startsWith('/commodities'),
     },
   ];
 

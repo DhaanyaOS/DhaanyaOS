@@ -22,8 +22,10 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import {
   getCurrentBusiness,
   getWarehouses,
+  getWarehouseCommodities,
   BusinessData,
   Warehouse,
+  WarehouseCommodity,
 } from '../../lib/api';
 
 export const EmployeeLandingPage: React.FC = () => {
@@ -34,6 +36,9 @@ export const EmployeeLandingPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [business, setBusiness] = useState<BusinessData | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [commoditiesByWarehouse, setCommoditiesByWarehouse] = useState<
+    Record<string, WarehouseCommodity[]>
+  >({});
   const [error, setError] = useState<string | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -67,7 +72,28 @@ export const EmployeeLandingPage: React.FC = () => {
       setBusiness(res.business);
 
       const whRes = await getWarehouses();
-      setWarehouses(whRes.warehouses || []);
+      const activeAssignedWarehouses = (whRes.warehouses || []).filter(
+        (w) => (w.status || '').toUpperCase() === 'ACTIVE'
+      );
+      setWarehouses(activeAssignedWarehouses);
+
+      if (activeAssignedWarehouses.length > 0) {
+        const commResults = await Promise.allSettled(
+          activeAssignedWarehouses.map((w) => getWarehouseCommodities(w.id))
+        );
+        const nextMap: Record<string, WarehouseCommodity[]> = {};
+        activeAssignedWarehouses.forEach((w, idx) => {
+          const r = commResults[idx];
+          if (r && r.status === 'fulfilled') {
+            nextMap[w.id] = r.value.commodities || [];
+          } else {
+            nextMap[w.id] = [];
+          }
+        });
+        setCommoditiesByWarehouse(nextMap);
+      } else {
+        setCommoditiesByWarehouse({});
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t.auth.genericError);
     } finally {
@@ -310,6 +336,47 @@ export const EmployeeLandingPage: React.FC = () => {
                               </p>
                             )}
                           </div>
+
+                          {/* Assigned Commodities */}
+                          {(() => {
+                            const assignedCommodities = commoditiesByWarehouse[wh.id] || [];
+                            const visibleLimit = 3;
+                            const visibleCommodities = assignedCommodities.slice(0, visibleLimit);
+                            const extraCount = assignedCommodities.length - visibleLimit;
+
+                            return (
+                              <div className="pt-2 border-t border-[#E5E9EF]/70 dark:border-[#374151]/70 space-y-1.5">
+                                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
+                                  <Package className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                                  <span>{t.warehouses.assignedCommoditiesLabel}</span>
+                                </span>
+                                {assignedCommodities.length > 0 ? (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {visibleCommodities.map((comm) => (
+                                      <span
+                                        key={comm.commodityId}
+                                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-semibold text-[#202B36] dark:text-[#F3F4F6]"
+                                      >
+                                        {comm.name}
+                                      </span>
+                                    ))}
+                                    {extraCount > 0 && (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#15548A]/10 dark:bg-[#38BDF8]/15 text-[11px] font-bold text-[#15548A] dark:text-[#38BDF8]">
+                                        {t.warehouses.moreCommodities.replace(
+                                          '{count}',
+                                          String(extraCount)
+                                        )}
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <p className="text-[11px] italic text-[#64748B] dark:text-[#AAB5C2]">
+                                    {t.warehouses.noCommoditiesAssigned}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
 
                         <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between text-xs font-bold text-[#15548A] dark:text-[#38BDF8]">

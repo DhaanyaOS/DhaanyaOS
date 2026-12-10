@@ -14,6 +14,7 @@ import {
   LogOut,
   Loader2,
   ShieldAlert,
+  Info,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
@@ -22,8 +23,10 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import {
   getCurrentBusiness,
   getWarehouseById,
+  getWarehouseCommodities,
   BusinessData,
   Warehouse,
+  WarehouseCommodity,
 } from '../../lib/api';
 
 export const EmployeeWarehouseDashboardPage: React.FC = () => {
@@ -35,6 +38,7 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [business, setBusiness] = useState<BusinessData | null>(null);
   const [warehouse, setWarehouse] = useState<Warehouse | null>(null);
+  const [assignedCommodities, setAssignedCommodities] = useState<WarehouseCommodity[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -49,6 +53,7 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
     setError(null);
     setBusiness(null);
     setWarehouse(null);
+    setAssignedCommodities([]);
 
     try {
       const businessRes = await getCurrentBusiness();
@@ -70,9 +75,19 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
 
       setBusiness(businessRes.business);
 
-      // Always validate current assignment with backend (never rely on cached list)
-      const whRes = await getWarehouseById(warehouseId);
+      // Always validate current assignment and fetch only this warehouse's commodities from backend
+      const [whRes, commRes] = await Promise.all([
+        getWarehouseById(warehouseId),
+        getWarehouseCommodities(warehouseId),
+      ]);
+
+      if (!whRes?.warehouse || (whRes.warehouse.status || '').toUpperCase() !== 'ACTIVE') {
+        setError(t.employeeWarehouse.accessDeniedDesc);
+        return;
+      }
+
       setWarehouse(whRes.warehouse);
+      setAssignedCommodities(commRes.commodities || []);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : t.employeeWarehouse.accessDeniedDesc
@@ -237,9 +252,49 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
               </div>
             </section>
 
-            {/* Stock Overview Placeholder */}
-            <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs space-y-3">
-              <div className="flex items-center justify-between gap-3">
+            {/* Assigned Commodities (Read-Only) */}
+            <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
+                    <Package className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                      {t.employeeWarehouse.assignedCommoditiesTitle}
+                    </h2>
+                    <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                      {t.employeeWarehouse.assignedCommoditiesDesc}
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[#64748B] dark:text-[#AAB5C2]">
+                  {t.employeeWarehouse.readOnlyBadge}
+                </span>
+              </div>
+
+              {assignedCommodities.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {assignedCommodities.map((comm) => (
+                    <span
+                      key={comm.commodityId}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-xs sm:text-sm font-semibold text-[#202B36] dark:text-[#F3F4F6]"
+                    >
+                      <Package className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8] shrink-0" />
+                      <span>{comm.name}</span>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm italic text-[#64748B] dark:text-[#AAB5C2]">
+                  {t.employeeWarehouse.noCommoditiesAssigned}
+                </p>
+              )}
+            </section>
+
+            {/* Inventory Overview Foundation */}
+            <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <div className="p-2 rounded-xl bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
                     <Boxes className="w-5 h-5" />
@@ -248,13 +303,39 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
                     {t.employeeWarehouse.stockOverviewTitle}
                   </h2>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[#64748B] dark:text-[#AAB5C2]">
-                  {t.employeeWarehouse.comingSoonBadge}
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300">
+                  {t.employeeWarehouse.stockNotActivatedBadge}
                 </span>
               </div>
-              <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
-                {t.employeeWarehouse.stockOverviewDesc}
-              </p>
+
+              <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-sky-950/30 border border-blue-100 dark:border-sky-900/40 text-xs sm:text-sm text-[#15548A] dark:text-sky-300 flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-[#258DB1] shrink-0 mt-0.5" />
+                <span>{t.employeeWarehouse.stockNotActivatedNotice}</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {[
+                  t.employeeWarehouse.metricTotalStock,
+                  t.employeeWarehouse.metricCommodityStock,
+                  t.employeeWarehouse.metricRecentInward,
+                  t.employeeWarehouse.metricRecentOutward,
+                ].map((metricLabel) => (
+                  <div
+                    key={metricLabel}
+                    className="p-4 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] space-y-1.5"
+                  >
+                    <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                      {metricLabel}
+                    </p>
+                    <p className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                      —
+                    </p>
+                    <p className="text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
+                      {t.employeeWarehouse.metricNotActivatedValue}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </section>
 
             {/* Inward & Outward Operations Placeholders */}

@@ -9,6 +9,7 @@ import { AuthenticatedPlaceholder } from './features/dashboard/AuthenticatedPlac
 import { OnboardingPage } from './features/onboarding/OnboardingPage';
 import { WarehousesPage } from './features/warehouses/WarehousesPage';
 import { EmployeesPage } from './features/employees/EmployeesPage';
+import { CommoditiesPage } from './features/commodities/CommoditiesPage';
 import { EmployeeLandingPage } from './features/employees/EmployeeLandingPage';
 import { EmployeeWarehouseDashboardPage } from './features/employees/EmployeeWarehouseDashboardPage';
 import { AcceptInvitationPage } from './features/invitations/AcceptInvitationPage';
@@ -89,6 +90,14 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <EmployeesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/commodities"
+              element={
+                <ProtectedRoute>
+                  <CommoditiesPage />
                 </ProtectedRoute>
               }
             />

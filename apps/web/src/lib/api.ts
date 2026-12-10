@@ -118,6 +118,25 @@ export interface EmployeesListResponse {
   role?: string;
 }
 
+export interface BusinessCommodity {
+  id: string;
+  businessId: string;
+  name: string;
+  isActive: boolean;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WarehouseCommodity {
+  assignmentId: string;
+  commodityId: string;
+  warehouseId: string;
+  name: string;
+  isActive: boolean;
+  assignedAt: string;
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 /**
@@ -432,5 +451,181 @@ export async function updateEmployeeWarehouses(
   }
 
   return json.data;
+}
+
+/**
+ * Fetch business-wide commodity catalogue (with optional name search and activeOnly filter)
+ */
+export async function getCommodities(
+  search?: string,
+  options?: { activeOnly?: boolean }
+): Promise<{ commodities: BusinessCommodity[]; role?: string }> {
+  const params = new URLSearchParams();
+  const trimmed = search?.trim() || '';
+  if (trimmed) {
+    params.set('search', trimmed);
+  }
+  if (options?.activeOnly) {
+    params.set('activeOnly', 'true');
+  }
+  const qs = params.toString();
+  const query = qs ? `?${qs}` : '';
+  const res = await fetchWithAuth(`/api/commodities${query}`, {
+    method: 'GET',
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json?.error?.message || `Failed to load commodities: HTTP ${res.status}`);
+  }
+
+  return {
+    commodities: json?.data?.commodities || [],
+    role: json?.data?.role,
+  };
+}
+
+/**
+ * Fetch commodities assigned to a specific warehouse
+ */
+export async function getWarehouseCommodities(
+  warehouseId: string
+): Promise<{ warehouseId: string; commodities: WarehouseCommodity[] }> {
+  const res = await fetchWithAuth(
+    `/api/warehouses/${encodeURIComponent(warehouseId)}/commodities`,
+    {
+      method: 'GET',
+    }
+  );
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to load warehouse commodities: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return {
+    warehouseId: json?.data?.warehouseId || warehouseId,
+    commodities: json?.data?.commodities || [],
+  };
+}
+
+/**
+ * Assign one or more active commodities to a warehouse (OWNER/ADMIN only)
+ */
+export async function assignWarehouseCommodities(
+  warehouseId: string,
+  commodityIds: string[]
+): Promise<{
+  warehouseId: string;
+  addedCommodityIds: string[];
+  skippedExistingIds: string[];
+}> {
+  const res = await fetchWithAuth(
+    `/api/warehouses/${encodeURIComponent(warehouseId)}/commodities`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ commodityIds }),
+    }
+  );
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to assign commodities to warehouse: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return {
+    warehouseId: json?.data?.warehouseId || warehouseId,
+    addedCommodityIds: json?.data?.addedCommodityIds || [],
+    skippedExistingIds: json?.data?.skippedExistingIds || [],
+  };
+}
+
+/**
+ * Remove a single commodity assignment from a warehouse (OWNER/ADMIN only)
+ */
+export async function removeWarehouseCommodity(
+  warehouseId: string,
+  commodityId: string
+): Promise<{ warehouseId: string; commodityId: string }> {
+  const res = await fetchWithAuth(
+    `/api/warehouses/${encodeURIComponent(warehouseId)}/commodities/${encodeURIComponent(
+      commodityId
+    )}`,
+    {
+      method: 'DELETE',
+    }
+  );
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to remove commodity assignment: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return {
+    warehouseId: json?.data?.warehouseId || warehouseId,
+    commodityId: json?.data?.commodityId || commodityId,
+  };
+}
+
+/**
+ * Create a new commodity in the business catalogue (OWNER/ADMIN only)
+ */
+export async function createCommodity(name: string): Promise<BusinessCommodity> {
+  const res = await fetchWithAuth('/api/commodities', {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to create commodity: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return json?.data?.commodity;
+}
+
+/**
+ * Update a commodity's name or active status (OWNER/ADMIN only)
+ */
+export async function updateCommodity(
+  id: string,
+  payload: { name?: string; isActive?: boolean }
+): Promise<BusinessCommodity> {
+  const res = await fetchWithAuth(`/api/commodities/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to update commodity: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return json?.data?.commodity;
 }
 
