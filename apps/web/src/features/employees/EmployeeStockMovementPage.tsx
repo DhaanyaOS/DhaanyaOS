@@ -1,0 +1,276 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Clock,
+  Loader2,
+  Package,
+  RefreshCw,
+  Warehouse as WarehouseIcon,
+} from 'lucide-react';
+import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { useTranslation } from '../../i18n/LanguageContext';
+import {
+  getStockOverview,
+  getStockSubmission,
+  StockOverviewResponse,
+  WarehouseCommodity,
+} from '../../lib/api';
+import { EmployeeStockEntry } from './EmployeeStockEntry';
+import { formatStockKg, useEmployeeAccess } from './useEmployeeWorkspace';
+
+export const EmployeeStockMovementPage: React.FC = () => {
+  const { t } = useTranslation();
+  const portal = t.employeePortal;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { business, isAccessLoading, accessError, retryAccess } = useEmployeeAccess();
+
+  const [overview, setOverview] = useState<StockOverviewResponse | null>(null);
+  const [stockError, setStockError] = useState<string | null>(null);
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>(
+    () => searchParams.get('warehouseId') || ''
+  );
+  const [pendingEditId, setPendingEditId] = useState<string | null>(
+    () => searchParams.get('editSubmissionId')
+  );
+
+  const loadOverview = useCallback(async () => {
+    setStockError(null);
+    try {
+      const data = await getStockOverview();
+      setOverview(data);
+    } catch (err) {
+      setStockError(err instanceof Error ? err.message : t.auth.genericError);
+    }
+  }, [t.auth.genericError]);
+
+  useEffect(() => {
+    if (!business) return;
+    void loadOverview();
+  }, [business, loadOverview]);
+
+  const warehouses = useMemo(
+    () => overview?.warehouseSummary || [],
+    [overview?.warehouseSummary]
+  );
+
+  // Sync URL query params (warehouseId / editSubmissionId) with available assigned warehouses
+  useEffect(() => {
+    if (!business || warehouses.length === 0) return;
+
+    const urlEditId = searchParams.get('editSubmissionId');
+    const urlWhId = searchParams.get('warehouseId');
+
+    if (urlEditId) {
+      setPendingEditId(urlEditId);
+      if (urlWhId && warehouses.some((w) => w.id === urlWhId)) {
+        setSelectedWarehouseId(urlWhId);
+        return;
+      }
+
+      let cancelled = false;
+      void getStockSubmission(urlEditId)
+        .then((detail) => {
+          if (cancelled) return;
+          const whId = detail.submission.warehouse_id;
+          if (warehouses.some((w) => w.id === whId)) {
+            setSelectedWarehouseId(whId);
+          }
+        })
+        .catch(() => {
+          // Fallback to default warehouse selection if lookup fails
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (urlWhId && warehouses.some((w) => w.id === urlWhId)) {
+      setSelectedWarehouseId(urlWhId);
+      return;
+    }
+
+    if (!selectedWarehouseId || !warehouses.some((w) => w.id === selectedWarehouseId)) {
+      setSelectedWarehouseId(warehouses[0].id);
+    }
+  }, [business, searchParams, selectedWarehouseId, warehouses]);
+
+  const selectedWarehouse = useMemo(
+    () => warehouses.find((w) => w.id === selectedWarehouseId) || warehouses[0] || null,
+    [selectedWarehouseId, warehouses]
+  );
+
+  const assignedCommoditiesForEntry = useMemo<WarehouseCommodity[]>(() => {
+    if (!selectedWarehouse) return [];
+    return selectedWarehouse.commodities.map((c) => ({
+      assignmentId: `${selectedWarehouse.id}:${c.commodityId}`,
+      commodityId: c.commodityId,
+      warehouseId: selectedWarehouse.id,
+      name: c.name,
+      isActive: c.isActive,
+      assignedAt: c.updatedAt || '',
+    }));
+  }, [selectedWarehouse]);
+
+  const handleWarehouseChange = (nextWarehouseId: string) => {
+    setSelectedWarehouseId(nextWarehouseId);
+    setPendingEditId(null);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('warehouseId', nextWarehouseId);
+    nextParams.delete('editSubmissionId');
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const handleEditStarted = useCallback(() => {
+    setPendingEditId(null);
+    if (searchParams.has('editSubmissionId')) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('editSubmissionId');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const isLoading = isAccessLoading || (!overview && !stockError && !accessError);
+  const combinedError = accessError || stockError;
+
+  return (
+    <WorkspaceLayout businessName={business?.name} role={business?.role}>
+      <div className="space-y-6">
+        {/* Constant Page Header + Warehouse Selector */}
+        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] tracking-tight flex items-center gap-2.5">
+              <ArrowLeftRight className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />
+              <span>{portal.stockMovementTitle}</span>
+            </h1>
+            <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+              {portal.stockMovementSubtitle}
+            </p>
+          </div>
+
+          {!isLoading && !combinedError && warehouses.length > 0 && selectedWarehouse && (
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] min-w-60">
+              <span className="flex items-center gap-1.5">
+                <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                <span>{portal.selectWarehouseLabel}</span>
+              </span>
+              <select
+                value={selectedWarehouse.id}
+                onChange={(e) => handleWarehouseChange(e.target.value)}
+                className="h-10 rounded-xl border border-[#D7DEE7] dark:border-[#374151] bg-white dark:bg-[#1F2937] px-3 text-sm font-semibold text-[#202B36] dark:text-white outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20"
+              >
+                {warehouses.map((wh) => (
+                  <option key={wh.id} value={wh.id}>
+                    {wh.warehouseCode} — {wh.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </header>
+
+        {isLoading ? (
+          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+            <Loader2 className="w-9 h-9 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
+            <p className="text-sm font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+              {t.workspace.loadingBusiness}
+            </p>
+          </div>
+        ) : combinedError ? (
+          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 shadow-xs space-y-4">
+            <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs sm:text-sm text-red-700 dark:text-red-300">
+              <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold text-red-800 dark:text-red-200">
+                  {t.employeeHome.loadErrorTitle}
+                </p>
+                <p>{combinedError}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (accessError) void retryAccess();
+                else void loadOverview();
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm transition-colors"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>{t.employeeHome.retryButton}</span>
+            </button>
+          </div>
+        ) : (
+          <>
+
+          {!selectedWarehouse ? (
+            <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 sm:p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-[#F4B51B]">
+                <Clock className="w-7 h-7" />
+              </div>
+              <div className="max-w-md space-y-1.5">
+                <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                  {t.employeeHome.pendingWarehouseTitle}
+                </h2>
+                <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+                  {portal.noAssignedWarehousesActionHint}
+                </p>
+              </div>
+            </section>
+          ) : (
+            <>
+              {/* Live Stock Strip for Selected Warehouse */}
+              <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
+                    <Package className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                    <span>{portal.currentWarehouseStockTitle}</span>
+                  </span>
+                  <span className="text-xs font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                    {t.employeeWarehouse.metricTotalStock}: {formatStockKg(selectedWarehouse.totalStockKg)}
+                  </span>
+                </div>
+
+                {selectedWarehouse.commodities.length === 0 ? (
+                  <p className="text-xs italic text-[#64748B] dark:text-[#AAB5C2]">
+                    {t.employeeWarehouse.noCommoditiesAssigned}
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {selectedWarehouse.commodities.map((comm) => (
+                      <div
+                        key={comm.commodityId}
+                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-xs"
+                      >
+                        <span className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                          {comm.name}
+                        </span>
+                        <span className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                          {formatStockKg(comm.availableQuantityKg)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {business && (
+                <EmployeeStockEntry
+                  key={selectedWarehouse.id}
+                  businessId={business.id}
+                  warehouseId={selectedWarehouse.id}
+                  assignedCommodities={assignedCommoditiesForEntry}
+                  initialEditSubmissionId={pendingEditId}
+                  onEditStarted={handleEditStarted}
+                  onSubmissionMutated={() => void loadOverview()}
+                />
+              )}
+            </>
+          )}
+        </>
+      )}
+      </div>
+    </WorkspaceLayout>
+  );
+};

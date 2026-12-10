@@ -1,151 +1,111 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  Building2,
-  User,
-  BadgeCheck,
-  Clock,
-  LogOut,
-  Loader2,
   AlertTriangle,
-  Warehouse as WarehouseIcon,
-  MapPin,
-  Hash,
-  Package,
+  ArrowDownToLine,
+  ArrowLeftRight,
   ArrowRight,
+  ArrowUpFromLine,
+  BadgeCheck,
+  Boxes,
+  Clock,
+  Hash,
+  LayoutDashboard,
+  Loader2,
+  MapPin,
+  Package,
   RefreshCw,
+  User,
+  Warehouse as WarehouseIcon,
 } from 'lucide-react';
-import { useAuth } from '../../contexts/AuthContext';
+import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { useTranslation } from '../../i18n/LanguageContext';
-import { LanguageSelector } from '../../components/LanguageSelector';
-import { ThemeToggle } from '../../components/ThemeToggle';
-import {
-  getCurrentBusiness,
-  getWarehouses,
-  BusinessData,
-  Warehouse,
-} from '../../lib/api';
+import { getStockOverview, StockOverviewResponse } from '../../lib/api';
+import { formatStockKg, useEmployeeAccess } from './useEmployeeWorkspace';
 
 export const EmployeeLandingPage: React.FC = () => {
-  const { user, signOut } = useAuth();
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const portal = t.employeePortal;
+  const { user, business, isAccessLoading, accessError, retryAccess } = useEmployeeAccess();
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [business, setBusiness] = useState<BusinessData | null>(null);
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [overview, setOverview] = useState<StockOverviewResponse | null>(null);
+  const [isLoadingStock, setIsLoadingStock] = useState(false);
+  const [stockError, setStockError] = useState<string | null>(null);
 
-  const loadEmployeeWorkspace = useCallback(async () => {
-    if (!user?.id) return;
-
-    setIsLoading(true);
-    setError(null);
-    setBusiness(null);
-    setWarehouses([]);
-
+  const loadOverview = useCallback(async () => {
+    setIsLoadingStock(true);
+    setStockError(null);
     try {
-      const res = await getCurrentBusiness();
-
-      if (!res?.hasBusiness || !res.business) {
-        navigate('/onboarding', { replace: true });
-        return;
-      }
-
-      const role = (res.business.role || '').toUpperCase();
-      if (role === 'OWNER' || role === 'ADMIN') {
-        navigate('/dashboard', { replace: true });
-        return;
-      }
-
-      if (role !== 'EMPLOYEE') {
-        setError('Active EMPLOYEE membership is required for this page.');
-        return;
-      }
-
-      setBusiness(res.business);
-
-      const whRes = await getWarehouses();
-      setWarehouses(whRes.warehouses || []);
+      const data = await getStockOverview();
+      setOverview(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t.auth.genericError);
+      setStockError(err instanceof Error ? err.message : t.auth.genericError);
     } finally {
-      setIsLoading(false);
+      setIsLoadingStock(false);
     }
-  }, [navigate, t.auth.genericError, user?.id]);
+  }, [t.auth.genericError]);
 
   useEffect(() => {
-    loadEmployeeWorkspace();
-  }, [loadEmployeeWorkspace]);
-
-  const handleSignOut = async () => {
-    setIsSigningOut(true);
-    await signOut();
-    setIsSigningOut(false);
-  };
+    if (!business) return;
+    void loadOverview();
+  }, [business, loadOverview]);
 
   const fullName = user?.user_metadata?.full_name || user?.email || '';
+  const isLoading = isAccessLoading || (!overview && !stockError && !accessError);
+  const combinedError = accessError || stockError;
+
+  const totals = overview?.totals;
+  const totalStockKg = totals?.totalStockKg || 0;
 
   return (
-    <div className="min-h-screen bg-[#F7F8F7] dark:bg-[#111827] text-[#202B36] dark:text-[#F3F4F6] flex flex-col justify-between transition-colors duration-200">
-      {/* Top Navbar */}
-      <header className="bg-white dark:bg-[#1F2937] border-b border-[#E5E9EF] dark:border-[#374151] px-4 sm:px-8 h-16 sticky top-0 z-40 shadow-2xs flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="p-1 bg-[#F7F8F7] rounded-lg border border-[#E5E9EF] dark:border-slate-700 shrink-0">
-            <img
-              src="/brand/dhaanyaos-logo.png"
-              alt="DhaanyaOS Logo"
-              className="h-8 w-auto object-contain"
-            />
+    <WorkspaceLayout businessName={business?.name} role={business?.role}>
+      <div className="space-y-6">
+        {/* Constant Page Header (visible while data loads) */}
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] tracking-tight flex items-center gap-2.5">
+              <LayoutDashboard className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />
+              <span>{portal.dashboardTitle}</span>
+            </h1>
+            <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+              {portal.dashboardSubtitle}
+            </p>
           </div>
-          <span className="hidden sm:inline text-sm font-extrabold tracking-tight text-[#15548A] dark:text-[#38BDF8]">
-            {t.brand.name}
-          </span>
-          {business?.name && (
-            <>
-              <div className="hidden sm:block h-5 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
-              <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] min-w-0 max-w-xs">
-                <Building2 className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8] shrink-0" />
-                <span className="text-xs font-bold truncate">{business.name}</span>
-              </div>
-            </>
+
+          {!isLoading && !combinedError && (
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => void loadOverview()}
+                disabled={isLoadingStock}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-xs font-semibold text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoadingStock ? 'animate-spin' : ''}`} />
+                <span>{t.employeeHome.retryButton}</span>
+              </button>
+              {(overview?.warehouseSummary.length || 0) > 0 && (
+                <Link
+                  to="/employee/stock-movement"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors"
+                >
+                  <ArrowLeftRight className="w-4 h-4" />
+                  <span>{portal.manageStock}</span>
+                </Link>
+              )}
+            </div>
           )}
-        </div>
+        </header>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          <LanguageSelector />
-          <ThemeToggle />
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={isSigningOut}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#15548A]/10 hover:bg-[#15548A]/20 dark:bg-[#258DB1]/20 dark:hover:bg-[#258DB1]/30 text-[#15548A] dark:text-[#38BDF8] transition-colors disabled:opacity-50"
-          >
-            {isSigningOut ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span className="hidden sm:inline">{t.dashboard.signingOut}</span>
-              </>
-            ) : (
-              <>
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{t.dashboard.signOutButton}</span>
-              </>
-            )}
-          </button>
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-8 py-8 sm:py-10 space-y-8">
         {isLoading ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs flex flex-col items-center justify-center gap-4">
+          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
             <Loader2 className="w-9 h-9 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
             <p className="text-sm font-semibold text-[#64748B] dark:text-[#AAB5C2]">
               {t.workspace.loadingBusiness}
             </p>
           </div>
-        ) : error ? (
+        ) : combinedError ? (
           <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 shadow-xs space-y-4">
             <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs sm:text-sm text-red-700 dark:text-red-300">
               <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
@@ -153,25 +113,26 @@ export const EmployeeLandingPage: React.FC = () => {
                 <p className="font-bold text-red-800 dark:text-red-200">
                   {t.employeeHome.loadErrorTitle}
                 </p>
-                <p>{error}</p>
+                <p>{combinedError}</p>
               </div>
             </div>
-            <div>
-              <button
-                type="button"
-                onClick={loadEmployeeWorkspace}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm transition-colors"
-              >
-                <RefreshCw className="w-4 h-4" />
-                <span>{t.employeeHome.retryButton}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (accessError) void retryAccess();
+                else void loadOverview();
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm transition-colors"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>{t.employeeHome.retryButton}</span>
+            </button>
           </div>
         ) : (
-          <>
-            {/* Welcome & Employee Identity Banner */}
+          <div className="space-y-6">
+            {/* Welcome & Identity Banner */}
             <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 mb-3">
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
@@ -186,149 +147,325 @@ export const EmployeeLandingPage: React.FC = () => {
                     )}
                   </div>
 
-                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex flex-wrap items-center gap-2">
+                  <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight flex flex-wrap items-center gap-2">
                     <span>{t.employeeHome.welcomeTitle}</span>
                     {fullName && (
                       <span className="text-[#15548A] dark:text-[#38BDF8] inline-flex items-center gap-1.5">
-                        <User className="w-6 h-6 shrink-0" />
+                        <User className="w-5 h-5 shrink-0" />
                         <span>{fullName}</span>
                       </span>
                     )}
-                  </h1>
-                  <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.employeeHome.welcomeSubtitle}
-                  </p>
+                  </h2>
                 </div>
-
-                {business?.name && (
-                  <div className="sm:text-right p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] shrink-0">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] block">
-                      {t.employeeHome.businessNameLabel}
-                    </span>
-                    <span className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                      {business.name}
-                    </span>
-                  </div>
-                )}
               </div>
             </section>
 
-            {/* My Warehouses Section */}
-            <section className="space-y-4" aria-label={t.employeeHome.myWarehousesHeading}>
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
-                  <h2 className="text-xl sm:text-2xl font-bold text-[#202B36] dark:text-[#F3F4F6] flex items-center gap-2.5">
-                    <WarehouseIcon className="w-6 h-6 text-[#15548A] dark:text-[#38BDF8]" />
-                    <span>{t.employeeHome.myWarehousesHeading}</span>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
-                      {warehouses.length}
-                    </span>
-                  </h2>
-                  <p className="mt-0.5 text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.employeeHome.myWarehousesSubtitle}
-                  </p>
-                </div>
+          {!overview || overview.warehouseSummary.length === 0 ? (
+            <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 sm:p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-[#F4B51B]">
+                <Clock className="w-7 h-7" />
               </div>
+              <div className="max-w-md space-y-1.5">
+                <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                  {t.employeeHome.pendingWarehouseTitle}
+                </h2>
+                <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+                  {t.employeeHome.pendingWarehouseDesc}
+                </p>
+              </div>
+            </section>
+          ) : (
+            <>
+              {/* Overall Stock Overview KPIs */}
+              <section className="space-y-3" aria-label={portal.stockOverviewSection}>
+                <div className="flex items-center gap-2">
+                  <Boxes className="w-5 h-5 text-[#15548A] dark:text-[#38BDF8]" />
+                  <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                    {portal.stockOverviewSection}
+                  </h2>
+                </div>
 
-              {warehouses.length === 0 ? (
-                <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 sm:p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-[#F4B51B]">
-                    <Clock className="w-7 h-7" />
+                <div className={`grid grid-cols-1 sm:grid-cols-2 ${totals?.totalEmptyCapacityKg !== null && totals?.totalEmptyCapacityKg !== undefined ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4`}>
+                  <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-1.5">
+                    <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                      {portal.totalStockAcrossWarehouses}
+                    </span>
+                    <p className="text-2xl font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                      {formatStockKg(totalStockKg)}
+                    </p>
                   </div>
-                  <div className="max-w-md space-y-1.5">
-                    <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                      {t.employeeHome.pendingWarehouseTitle}
-                    </h3>
-                    <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
-                      {t.employeeHome.pendingWarehouseDesc}
+
+                  {totals?.totalEmptyCapacityKg !== null && totals?.totalEmptyCapacityKg !== undefined && (
+                    <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-1.5">
+                      <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                        {portal.emptyCapacityLabel}
+                      </span>
+                      <p className="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B]">
+                        {formatStockKg(totals.totalEmptyCapacityKg)}
+                      </p>
+                      {totals.totalCapacityKg !== null && (
+                        <p className="text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
+                          {portal.totalCapacityLabel}: {formatStockKg(totals.totalCapacityKg)}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-1.5">
+                    <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
+                      <WarehouseIcon className="w-3.5 h-3.5 text-[#258DB1]" />
+                      <span>{portal.assignedWarehousesCount}</span>
+                    </span>
+                    <p className="text-2xl font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                      {totals?.warehouseCount ?? 0}
+                    </p>
+                  </div>
+
+                  <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-1.5">
+                    <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
+                      <Package className="w-3.5 h-3.5 text-[#F4B51B]" />
+                      <span>{portal.trackedCommoditiesCount}</span>
+                    </span>
+                    <p className="text-2xl font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                      {totals?.commodityCount ?? 0}
+                    </p>
+                  </div>
+
+                  <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
+                        <ArrowDownToLine className="w-3.5 h-3.5" />
+                        <span>{portal.postedInwardTotal}</span>
+                      </span>
+                      <span className="font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                        {formatStockKg(totals?.totalInwardKg ?? 0)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-[#E5E9EF] dark:border-[#374151]">
+                      <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-300">
+                        <ArrowUpFromLine className="w-3.5 h-3.5" />
+                        <span>{portal.postedOutwardTotal}</span>
+                      </span>
+                      <span className="font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                        {formatStockKg(totals?.totalOutwardKg ?? 0)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Commodity-wise Stock Representation */}
+              <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-7 shadow-xs space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
+                    <h2 className="text-lg sm:text-xl font-bold text-[#202B36] dark:text-[#F3F4F6] flex items-center gap-2">
+                      <Package className="w-5 h-5 text-[#15548A] dark:text-[#38BDF8]" />
+                      <span>{portal.commodityWiseTitle}</span>
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                      {portal.commodityWiseSubtitle}
                     </p>
                   </div>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {warehouses.map((wh) => {
-                    const isActive = (wh.status || '').toUpperCase() === 'ACTIVE';
-                    const locationParts = [wh.city, wh.state].filter(Boolean);
-                    const locationText =
-                      locationParts.length > 0
-                        ? locationParts.join(', ')
-                        : t.warehouses.noLocation;
 
-                    return (
-                      <Link
-                        key={wh.id}
-                        to={`/employee/warehouses/${encodeURIComponent(wh.id)}`}
-                        className="group bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] hover:border-[#15548A] dark:hover:border-[#38BDF8] rounded-2xl p-5 sm:p-6 shadow-xs hover:shadow-md flex flex-col justify-between gap-4 transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40"
-                      >
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
-                              <Hash className="w-3 h-3" />
-                              <span>{wh.warehouseCode}</span>
-                            </span>
+                {overview.commoditySummary.length === 0 ? (
+                  <p className="text-sm italic text-[#64748B] dark:text-[#AAB5C2]">
+                    {portal.noCommoditiesInStock}
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {overview.commoditySummary.map((commodity) => {
+                      const sharePct =
+                        totalStockKg > 0
+                          ? Math.min(100, Math.round((commodity.totalQuantityKg / totalStockKg) * 100))
+                          : 0;
 
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                                isActive
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                              }`}
-                            >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full ${
-                                  isActive ? 'bg-emerald-500' : 'bg-slate-400'
-                                }`}
-                              />
-                              <span>
-                                {isActive ? t.warehouses.statusActive : wh.status}
+                      return (
+                        <div
+                          key={commodity.commodityId}
+                          className="p-4 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] space-y-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-sm sm:text-base font-bold text-[#202B36] dark:text-[#F3F4F6] truncate">
+                                {commodity.name}
                               </span>
-                            </span>
-                          </div>
-
-                          <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] group-hover:text-[#15548A] dark:group-hover:text-[#38BDF8] transition-colors truncate">
-                            {wh.name}
-                          </h3>
-
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 font-medium">
-                            <Package className="w-3.5 h-3.5 text-[#F4B51B] shrink-0" />
-                            <span className="truncate">
-                              {wh.storageFocus || t.warehouses.generalStorage}
-                            </span>
-                          </div>
-
-                          <div className="space-y-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
-                            <div className="flex items-center gap-1.5">
-                              <MapPin className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
-                              <span className="font-medium text-[#202B36] dark:text-[#F3F4F6] truncate">
-                                {locationText}
+                              {!commodity.isActive && (
+                                <span className="px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200">
+                                  {portal.inactiveCommodityLabel}
+                                </span>
+                              )}
+                              <span className="text-[11px] font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                                • {commodity.warehouseCount} {portal.warehousesCountLabel}
                               </span>
                             </div>
-                            {wh.address && (
-                              <p className="pl-5 text-[11px] line-clamp-2">
-                                {wh.address}
-                              </p>
-                            )}
+
+                            <div className="text-right">
+                              <span className="text-sm sm:text-base font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                                {formatStockKg(commodity.totalQuantityKg)}
+                              </span>
+                              {totalStockKg > 0 && (
+                                <span className="ml-2 text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                                  ({sharePct}% {portal.shareOfTotalLabel})
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="h-2 w-full rounded-full bg-[#E5E9EF] dark:bg-[#374151] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[#15548A] dark:bg-[#38BDF8] transition-all duration-300"
+                              style={{ width: `${sharePct}%` }}
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            {commodity.warehouses.map((whEntry) => (
+                              <Link
+                                key={`${commodity.commodityId}-${whEntry.warehouseId}`}
+                                to={`/employee/warehouses/${encodeURIComponent(whEntry.warehouseId)}`}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] hover:border-[#15548A] dark:hover:border-[#38BDF8] text-xs transition-colors"
+                              >
+                                <span className="font-mono font-bold text-[11px] text-[#15548A] dark:text-[#38BDF8]">
+                                  {whEntry.warehouseCode}
+                                </span>
+                                <span className="text-[#64748B] dark:text-[#AAB5C2]">
+                                  {whEntry.warehouseName}:
+                                </span>
+                                <span className="font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                                  {formatStockKg(whEntry.availableQuantityKg)}
+                                </span>
+                              </Link>
+                            ))}
                           </div>
                         </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
 
-                        <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between text-xs font-bold text-[#15548A] dark:text-[#38BDF8]">
-                          <span>{t.employeeHome.openWarehouseAction}</span>
-                          <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              {/* Warehouse-wise Stock Representation */}
+              <section className="space-y-4">
+                <div>
+                  <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
+                  <h2 className="text-lg sm:text-xl font-bold text-[#202B36] dark:text-[#F3F4F6] flex items-center gap-2">
+                    <WarehouseIcon className="w-5 h-5 text-[#15548A] dark:text-[#38BDF8]" />
+                    <span>{portal.warehouseWiseTitle}</span>
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                    {portal.warehouseWiseSubtitle}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {overview.warehouseSummary.map((wh) => {
+                    const whSharePct =
+                      totalStockKg > 0
+                        ? Math.min(100, Math.round((wh.totalStockKg / totalStockKg) * 100))
+                        : 0;
+                    const locationParts = [wh.city, wh.state].filter(Boolean);
+                    const locationText =
+                      locationParts.length > 0 ? locationParts.join(', ') : t.warehouses.noLocation;
+
+                    return (
+                      <div
+                        key={wh.id}
+                        className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                                  <Hash className="w-3 h-3" />
+                                  <span>{wh.warehouseCode}</span>
+                                </span>
+                                <span className="inline-flex items-center gap-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                                  <MapPin className="w-3.5 h-3.5 text-[#258DB1]" />
+                                  <span className="truncate">{locationText}</span>
+                                </span>
+                              </div>
+                              <h3 className="text-base sm:text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] truncate">
+                                {wh.name}
+                              </h3>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <span className="text-base sm:text-lg font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8] block">
+                                {formatStockKg(wh.totalStockKg)}
+                              </span>
+                              {totalStockKg > 0 && (
+                                <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                                  {whSharePct}%
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="h-2 w-full rounded-full bg-[#E5E9EF] dark:bg-[#374151] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
+                              style={{ width: `${whSharePct}%` }}
+                            />
+                          </div>
+
+                          <WarehouseStockDonut
+                            storedKg={wh.totalStockKg}
+                            totalCapacityKg={wh.totalCapacityKg}
+                            size="sm"
+                          />
+
+                          {wh.commodities.length === 0 ? (
+                            <p className="text-xs italic text-[#64748B] dark:text-[#AAB5C2]">
+                              {t.warehouses.noCommoditiesAssigned}
+                            </p>
+                          ) : (
+                            <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151] border border-[#E5E9EF] dark:border-[#374151] rounded-xl overflow-hidden">
+                              {wh.commodities.map((c) => (
+                                <div
+                                  key={c.commodityId}
+                                  className="flex items-center justify-between gap-2 px-3 py-2 bg-[#F7F8F7]/60 dark:bg-[#182334]/60 text-xs"
+                                >
+                                  <span className="font-semibold text-[#202B36] dark:text-[#F3F4F6] truncate">
+                                    {c.name}
+                                  </span>
+                                  <span className="font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6] shrink-0">
+                                    {formatStockKg(c.availableQuantityKg)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      </Link>
+
+                        <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] flex flex-wrap items-center justify-between gap-2">
+                          <Link
+                            to={`/employee/warehouses/${encodeURIComponent(wh.id)}`}
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#15548A] dark:text-[#38BDF8] hover:underline"
+                          >
+                            <span>{portal.viewWarehouseStock}</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                          <Link
+                            to={`/employee/stock-movement?warehouseId=${encodeURIComponent(wh.id)}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#15548A]/10 hover:bg-[#15548A]/20 dark:bg-[#258DB1]/20 dark:hover:bg-[#258DB1]/30 text-xs font-bold text-[#15548A] dark:text-[#38BDF8] transition-colors"
+                          >
+                            <ArrowLeftRight className="w-3.5 h-3.5" />
+                            <span>{portal.manageStock}</span>
+                          </Link>
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
-              )}
-            </section>
-          </>
-        )}
-      </main>
-
-      <footer className="border-t border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] py-4 text-center text-xs text-[#64748B] dark:text-[#AAB5C2]">
-        <p>{t.footer.copyright}</p>
-      </footer>
-    </div>
+              </section>
+            </>
+          )}
+        </div>
+      )}
+      </div>
+    </WorkspaceLayout>
   );
 };

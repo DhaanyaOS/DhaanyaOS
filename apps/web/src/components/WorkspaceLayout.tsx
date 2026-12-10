@@ -4,6 +4,10 @@ import {
   LayoutDashboard,
   Warehouse as WarehouseIcon,
   Users,
+  Package,
+  ClipboardCheck,
+  ArrowLeftRight,
+  ClipboardList,
   LogOut,
   Loader2,
   Menu,
@@ -19,13 +23,39 @@ import { ThemeToggle } from './ThemeToggle';
 
 interface WorkspaceLayoutProps {
   businessName?: string;
+  role?: string;
   children: React.ReactNode;
 }
 
 const SIDEBAR_STORAGE_KEY = 'dhaanyaos_sidebar_collapsed';
 
+// Keep the active user's workspace identity across route transitions so the
+// sidebar role, navigation items, and business badge do not flicker while pages refetch.
+let cachedWorkspaceIdentity: {
+  userId: string;
+  businessName?: string;
+  role?: string;
+} | null = null;
+
+function getUserInitials(fullName?: string, email?: string): string {
+  const cleaned = (fullName || '').trim();
+  if (cleaned) {
+    const parts = cleaned.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+    return parts[0].slice(0, 1).toUpperCase();
+  }
+  const emailTrimmed = (email || '').trim();
+  if (emailTrimmed) {
+    return emailTrimmed.slice(0, 1).toUpperCase();
+  }
+  return 'U';
+}
+
 export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
   businessName,
+  role,
   children,
 }) => {
   const { user, signOut } = useAuth();
@@ -41,6 +71,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
   });
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
 
   // Close mobile drawer automatically after navigation
   useEffect(() => {
@@ -61,32 +92,143 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
+    cachedWorkspaceIdentity = null;
     await signOut();
     setIsSigningOut(false);
   };
 
-  const navItems = [
-    {
-      to: '/dashboard',
-      label: t.workspace.navOverview,
-      icon: LayoutDashboard,
-      isActive: location.pathname === '/dashboard',
-    },
-    {
-      to: '/warehouses',
-      label: t.workspace.navWarehouses,
-      icon: WarehouseIcon,
-      isActive: location.pathname.startsWith('/warehouses'),
-    },
-    {
-      to: '/employees',
-      label: t.workspace.navEmployees,
-      icon: Users,
-      isActive: location.pathname.startsWith('/employees'),
-    },
-  ];
+  const currentUserId = user?.id || null;
+  if (currentUserId && (businessName || role)) {
+    const prev =
+      cachedWorkspaceIdentity && cachedWorkspaceIdentity.userId === currentUserId
+        ? cachedWorkspaceIdentity
+        : { userId: currentUserId };
+    cachedWorkspaceIdentity = {
+      userId: currentUserId,
+      businessName: businessName || prev.businessName,
+      role: role || prev.role,
+    };
+  } else if (!currentUserId) {
+    cachedWorkspaceIdentity = null;
+  }
 
-  const userDisplayName = user?.user_metadata?.full_name || user?.email || '';
+  const cachedForUser =
+    currentUserId && cachedWorkspaceIdentity?.userId === currentUserId
+      ? cachedWorkspaceIdentity
+      : null;
+
+  const effectiveBusinessName = businessName || cachedForUser?.businessName;
+  const isEmployeeRoute =
+    location.pathname === '/employee-home' || location.pathname.startsWith('/employee/');
+  const isEmployeeAuthType = user?.user_metadata?.auth_type === 'EMPLOYEE_PHONE';
+  const resolvedRole = (
+    role ||
+    cachedForUser?.role ||
+    (isEmployeeRoute || isEmployeeAuthType ? 'EMPLOYEE' : '')
+  ).toUpperCase();
+
+  const isEmployee = resolvedRole === 'EMPLOYEE' || isEmployeeRoute || isEmployeeAuthType;
+  const isOwnerOrAdmin = resolvedRole === 'OWNER' || resolvedRole === 'ADMIN';
+  const homePath = isEmployee ? '/employee-home' : '/dashboard';
+
+  const navItems = isEmployee
+    ? [
+        {
+          to: '/employee-home',
+          label: t.workspace.navEmployeeDashboard,
+          icon: LayoutDashboard,
+          isActive:
+            location.pathname === '/employee-home' ||
+            location.pathname === '/employee/dashboard',
+        },
+        {
+          to: '/employee/warehouses',
+          label: t.workspace.navEmployeeWarehouses,
+          icon: WarehouseIcon,
+          isActive: location.pathname.startsWith('/employee/warehouses'),
+        },
+        {
+          to: '/employee/stock-movement',
+          label: t.workspace.navEmployeeStockMovement,
+          icon: ArrowLeftRight,
+          isActive: location.pathname.startsWith('/employee/stock-movement'),
+        },
+        {
+          to: '/employee/submissions',
+          label: t.workspace.navEmployeeSubmissions,
+          icon: ClipboardList,
+          isActive: location.pathname.startsWith('/employee/submissions'),
+        },
+      ]
+    : isOwnerOrAdmin || !isEmployeeRoute
+      ? [
+          {
+            to: '/dashboard',
+            label: t.workspace.navOverview,
+            icon: LayoutDashboard,
+            isActive: location.pathname === '/dashboard',
+          },
+          {
+            to: '/warehouses',
+            label: t.workspace.navWarehouses,
+            icon: WarehouseIcon,
+            isActive: location.pathname.startsWith('/warehouses'),
+          },
+          {
+            to: '/employees',
+            label: t.workspace.navEmployees,
+            icon: Users,
+            isActive: location.pathname.startsWith('/employees'),
+          },
+          {
+            to: '/commodities',
+            label: t.workspace.navCommodities,
+            icon: Package,
+            isActive: location.pathname.startsWith('/commodities'),
+          },
+          {
+            to: '/stock-approvals',
+            label: t.workspace.navStockApprovals,
+            icon: ClipboardCheck,
+            isActive: location.pathname.startsWith('/stock-approvals'),
+          },
+        ]
+      : [];
+
+  const rawFullName =
+    typeof user?.user_metadata?.full_name === 'string'
+      ? user.user_metadata.full_name.trim()
+      : '';
+  const userDisplayName = rawFullName || user?.email || '';
+  const avatarUrl =
+    (typeof user?.user_metadata?.avatar_url === 'string' &&
+      user.user_metadata.avatar_url.trim()) ||
+    (typeof user?.user_metadata?.picture === 'string' &&
+      user.user_metadata.picture.trim()) ||
+    '';
+  const userInitials = getUserInitials(rawFullName, user?.email);
+  const displayRole = resolvedRole;
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [avatarUrl]);
+
+  const renderAvatar = () =>
+    avatarUrl && !avatarError ? (
+      <img
+        src={avatarUrl}
+        alt={userDisplayName || 'User avatar'}
+        onError={() => setAvatarError(true)}
+        className="w-9 h-9 rounded-full object-cover border border-[#E5E9EF] dark:border-[#374151] shrink-0"
+      />
+    ) : (
+      <div
+        aria-hidden="true"
+        className="w-9 h-9 rounded-full bg-[#15548A] dark:bg-[#258DB1] text-white flex items-center justify-center text-xs font-extrabold tracking-wide shrink-0 shadow-2xs"
+      >
+        {userInitials}
+      </div>
+    );
 
   return (
     <div className="min-h-screen bg-[#F7F8F7] dark:bg-[#111827] text-[#202B36] dark:text-[#F3F4F6] flex flex-col transition-colors duration-200">
@@ -104,7 +246,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             {mobileDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
-          <Link to="/dashboard" className="flex items-center gap-2.5 shrink-0">
+          <Link to={homePath} className="flex items-center gap-2.5 shrink-0">
             <div className="p-1 bg-[#F7F8F7] rounded-lg border border-[#E5E9EF] dark:border-slate-700">
               <img
                 src="/brand/dhaanyaos-logo.png"
@@ -117,16 +259,16 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             </span>
           </Link>
 
-          {businessName && (
+          {effectiveBusinessName && (
             <>
               <div className="hidden sm:block h-5 w-px bg-[#E5E9EF] dark:bg-[#374151] shrink-0" />
               <div
                 className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] min-w-0 max-w-[220px] md:max-w-xs"
-                title={businessName}
+                title={effectiveBusinessName}
               >
                 <Building2 className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8] shrink-0" />
                 <span className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6] truncate">
-                  {businessName}
+                  {effectiveBusinessName}
                 </span>
               </div>
             </>
@@ -182,17 +324,17 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
 
         {/* Mobile Slide-Out Drawer */}
         <aside
-          className={`fixed top-16 bottom-0 left-0 z-35 w-64 bg-white dark:bg-[#1F2937] border-r border-[#E5E9EF] dark:border-[#374151] flex flex-col justify-between p-4 transition-transform duration-200 ease-out lg:hidden ${
+          className={`fixed top-16 bottom-0 left-0 z-35 w-64 bg-white dark:bg-[#1F2937] border-r border-[#E5E9EF] dark:border-[#374151] flex flex-col transition-transform duration-200 ease-out lg:hidden ${
             mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
           aria-label="Mobile Navigation"
         >
-          <div className="space-y-4">
-            {businessName && (
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+            {effectiveBusinessName && (
               <div className="sm:hidden flex items-center gap-2 px-3 py-2 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
                 <Building2 className="w-4 h-4 text-[#15548A] dark:text-[#38BDF8] shrink-0" />
                 <span className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6] truncate">
-                  {businessName}
+                  {effectiveBusinessName}
                 </span>
               </div>
             )}
@@ -219,19 +361,38 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             </nav>
           </div>
 
-          <div className="pt-4 border-t border-[#E5E9EF] dark:border-[#374151] text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
-            {t.brand.tagline}
+          {/* Mobile Profile Card */}
+          <div className="shrink-0 p-3 border-t border-[#E5E9EF] dark:border-[#374151] space-y-2.5">
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 p-2.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
+              {renderAvatar()}
+              <div className="min-w-0">
+                <p
+                  className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6] truncate"
+                  title={userDisplayName}
+                >
+                  {userDisplayName}
+                </p>
+                {displayRole && (
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] truncate">
+                    {displayRole}
+                  </p>
+                )}
+              </div>
+            </div>
+            <p className="px-1 text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
+              {t.brand.tagline}
+            </p>
           </div>
         </aside>
 
-        {/* Desktop Collapsible Left Sidebar */}
+        {/* Desktop Fixed-Height Left Sidebar */}
         <aside
-          className={`hidden lg:flex flex-col justify-between shrink-0 bg-white dark:bg-[#1F2937] border-r border-[#E5E9EF] dark:border-[#374151] transition-all duration-200 ease-in-out ${
+          className={`hidden lg:flex flex-col shrink-0 lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] bg-white dark:bg-[#1F2937] border-r border-[#E5E9EF] dark:border-[#374151] transition-all duration-200 ease-in-out ${
             isCollapsed ? 'w-20' : 'w-60'
           }`}
           aria-label="Sidebar Navigation"
         >
-          <div className="p-3 space-y-1.5 pt-5">
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-1.5 pt-5">
             {navItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -254,26 +415,60 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             })}
           </div>
 
-          {/* Collapse / Expand Toggle */}
-          <div className="p-3 border-t border-[#E5E9EF] dark:border-[#374151]">
-            <button
-              type="button"
-              onClick={toggleCollapse}
-              className={`w-full flex items-center gap-2.5 rounded-xl py-2 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334] hover:text-[#202B36] dark:hover:text-[#F3F4F6] transition-colors ${
-                isCollapsed ? 'justify-center px-2' : 'px-3'
-              }`}
-              aria-label={isCollapsed ? t.workspace.expandSidebar : t.workspace.collapseSidebar}
-              title={isCollapsed ? t.workspace.expandSidebar : t.workspace.collapseSidebar}
-            >
-              {isCollapsed ? (
-                <PanelLeftOpen className="w-4 h-4 shrink-0" />
-              ) : (
-                <>
-                  <PanelLeftClose className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t.workspace.collapseSidebar}</span>
-                </>
-              )}
-            </button>
+          {/* Bottom Controls: Collapse Toggle (blue box) + User Profile Card (orange box) */}
+          <div className="shrink-0">
+            <div className="p-3 border-t border-[#E5E9EF] dark:border-[#374151]">
+              <button
+                type="button"
+                onClick={toggleCollapse}
+                className={`w-full flex items-center gap-2.5 rounded-xl py-2 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334] hover:text-[#202B36] dark:hover:text-[#F3F4F6] transition-colors ${
+                  isCollapsed ? 'justify-center px-2' : 'px-3'
+                }`}
+                aria-label={isCollapsed ? t.workspace.expandSidebar : t.workspace.collapseSidebar}
+                title={isCollapsed ? t.workspace.expandSidebar : t.workspace.collapseSidebar}
+              >
+                {isCollapsed ? (
+                  <PanelLeftOpen className="w-4 h-4 shrink-0" />
+                ) : (
+                  <>
+                    <PanelLeftClose className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{t.workspace.collapseSidebar}</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="p-3 border-t border-[#E5E9EF] dark:border-[#374151]">
+              <div
+                title={
+                  isCollapsed
+                    ? `${userDisplayName}${displayRole ? ` (${displayRole})` : ''}`
+                    : undefined
+                }
+                className={`rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] ${
+                  isCollapsed
+                    ? 'flex items-center justify-center p-2'
+                    : 'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 p-2.5'
+                }`}
+              >
+                {renderAvatar()}
+                {!isCollapsed && (
+                  <div className="min-w-0">
+                    <p
+                      className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6] truncate"
+                      title={userDisplayName}
+                    >
+                      {userDisplayName}
+                    </p>
+                    {displayRole && (
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] truncate">
+                        {displayRole}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </aside>
 

@@ -20,13 +20,54 @@ import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { FormInput } from '../../components/FormInput';
 import {
+  CommodityMultiSelect,
+  PreselectedInactiveCommodity,
+  InlineCreateCommodityResult,
+} from '../../components/CommodityMultiSelect';
+import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
+import {
   getCurrentBusiness,
   getWarehouses,
+  getStockOverview,
   createWarehouse,
   updateWarehouse,
+  getCommodities,
+  createCommodity,
+  getWarehouseCommodities,
+  assignWarehouseCommodities,
+  removeWarehouseCommodity,
   BusinessData,
   Warehouse,
+  BusinessCommodity,
+  WarehouseCommodity,
 } from '../../lib/api';
+
+type CapacityUnit = 'KG' | 'QUINTAL' | 'METRIC_TONNE';
+
+const CAPACITY_UNIT_FACTORS: Record<CapacityUnit, number> = {
+  KG: 1,
+  QUINTAL: 100,
+  METRIC_TONNE: 1000,
+};
+
+function parseCapacityInputToKg(
+  rawValue: string,
+  unit: CapacityUnit
+): { valid: boolean; capacityKg: number | null } {
+  const trimmed = rawValue.trim();
+  if (!trimmed) {
+    return { valid: true, capacityKg: null };
+  }
+  const numeric = Number(trimmed);
+  if (!Number.isFinite(numeric) || numeric <= 0) {
+    return { valid: false, capacityKg: null };
+  }
+  const normalizedKg = Math.round(numeric * CAPACITY_UNIT_FACTORS[unit] * 1000) / 1000;
+  if (!Number.isFinite(normalizedKg) || normalizedKg <= 0 || normalizedKg > 1_000_000_000) {
+    return { valid: false, capacityKg: null };
+  }
+  return { valid: true, capacityKg: normalizedKg };
+}
 
 interface WarehouseFormValues {
   name: string;
@@ -34,10 +75,13 @@ interface WarehouseFormValues {
   city: string;
   state: string;
   storageFocus: string;
+  totalCapacity: string;
+  capacityUnit: CapacityUnit;
 }
 
 interface WarehouseFormErrors {
   name?: string;
+  totalCapacity?: string;
 }
 
 export const WarehousesPage: React.FC = () => {
@@ -47,6 +91,10 @@ export const WarehousesPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [business, setBusiness] = useState<BusinessData | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [stockByWarehouse, setStockByWarehouse] = useState<Record<string, number>>({});
+  const [commoditiesByWarehouse, setCommoditiesByWarehouse] = useState<
+    Record<string, WarehouseCommodity[]>
+  >({});
   const [userRole, setUserRole] = useState<string>('OWNER');
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -59,12 +107,25 @@ export const WarehousesPage: React.FC = () => {
     city: '',
     state: '',
     storageFocus: '',
+    totalCapacity: '',
+    capacityUnit: 'KG',
   });
   const [touchedName, setTouchedName] = useState(false);
   const [errors, setErrors] = useState<WarehouseFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [partialWarning, setPartialWarning] = useState<string | null>(null);
+
+  // Commodity assignment state inside Create / Edit form
+  const [availableCommodities, setAvailableCommodities] = useState<BusinessCommodity[]>([]);
+  const [preselectedInactiveCommodities, setPreselectedInactiveCommodities] = useState<
+    PreselectedInactiveCommodity[]
+  >([]);
+  const [initialAssignedCommodityIds, setInitialAssignedCommodityIds] = useState<string[]>([]);
+  const [selectedCommodityIds, setSelectedCommodityIds] = useState<string[]>([]);
+  const [isLoadingCommodities, setIsLoadingCommodities] = useState(false);
+  const [commoditiesLoadError, setCommoditiesLoadError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -84,10 +145,38 @@ export const WarehousesPage: React.FC = () => {
 
       setUserRole(role);
 
-      const warehouseRes = await getWarehouses();
-      setWarehouses(warehouseRes.warehouses || []);
+      const [warehouseRes, stockRes] = await Promise.all([
+        getWarehouses(),
+        getStockOverview().catch(() => null),
+      ]);
+      const loadedWarehouses = warehouseRes.warehouses || [];
+      setWarehouses(loadedWarehouses);
       if (warehouseRes.role) {
         setUserRole(warehouseRes.role);
+      }
+
+      const nextStockMap: Record<string, number> = {};
+      for (const whStock of stockRes?.warehouseSummary || []) {
+        nextStockMap[whStock.id] = whStock.totalStockKg;
+      }
+      setStockByWarehouse(nextStockMap);
+
+      if (loadedWarehouses.length > 0) {
+        const commodityResults = await Promise.allSettled(
+          loadedWarehouses.map((w) => getWarehouseCommodities(w.id))
+        );
+        const nextMap: Record<string, WarehouseCommodity[]> = {};
+        loadedWarehouses.forEach((w, idx) => {
+          const res = commodityResults[idx];
+          if (res && res.status === 'fulfilled') {
+            nextMap[w.id] = res.value.commodities || [];
+          } else {
+            nextMap[w.id] = [];
+          }
+        });
+        setCommoditiesByWarehouse(nextMap);
+      } else {
+        setCommoditiesByWarehouse({});
       }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : t.auth.genericError);
@@ -113,18 +202,71 @@ export const WarehousesPage: React.FC = () => {
       nextErrors.name = t.validation.warehouseNameMinLength;
     }
 
+    const capCheck = parseCapacityInputToKg(formVals.totalCapacity, formVals.capacityUnit);
+    if (!capCheck.valid) {
+      nextErrors.totalCapacity = t.warehouses.capacityError;
+    }
+
     return nextErrors;
   };
 
   const handleChange = (field: keyof WarehouseFormValues, value: string) => {
-    const updated = { ...values, [field]: value };
+    const updated = { ...values, [field]: value } as WarehouseFormValues;
     setValues(updated);
     setFormError(null);
 
-    if (field === 'name' && touchedName) {
-      setErrors(validateForm(updated));
+    if ((field === 'name' && touchedName) || field === 'totalCapacity' || field === 'capacityUnit') {
+      const nextErrors = validateForm(updated);
+      setErrors((prev) => ({
+        ...prev,
+        ...(field === 'name' ? { name: nextErrors.name } : {}),
+        ...(field === 'totalCapacity' || field === 'capacityUnit'
+          ? { totalCapacity: nextErrors.totalCapacity }
+          : {}),
+      }));
     }
   };
+
+  const loadFormCommodities = useCallback(
+    async (warehouseId?: string) => {
+      setIsLoadingCommodities(true);
+      setCommoditiesLoadError(null);
+      try {
+        if (warehouseId) {
+          const [activeRes, assignedRes] = await Promise.all([
+            getCommodities(undefined, { activeOnly: true }),
+            getWarehouseCommodities(warehouseId),
+          ]);
+          const activeList = (activeRes.commodities || []).filter((c) => c.isActive);
+          const assignedList = assignedRes.commodities || [];
+          const activeIdSet = new Set(activeList.map((c) => c.id));
+
+          const assignedIds = assignedList.map((c) => c.commodityId);
+          const inactiveAssigned = assignedList
+            .filter((c) => !c.isActive || !activeIdSet.has(c.commodityId))
+            .map((c) => ({ id: c.commodityId, name: c.name }));
+
+          setAvailableCommodities(activeList);
+          setPreselectedInactiveCommodities(inactiveAssigned);
+          setInitialAssignedCommodityIds(assignedIds);
+          setSelectedCommodityIds(assignedIds);
+        } else {
+          const activeRes = await getCommodities(undefined, { activeOnly: true });
+          const activeList = (activeRes.commodities || []).filter((c) => c.isActive);
+          setAvailableCommodities(activeList);
+          setPreselectedInactiveCommodities([]);
+          setInitialAssignedCommodityIds([]);
+        }
+      } catch (err) {
+        setCommoditiesLoadError(
+          err instanceof Error ? err.message : t.warehouses.loadCommoditiesError
+        );
+      } finally {
+        setIsLoadingCommodities(false);
+      }
+    },
+    [t.warehouses.loadCommoditiesError]
+  );
 
   const resetForm = () => {
     setValues({
@@ -133,21 +275,31 @@ export const WarehousesPage: React.FC = () => {
       city: '',
       state: '',
       storageFocus: '',
+      totalCapacity: '',
+      capacityUnit: 'KG',
     });
     setTouchedName(false);
     setErrors({});
     setFormError(null);
     setEditingWarehouse(null);
+    setAvailableCommodities([]);
+    setPreselectedInactiveCommodities([]);
+    setInitialAssignedCommodityIds([]);
+    setSelectedCommodityIds([]);
+    setCommoditiesLoadError(null);
   };
 
   const openCreateForm = () => {
     resetForm();
     setSuccessMessage(null);
+    setPartialWarning(null);
     setShowForm(true);
+    void loadFormCommodities();
   };
 
   const openEditForm = (warehouse: Warehouse) => {
     setSuccessMessage(null);
+    setPartialWarning(null);
     setFormError(null);
     setErrors({});
     setTouchedName(false);
@@ -158,14 +310,140 @@ export const WarehousesPage: React.FC = () => {
       city: warehouse.city || '',
       state: warehouse.state || '',
       storageFocus: warehouse.storageFocus || '',
+      totalCapacity:
+        warehouse.totalCapacityKg !== null && warehouse.totalCapacityKg !== undefined
+          ? String(warehouse.totalCapacityKg)
+          : '',
+      capacityUnit: 'KG',
     });
+    setPreselectedInactiveCommodities([]);
+    setInitialAssignedCommodityIds([]);
+    setSelectedCommodityIds([]);
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    void loadFormCommodities(warehouse.id);
   };
 
   const closeForm = () => {
     resetForm();
     setShowForm(false);
+  };
+
+  const refreshActiveCatalogue = useCallback(async (fallbackCommodity?: BusinessCommodity) => {
+    try {
+      const activeRes = await getCommodities(undefined, { activeOnly: true });
+      const activeList = (activeRes.commodities || []).filter((c) => c.isActive);
+      setAvailableCommodities(activeList);
+    } catch {
+      if (fallbackCommodity) {
+        setAvailableCommodities((prev) =>
+          prev.some((c) => c.id === fallbackCommodity.id) ? prev : [...prev, fallbackCommodity]
+        );
+      }
+    }
+  }, []);
+
+  const syncWarehouseAssignmentsFromBackend = useCallback(async (warehouseId: string) => {
+    try {
+      const assignedRes = await getWarehouseCommodities(warehouseId);
+      const assignedList = assignedRes.commodities || [];
+      setInitialAssignedCommodityIds(assignedList.map((c) => c.commodityId));
+      setCommoditiesByWarehouse((prev) => ({
+        ...prev,
+        [warehouseId]: assignedList,
+      }));
+    } catch {
+      // Keep existing state if backend refresh fails
+    }
+  }, []);
+
+  const handleCreateInlineCommodity = async (
+    name: string
+  ): Promise<InlineCreateCommodityResult> => {
+    if (!canManageWarehouses) {
+      return {
+        status: 'error',
+        message: t.warehouses.permissionDenied,
+      };
+    }
+
+    let created: BusinessCommodity;
+    try {
+      created = await createCommodity(name);
+    } catch (err) {
+      const apiErr = err as Error & { code?: string; status?: number };
+      if (apiErr.code === 'DUPLICATE_COMMODITY' || apiErr.status === 409) {
+        await refreshActiveCatalogue();
+        return {
+          status: 'duplicate',
+          message: t.warehouses.inlineCommodityDuplicateError,
+        };
+      }
+      return {
+        status: 'error',
+        message: apiErr.message || t.auth.genericError,
+      };
+    }
+
+    await refreshActiveCatalogue(created);
+
+    if (!editingWarehouse) {
+      setSelectedCommodityIds((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]));
+      return {
+        status: 'created',
+        message: t.warehouses.inlineCommodityCreatedSelected.replace('{name}', created.name),
+        createdCommodity: created,
+      };
+    }
+
+    try {
+      await assignWarehouseCommodities(editingWarehouse.id, [created.id]);
+      await syncWarehouseAssignmentsFromBackend(editingWarehouse.id);
+      setSelectedCommodityIds((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]));
+      return {
+        status: 'created',
+        message: t.warehouses.inlineCommodityCreatedAssigned.replace('{name}', created.name),
+        createdCommodity: created,
+      };
+    } catch {
+      await syncWarehouseAssignmentsFromBackend(editingWarehouse.id);
+      return {
+        status: 'assign_failed',
+        message: t.warehouses.inlineCommodityAssignFailedError.replace('{name}', created.name),
+        createdCommodity: created,
+      };
+    }
+  };
+
+  const handleRetryInlineAssignment = async (
+    commodity: BusinessCommodity
+  ): Promise<InlineCreateCommodityResult> => {
+    if (!editingWarehouse) {
+      return {
+        status: 'error',
+        message: t.auth.genericError,
+      };
+    }
+
+    try {
+      await assignWarehouseCommodities(editingWarehouse.id, [commodity.id]);
+      await syncWarehouseAssignmentsFromBackend(editingWarehouse.id);
+      setSelectedCommodityIds((prev) =>
+        prev.includes(commodity.id) ? prev : [...prev, commodity.id]
+      );
+      return {
+        status: 'created',
+        message: t.warehouses.inlineCommodityCreatedAssigned.replace('{name}', commodity.name),
+        createdCommodity: commodity,
+      };
+    } catch {
+      await syncWarehouseAssignmentsFromBackend(editingWarehouse.id);
+      return {
+        status: 'assign_failed',
+        message: t.warehouses.inlineCommodityAssignFailedError.replace('{name}', commodity.name),
+        createdCommodity: commodity,
+      };
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -184,25 +462,86 @@ export const WarehousesPage: React.FC = () => {
 
     setIsSubmitting(true);
 
+    const capacityParsed = parseCapacityInputToKg(values.totalCapacity, values.capacityUnit);
     const payload = {
       name: values.name.trim(),
       address: values.address.trim() || undefined,
       city: values.city.trim() || undefined,
       state: values.state.trim() || undefined,
       storageFocus: values.storageFocus.trim() || undefined,
+      totalCapacityKg: capacityParsed.capacityKg,
     };
 
     try {
       if (editingWarehouse) {
         await updateWarehouse(editingWarehouse.id, payload);
-        setSuccessMessage(t.warehouses.updateSuccess);
-      } else {
-        await createWarehouse(payload);
-        setSuccessMessage(t.warehouses.createSuccess);
-      }
 
-      closeForm();
-      await loadData();
+        const initialSet = new Set(initialAssignedCommodityIds);
+        const selectedSet = new Set(selectedCommodityIds);
+        const activeIdSet = new Set(
+          availableCommodities.filter((c) => c.isActive).map((c) => c.id)
+        );
+
+        const toAdd = selectedCommodityIds.filter(
+          (id) => !initialSet.has(id) && activeIdSet.has(id)
+        );
+        const toRemove = initialAssignedCommodityIds.filter((id) => !selectedSet.has(id));
+
+        let hasAssignmentFailure = false;
+
+        if (toAdd.length > 0) {
+          try {
+            await assignWarehouseCommodities(editingWarehouse.id, toAdd);
+          } catch {
+            hasAssignmentFailure = true;
+          }
+        }
+
+        if (toRemove.length > 0) {
+          const removeResults = await Promise.allSettled(
+            toRemove.map((cid) => removeWarehouseCommodity(editingWarehouse.id, cid))
+          );
+          if (removeResults.some((r) => r.status === 'rejected')) {
+            hasAssignmentFailure = true;
+          }
+        }
+
+        if (hasAssignmentFailure) {
+          await loadData();
+          await loadFormCommodities(editingWarehouse.id);
+          setFormError(t.warehouses.updatePartialAssignmentError);
+          return;
+        }
+
+        setSuccessMessage(t.warehouses.updateSuccess);
+        closeForm();
+        await loadData();
+      } else {
+        const createdWarehouse = await createWarehouse(payload);
+        const activeIdSet = new Set(
+          availableCommodities.filter((c) => c.isActive).map((c) => c.id)
+        );
+        const toAssign = selectedCommodityIds.filter((id) => activeIdSet.has(id));
+
+        if (toAssign.length > 0 && createdWarehouse?.id) {
+          try {
+            await assignWarehouseCommodities(createdWarehouse.id, toAssign);
+            setSuccessMessage(t.warehouses.createSuccess);
+          } catch (assignErr) {
+            const detail = assignErr instanceof Error ? assignErr.message : '';
+            const baseMsg = t.warehouses.createPartialAssignmentError.replace(
+              '{name}',
+              createdWarehouse.name || payload.name
+            );
+            setPartialWarning(detail ? `${baseMsg} (${detail})` : baseMsg);
+          }
+        } else {
+          setSuccessMessage(t.warehouses.createSuccess);
+        }
+
+        closeForm();
+        await loadData();
+      }
     } catch (err) {
       const apiErr = err as Error & { code?: string; status?: number };
       if (apiErr.code === 'DUPLICATE_WAREHOUSE_CODE' || apiErr.status === 409) {
@@ -223,7 +562,7 @@ export const WarehousesPage: React.FC = () => {
   ).length;
 
   return (
-    <WorkspaceLayout businessName={business?.name}>
+    <WorkspaceLayout businessName={business?.name} role={business?.role || userRole}>
       <div className="space-y-6">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -292,6 +631,27 @@ export const WarehousesPage: React.FC = () => {
               type="button"
               onClick={() => setSuccessMessage(null)}
               className="text-emerald-700 dark:text-emerald-300 hover:opacity-75"
+              aria-label="Dismiss"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Partial Assignment Warning Alert */}
+        {partialWarning && (
+          <div
+            className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs sm:text-sm text-amber-800 dark:text-amber-200 flex items-start justify-between gap-3"
+            role="alert"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <span className="font-semibold">{partialWarning}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPartialWarning(null)}
+              className="text-amber-700 dark:text-amber-300 hover:opacity-75 shrink-0"
               aria-label="Dismiss"
             >
               <X className="w-4 h-4" />
@@ -423,6 +783,65 @@ export const WarehousesPage: React.FC = () => {
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <FormInput
+                    id="warehouse-capacity-input"
+                    label={t.warehouses.capacityLabel}
+                    type="number"
+                    min="0.001"
+                    max="1000000000"
+                    step="0.001"
+                    inputMode="decimal"
+                    value={values.totalCapacity}
+                    disabled={isSubmitting}
+                    placeholder={t.warehouses.capacityPlaceholder}
+                    error={errors.totalCapacity}
+                    onChange={(e) => handleChange('totalCapacity', e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="warehouse-capacity-unit"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]"
+                  >
+                    {t.warehouses.capacityUnitLabel}
+                  </label>
+                  <select
+                    id="warehouse-capacity-unit"
+                    value={values.capacityUnit}
+                    disabled={isSubmitting}
+                    onChange={(e) => handleChange('capacityUnit', e.target.value)}
+                    className="w-full h-[46px] rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] px-3.5 text-sm font-medium text-[#202B36] dark:text-[#F3F4F6] outline-hidden focus:border-[#15548A] dark:focus:border-[#38BDF8] focus:ring-2 focus:ring-[#15548A]/20 disabled:opacity-60"
+                  >
+                    <option value="KG">KG</option>
+                    <option value="QUINTAL">QUINTAL</option>
+                    <option value="METRIC_TONNE">METRIC_TONNE</option>
+                  </select>
+                </div>
+              </div>
+              <p className="text-[11px] text-[#64748B] dark:text-[#AAB5C2] -mt-2">
+                {t.warehouses.capacityHelp}
+              </p>
+
+              <CommodityMultiSelect
+                availableCommodities={availableCommodities}
+                preselectedInactiveCommodities={preselectedInactiveCommodities}
+                selectedIds={selectedCommodityIds}
+                onChange={setSelectedCommodityIds}
+                isLoading={isLoadingCommodities}
+                error={commoditiesLoadError}
+                onRetry={() => void loadFormCommodities(editingWarehouse?.id)}
+                disabled={isSubmitting}
+                onNavigateToCatalogue={() => navigate('/commodities')}
+                canCreateInline={canManageWarehouses}
+                onCreateInlineCommodity={handleCreateInlineCommodity}
+                onRetryInlineAssignment={
+                  editingWarehouse ? handleRetryInlineAssignment : undefined
+                }
+              />
+
               <div className="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                 <button
                   type="button"
@@ -434,7 +853,7 @@ export const WarehousesPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || (editingWarehouse !== null && isLoadingCommodities)}
                   className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed group"
                 >
                   {isSubmitting ? (
@@ -558,6 +977,12 @@ export const WarehousesPage: React.FC = () => {
                     </span>
                   </div>
 
+                  <WarehouseStockDonut
+                    storedKg={stockByWarehouse[warehouse.id] || 0}
+                    totalCapacityKg={warehouse.totalCapacityKg}
+                    size="sm"
+                  />
+
                   {/* Location & Address */}
                   <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] space-y-2.5 text-xs text-[#64748B] dark:text-[#AAB5C2]">
                     <div className="space-y-1">
@@ -603,6 +1028,48 @@ export const WarehousesPage: React.FC = () => {
                         </p>
                       )}
                     </div>
+
+                    {/* Assigned Commodities */}
+                    {(() => {
+                      const assignedCommodities = commoditiesByWarehouse[warehouse.id] || [];
+                      const visibleLimit = 3;
+                      const visibleCommodities = assignedCommodities.slice(0, visibleLimit);
+                      const extraCount = assignedCommodities.length - visibleLimit;
+
+                      return (
+                        <div className="pt-2.5 border-t border-[#E5E9EF]/70 dark:border-[#374151]/70 space-y-1.5">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
+                            <Package className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                            <span>{t.warehouses.assignedCommoditiesLabel}</span>
+                          </span>
+
+                          {assignedCommodities.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {visibleCommodities.map((comm) => (
+                                <span
+                                  key={comm.commodityId}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-semibold text-[#202B36] dark:text-[#F3F4F6]"
+                                >
+                                  <span>{comm.name}</span>
+                                </span>
+                              ))}
+                              {extraCount > 0 && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#15548A]/10 dark:bg-[#38BDF8]/15 text-[11px] font-bold text-[#15548A] dark:text-[#38BDF8]">
+                                  {t.warehouses.moreCommodities.replace(
+                                    '{count}',
+                                    String(extraCount)
+                                  )}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] italic text-[#64748B] dark:text-[#AAB5C2]">
+                              {t.warehouses.noCommoditiesAssigned}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               );

@@ -1,0 +1,456 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Check,
+  ClipboardCheck,
+  Loader2,
+  RotateCcw,
+  X,
+} from 'lucide-react';
+import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { useTranslation } from '../../i18n/LanguageContext';
+import {
+  approveStockSubmission,
+  getCommodities,
+  getCurrentBusiness,
+  getEmployees,
+  getStockSubmission,
+  getStockSubmissionReviews,
+  getStockSubmissions,
+  getWarehouses,
+  rejectStockSubmission,
+  restoreStockSubmission,
+  BusinessData,
+  EmployeesListResponse,
+  StockSubmissionDetail,
+  StockSubmissionReviewHistory,
+  StockSubmissionStatus,
+  StockSubmissionStatusFilter,
+  StockTransactionReview,
+  StockTransactionSubmission,
+  BusinessCommodity,
+  Warehouse,
+} from '../../lib/api';
+
+type ViewMode = 'queue' | 'history';
+type TransactionTypeFilter = 'ALL' | 'INWARD' | 'OUTWARD';
+
+const PAGE_SIZE = 25;
+
+function statusClasses(status: StockSubmissionStatus): string {
+  switch (status) {
+    case 'PENDING_APPROVAL':
+      return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200';
+    case 'APPROVED':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200';
+    case 'REJECTED':
+      return 'border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200';
+    case 'WITHDRAWN':
+      return 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200';
+  }
+}
+
+export const StockApprovalsPage: React.FC = () => {
+  const { t } = useTranslation();
+  const copy = t.stockApprovals;
+  const navigate = useNavigate();
+
+  const [business, setBusiness] = useState<BusinessData | null>(null);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [commodities, setCommodities] = useState<BusinessCommodity[]>([]);
+  const [employees, setEmployees] = useState<EmployeesListResponse['employees']>([]);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [pageError, setPageError] = useState<string | null>(null);
+
+  const [view, setView] = useState<ViewMode>('queue');
+  const [historyStatus, setHistoryStatus] = useState<StockSubmissionStatusFilter>('ALL');
+  const [warehouseFilter, setWarehouseFilter] = useState('ALL');
+  const [transactionTypeFilter, setTransactionTypeFilter] = useState<TransactionTypeFilter>('ALL');
+  const [submissions, setSubmissions] = useState<StockTransactionSubmission[]>([]);
+  const [pageOffset, setPageOffset] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [listLoading, setListLoading] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<StockSubmissionDetail | null>(null);
+  const [reviewHistory, setReviewHistory] = useState<StockSubmissionReviewHistory | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [action, setAction] = useState<'approve' | 'reject' | 'restore' | null>(null);
+  const [rejecting, setRejecting] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadWorkspace() {
+      setPageLoading(true);
+      setPageError(null);
+      try {
+        const result = await getCurrentBusiness();
+        if (!mounted) return;
+        if (!result?.hasBusiness || !result.business) {
+          navigate('/onboarding', { replace: true });
+          return;
+        }
+        const role = result.business.role.toUpperCase();
+        if (role !== 'OWNER' && role !== 'ADMIN') {
+          navigate(role === 'EMPLOYEE' ? '/employee-home' : '/dashboard', { replace: true });
+          return;
+        }
+        setBusiness(result.business);
+
+        const [warehouseResult, employeeResult, commodityResult] = await Promise.all([
+          getWarehouses(),
+          getEmployees(),
+          getCommodities(),
+        ]);
+        if (!mounted) return;
+        setWarehouses(warehouseResult.warehouses);
+        setEmployees(employeeResult.employees);
+        setCommodities(commodityResult.commodities);
+      } catch (error) {
+        if (mounted) setPageError(error instanceof Error ? error.message : copy.workspaceLoadError);
+      } finally {
+        if (mounted) setPageLoading(false);
+      }
+    }
+    void loadWorkspace();
+    return () => { mounted = false; };
+  }, [copy.workspaceLoadError, navigate]);
+
+  const loadSubmissions = useCallback(async (offset: number, append: boolean) => {
+    setListLoading(true);
+    setListError(null);
+    try {
+      const page = await getStockSubmissions({
+        status: view === 'queue' ? 'PENDING_APPROVAL' : historyStatus,
+        warehouseId: warehouseFilter === 'ALL' ? undefined : warehouseFilter,
+        transactionType: transactionTypeFilter === 'ALL' ? undefined : transactionTypeFilter,
+        limit: PAGE_SIZE,
+        offset,
+      });
+      setSubmissions((current) => append ? [...current, ...page.submissions] : page.submissions);
+      setTotal(page.pagination.total);
+      setPageOffset(offset + page.submissions.length);
+      if (!append && selectedId && !page.submissions.some((submission) => submission.id === selectedId)) {
+        setSelectedId(null);
+        setDetail(null);
+        setReviewHistory(null);
+      }
+    } catch (error) {
+      setListError(error instanceof Error ? error.message : copy.listLoadError);
+    } finally {
+      setListLoading(false);
+    }
+  }, [copy.listLoadError, historyStatus, selectedId, transactionTypeFilter, view, warehouseFilter]);
+
+  useEffect(() => {
+    if (!business) return;
+    void loadSubmissions(0, false);
+  }, [business, loadSubmissions]);
+
+  const employeeNames = useMemo(
+    () => new Map(employees.map((employee) => [employee.userId, employee.fullName])),
+    [employees]
+  );
+  const warehouseNames = useMemo(
+    () => new Map(warehouses.map((warehouse) => [warehouse.id, warehouse.name])),
+    [warehouses]
+  );
+
+  const loadDetail = async (submissionId: string) => {
+    setSelectedId(submissionId);
+    setDetailLoading(true);
+    setDetailError(null);
+    setActionError(null);
+    setActionSuccess(null);
+    setRejecting(false);
+    setRejectionReason('');
+    try {
+      const [submissionDetail, history] = await Promise.all([
+        getStockSubmission(submissionId),
+        getStockSubmissionReviews(submissionId),
+      ]);
+      setDetail(submissionDetail);
+      setReviewHistory(history);
+    } catch (error) {
+      setDetail(null);
+      setReviewHistory(null);
+      setDetailError(error instanceof Error ? error.message : copy.detailLoadError);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const refreshAfterAction = async (submissionId: string) => {
+    await loadSubmissions(0, false);
+    await loadDetail(submissionId);
+  };
+
+  const performAction = async (nextAction: 'approve' | 'reject' | 'restore') => {
+    if (!selectedId) return;
+    if (nextAction === 'reject' && !rejectionReason.trim()) {
+      setActionError(copy.reasonRequired);
+      return;
+    }
+    setAction(nextAction);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      if (nextAction === 'approve') await approveStockSubmission(selectedId);
+      if (nextAction === 'reject') await rejectStockSubmission(selectedId, rejectionReason.trim());
+      if (nextAction === 'restore') await restoreStockSubmission(selectedId);
+      setActionSuccess(nextAction === 'approve'
+        ? copy.approveSuccess
+        : nextAction === 'reject'
+          ? copy.rejectSuccess
+          : copy.restoreSuccess);
+      setRejecting(false);
+      setRejectionReason('');
+      await refreshAfterAction(selectedId);
+    } catch (error) {
+      const apiError = error as Error & { code?: string; status?: number };
+      setActionError(apiError.status === 409 || apiError.code === '55000'
+        ? copy.alreadyReviewed
+        : apiError.message || copy.actionError);
+      await loadSubmissions(0, false);
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const hasMore = pageOffset < total;
+  const selectedSubmission = detail?.submission || submissions.find((submission) => submission.id === selectedId) || null;
+
+  return (
+    <WorkspaceLayout businessName={business?.name} role={business?.role}>
+      <div className="space-y-6">
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="mb-2 inline-flex items-center gap-2 text-xs font-bold uppercase text-[#15548A] dark:text-[#7DD3FC]">
+              <ClipboardCheck className="h-4 w-4" />{copy.eyebrow}
+            </div>
+            <h1 className="text-2xl font-extrabold text-[#202B36] dark:text-[#F3F4F6]">{copy.title}</h1>
+            <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.description}</p>
+          </div>
+          {business?.role && <span className="rounded-md border border-[#D7DEE7] px-2.5 py-1 text-xs font-bold text-[#475569] dark:border-[#374151] dark:text-[#CBD5E1]">{business.role}</span>}
+        </header>
+
+        {pageLoading ? (
+          <div className="flex items-center gap-3 rounded-xl border border-[#E5E9EF] bg-white p-8 text-sm text-[#64748B] dark:border-[#374151] dark:bg-[#1F2937] dark:text-[#AAB5C2]">
+            <Loader2 className="h-5 w-5 animate-spin" />{copy.loading}
+          </div>
+        ) : pageError ? (
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">{pageError}</div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E9EF] pb-3 dark:border-[#374151]">
+              <button
+                type="button"
+                aria-pressed={view === 'queue'}
+                onClick={() => setView('queue')}
+                className={`min-h-9 rounded-md px-3 text-sm font-semibold ${view === 'queue' ? 'bg-[#15548A] text-white dark:bg-[#258DB1]' : 'text-[#475569] hover:bg-[#F1F5F9] dark:text-[#CBD5E1] dark:hover:bg-[#182334]'}`}
+              >{copy.pendingTab}</button>
+              <button
+                type="button"
+                aria-pressed={view === 'history'}
+                onClick={() => setView('history')}
+                className={`min-h-9 rounded-md px-3 text-sm font-semibold ${view === 'history' ? 'bg-[#15548A] text-white dark:bg-[#258DB1]' : 'text-[#475569] hover:bg-[#F1F5F9] dark:text-[#CBD5E1] dark:hover:bg-[#182334]'}`}
+              >{copy.historyTab}</button>
+
+              <div className="ml-auto flex w-full flex-wrap gap-2 sm:w-auto">
+                <label className="flex min-w-44 flex-1 items-center gap-2 rounded-md border border-[#D7DEE7] bg-white px-2.5 dark:border-[#374151] dark:bg-[#1F2937] sm:flex-none">
+                  <span className="sr-only">{copy.warehouseFilter}</span>
+                  <select value={warehouseFilter} onChange={(event) => setWarehouseFilter(event.target.value)} className="h-9 w-full bg-transparent text-xs text-[#334155] outline-none dark:text-[#E2E8F0]">
+                    <option value="ALL">{copy.allWarehouses}</option>
+                    {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}
+                  </select>
+                </label>
+                <label className="flex min-w-36 items-center gap-2 rounded-md border border-[#D7DEE7] bg-white px-2.5 dark:border-[#374151] dark:bg-[#1F2937]">
+                  <span className="sr-only">{copy.transactionTypeFilter}</span>
+                  <select value={transactionTypeFilter} onChange={(event) => setTransactionTypeFilter(event.target.value as TransactionTypeFilter)} className="h-9 w-full bg-transparent text-xs text-[#334155] outline-none dark:text-[#E2E8F0]">
+                    <option value="ALL">{copy.allTypes}</option>
+                    <option value="INWARD">{copy.inward}</option>
+                    <option value="OUTWARD">{copy.outward}</option>
+                  </select>
+                </label>
+                {view === 'history' && (
+                  <label className="flex min-w-40 items-center gap-2 rounded-md border border-[#D7DEE7] bg-white px-2.5 dark:border-[#374151] dark:bg-[#1F2937]">
+                    <span className="sr-only">{copy.statusFilter}</span>
+                    <select value={historyStatus} onChange={(event) => setHistoryStatus(event.target.value as StockSubmissionStatusFilter)} className="h-9 w-full bg-transparent text-xs text-[#334155] outline-none dark:text-[#E2E8F0]">
+                      <option value="ALL">{copy.allStatuses}</option>
+                      <option value="APPROVED">{copy.statusLabels.APPROVED}</option>
+                      <option value="REJECTED">{copy.statusLabels.REJECTED}</option>
+                      <option value="WITHDRAWN">{copy.statusLabels.WITHDRAWN}</option>
+                      <option value="PENDING_APPROVAL">{copy.statusLabels.PENDING_APPROVAL}</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+            </div>
+
+            {listError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{listError}</p>}
+            {actionSuccess && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{actionSuccess}</p>}
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
+              <section className="min-w-0 rounded-lg border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937]">
+                <div className="flex items-center justify-between border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
+                  <h2 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">{view === 'queue' ? copy.pendingTab : copy.historyTab}</h2>
+                  <span className="text-xs tabular-nums text-[#64748B] dark:text-[#AAB5C2]">{total}</span>
+                </div>
+                {listLoading && submissions.length === 0 ? (
+                  <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]"><Loader2 className="h-4 w-4 animate-spin" />{copy.loading}</div>
+                ) : submissions.length === 0 ? (
+                  <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">{view === 'queue' ? copy.emptyQueue : copy.emptyHistory}</p>
+                ) : (
+                  <ul className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+                    {submissions.map((submission) => (
+                      <li key={submission.id}>
+                        <button
+                          type="button"
+                          onClick={() => void loadDetail(submission.id)}
+                          aria-current={selectedId === submission.id ? 'true' : undefined}
+                          className={`w-full px-4 py-3 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#182334] ${selectedId === submission.id ? 'bg-sky-50 dark:bg-sky-950/20' : ''}`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClasses(submission.status)}`}>{copy.statusLabels[submission.status]}</span>
+                              <span className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6]">{submission.transaction_type === 'INWARD' ? copy.inward : copy.outward}</span>
+                            </div>
+                            <time className="text-[11px] text-[#64748B] dark:text-[#AAB5C2]">{submission.submitted_at.slice(0, 10)}</time>
+                          </div>
+                          <div className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 text-xs sm:grid-cols-2">
+                            <span className="truncate text-[#334155] dark:text-[#CBD5E1]">{copy.employee}: {employeeNames.get(submission.submitted_by) || submission.submitted_by.slice(0, 8)}</span>
+                            <span className="truncate text-[#334155] dark:text-[#CBD5E1]">{copy.warehouse}: {warehouseNames.get(submission.warehouse_id) || submission.warehouse_id.slice(0, 8)}</span>
+                            <span className="text-[#64748B] dark:text-[#AAB5C2]">{copy.date}: {submission.transaction_date}</span>
+                            {submission.reference_number && <span className="truncate text-[#64748B] dark:text-[#AAB5C2]">{submission.reference_number}</span>}
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {hasMore && (
+                  <div className="border-t border-[#E5E9EF] p-3 text-center dark:border-[#374151]">
+                    <button type="button" disabled={listLoading} onClick={() => void loadSubmissions(pageOffset, true)} className="min-h-9 rounded-md px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F1F5F9] disabled:opacity-50 dark:text-[#7DD3FC] dark:hover:bg-[#182334]">
+                      {listLoading ? <Loader2 className="inline h-4 w-4 animate-spin" /> : copy.loadMore}
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              <section className="min-w-0 rounded-lg border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937]">
+                <div className="border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
+                  <h2 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">{copy.detailsTitle}</h2>
+                </div>
+                {detailLoading ? (
+                  <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]"><Loader2 className="h-4 w-4 animate-spin" />{copy.loading}</div>
+                ) : detailError ? (
+                  <p role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">{detailError}</p>
+                ) : !detail || !selectedSubmission ? (
+                  <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.selectSubmission}</p>
+                ) : (
+                  <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+                    <div className="space-y-3 p-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusClasses(selectedSubmission.status)}`}>{copy.statusLabels[selectedSubmission.status]}</span>
+                        <span className="text-xs font-bold text-[#334155] dark:text-[#CBD5E1]">{selectedSubmission.transaction_type === 'INWARD' ? copy.inward : copy.outward}</span>
+                        <span className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{selectedSubmission.transaction_date}</span>
+                      </div>
+                      <dl className="grid grid-cols-1 gap-x-3 gap-y-2 text-xs sm:grid-cols-2">
+                        <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.employee}</dt><dd className="break-all font-semibold text-[#202B36] dark:text-[#F3F4F6]">{employeeNames.get(selectedSubmission.submitted_by) || selectedSubmission.submitted_by}</dd></div>
+                        <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.warehouse}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{warehouseNames.get(selectedSubmission.warehouse_id) || selectedSubmission.warehouse_id}</dd></div>
+                        <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.referenceNumber}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.reference_number || copy.notProvided}</dd></div>
+                        <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.submittedAt}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{new Date(selectedSubmission.submitted_at).toLocaleString()}</dd></div>
+                      </dl>
+                      {selectedSubmission.notes && <p className="whitespace-pre-wrap text-xs text-[#475569] dark:text-[#CBD5E1]">{selectedSubmission.notes}</p>}
+                      {selectedSubmission.rejection_reason && <p className="rounded-md bg-red-50 p-2 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-200"><strong>{copy.rejectionReason}:</strong> {selectedSubmission.rejection_reason}</p>}
+                    </div>
+
+                    <div className="p-4">
+                      <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">{copy.commodityLines}</h3>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#AAB5C2]"><tr><th className="py-2 pr-2">{copy.commodity}</th><th className="py-2 pr-2">{copy.quantity}</th><th className="py-2 pr-2">{copy.unit}</th><th className="py-2 text-right">{copy.normalizedKg}</th></tr></thead>
+                          <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+                            {detail.items.map((item) => {
+                              const quantity = Number(item.entered_quantity);
+                              const factor = item.entered_unit === 'KG' ? 1
+                                : item.entered_unit === 'QUINTAL' ? 100
+                                  : item.entered_unit === 'METRIC_TONNE' ? 1000
+                                    : Number(item.bag_weight_kg || 0);
+                              const normalized = Math.round(quantity * factor * 1000) / 1000;
+                              return (
+                                <tr key={item.id}>
+                                  <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#F3F4F6]">{commodities.find((commodity) => commodity.id === item.commodity_id)?.name || item.commodity_id.slice(0, 8)}</td>
+                                  <td className="py-2 pr-2 tabular-nums">{quantity}</td>
+                                  <td className="py-2 pr-2">{item.entered_unit}{item.entered_unit === 'BAG' ? ` (${item.bag_weight_kg} kg)` : ''}</td>
+                                  <td className="py-2 text-right tabular-nums">{normalized.toFixed(3)} kg</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3 p-4">
+                      {actionSuccess && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{actionSuccess}</p>}
+                      {actionError && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{actionError}</p>}
+                      {selectedSubmission.status === 'PENDING_APPROVAL' && (
+                        <>
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" disabled={Boolean(action)} onClick={() => void performAction('approve')} className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50">
+                              {action === 'approve' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}{copy.approve}
+                            </button>
+                            <button type="button" disabled={Boolean(action)} onClick={() => { setRejecting((current) => !current); setActionError(null); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-red-200 px-3 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/30">
+                              <X className="h-3.5 w-3.5" />{copy.reject}
+                            </button>
+                          </div>
+                          {rejecting && (
+                            <form onSubmit={(event) => { event.preventDefault(); void performAction('reject'); }} className="space-y-2">
+                              <label className="block text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                                {copy.rejectionReason}
+                                <textarea required value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} rows={2} className="mt-1.5 w-full resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white" />
+                              </label>
+                              <button type="submit" disabled={Boolean(action) || !rejectionReason.trim()} className="min-h-9 rounded-md bg-red-700 px-3 text-xs font-bold text-white hover:bg-red-800 disabled:opacity-50">
+                                {action === 'reject' ? <Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin" /> : null}{copy.confirmReject}
+                              </button>
+                            </form>
+                          )}
+                        </>
+                      )}
+                      {selectedSubmission.status === 'REJECTED' && (
+                        <button type="button" disabled={Boolean(action)} onClick={() => void performAction('restore')} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#7DD3FC] dark:hover:bg-[#182334]">
+                          {action === 'restore' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}{copy.restore}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="p-4">
+                      <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">{copy.reviewHistory}</h3>
+                      {!reviewHistory?.reviews.length ? (
+                        <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{copy.noReviews}</p>
+                      ) : (
+                        <ol className="space-y-2">
+                          {reviewHistory.reviews.map((review: StockTransactionReview) => (
+                            <li key={review.id} className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#258DB1]/40 pl-3 text-xs">
+                              <span className="font-semibold text-[#334155] dark:text-[#CBD5E1]">{copy.reviewEventLabels[review.event_type]}</span>
+                              <time className="text-[#64748B] dark:text-[#AAB5C2]">{new Date(review.created_at).toLocaleString()}</time>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </section>
+            </div>
+          </>
+        )}
+      </div>
+    </WorkspaceLayout>
+  );
+};

@@ -1,0 +1,637 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Check,
+  ChevronDown,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
+import { useTranslation } from '../../i18n/LanguageContext';
+import {
+  editStockTransactionSubmission,
+  getMyStockSubmissions,
+  getStockSubmission,
+  StockSubmissionItemInput,
+  StockTransactionSubmission,
+  StockTransactionSubmissionItem,
+  submitStockTransactionSubmission,
+  withdrawStockTransactionSubmission,
+} from '../../lib/api';
+import { WarehouseCommodity } from '../../lib/api';
+
+interface EmployeeStockEntryProps {
+  businessId: string;
+  warehouseId: string;
+  assignedCommodities: WarehouseCommodity[];
+  initialEditSubmissionId?: string | null;
+  onEditStarted?: () => void;
+  onSubmissionMutated?: () => void;
+}
+
+type TransactionType = 'INWARD' | 'OUTWARD';
+type QuantityUnit = StockTransactionSubmissionItem['entered_unit'];
+type SubmissionLine = {
+  key: string;
+  commodityId: string;
+  quantity: string;
+  unit: QuantityUnit;
+  bagWeightKg: string;
+  sourceUnregisteredSubmissionId: string | null;
+};
+type EditingSubmission = { id: string; updatedAt: string };
+type Operation = 'submit' | 'edit' | 'withdraw' | null;
+
+const PAGE_SIZE = 25;
+const MAX_SUBMISSION_LINES = 200;
+const UNIT_FACTORS_MILLI_KG: Record<Exclude<QuantityUnit, 'BAG'>, number> = {
+  KG: 1000,
+  QUINTAL: 100000,
+  METRIC_TONNE: 1000000,
+};
+
+function localDateInputValue(): string {
+  const date = new Date();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function decimalToMilli(value: string): number | null {
+  const match = /^(\d+)(?:\.(\d{1,3}))?$/.exec(value.trim());
+  if (!match) return null;
+  const fraction = (match[2] || '').padEnd(3, '0');
+  const result = Number(match[1]) * 1000 + Number(fraction || '0');
+  return Number.isSafeInteger(result) ? result : null;
+}
+
+function normalizeLineToMilliKg(line: SubmissionLine): number | null {
+  const quantityMilli = decimalToMilli(line.quantity);
+  if (quantityMilli === null || quantityMilli <= 0 || quantityMilli > 1_000_000_000) return null;
+
+  const factorMilli = line.unit === 'BAG'
+    ? decimalToMilli(line.bagWeightKg)
+    : UNIT_FACTORS_MILLI_KG[line.unit];
+  if (factorMilli === null || factorMilli === undefined || factorMilli <= 0 || factorMilli > 10_000_000) {
+    return null;
+  }
+
+  return Math.round((quantityMilli * factorMilli) / 1000);
+}
+
+function formatMilliKg(value: number): string {
+  return (value / 1000).toFixed(3);
+}
+
+function createLine(commodityId = ''): SubmissionLine {
+  return {
+    key: crypto.randomUUID(),
+    commodityId,
+    quantity: '',
+    unit: 'KG',
+    bagWeightKg: '',
+    sourceUnregisteredSubmissionId: null,
+  };
+}
+
+function mapLinesToInput(lines: SubmissionLine[]): StockSubmissionItemInput[] {
+  return lines.map((line) => ({
+    commodityId: line.commodityId,
+    enteredQuantity: line.quantity.trim(),
+    enteredUnit: line.unit,
+    bagWeightKg: line.unit === 'BAG' ? line.bagWeightKg.trim() : null,
+    sourceUnregisteredSubmissionId: line.sourceUnregisteredSubmissionId,
+  }));
+}
+
+function statusClasses(status: StockTransactionSubmission['status']): string {
+  switch (status) {
+    case 'PENDING_APPROVAL':
+      return 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800';
+    case 'APPROVED':
+      return 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800';
+    case 'REJECTED':
+      return 'bg-red-50 text-red-800 border-red-200 dark:bg-red-950/40 dark:text-red-200 dark:border-red-800';
+    case 'WITHDRAWN':
+      return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700';
+  }
+}
+
+export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
+  businessId,
+  warehouseId,
+  assignedCommodities,
+  initialEditSubmissionId,
+  onEditStarted,
+  onSubmissionMutated,
+}) => {
+  const { t } = useTranslation();
+  const copy = t.employeeWarehouse;
+  const activeCommodities = useMemo(
+    () => assignedCommodities.filter((commodity) => commodity.isActive),
+    [assignedCommodities]
+  );
+
+  const [transactionType, setTransactionType] = useState<TransactionType>('INWARD');
+  const [transactionDate, setTransactionDate] = useState(localDateInputValue);
+  const [referenceNumber, setReferenceNumber] = useState('');
+  const [notes, setNotes] = useState('');
+  const [lines, setLines] = useState<SubmissionLine[]>(() => [createLine()]);
+  const [editing, setEditing] = useState<EditingSubmission | null>(null);
+  const [operation, setOperation] = useState<Operation>(null);
+  const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [pendingIdempotency, setPendingIdempotency] = useState<{ payload: string; key: string } | null>(null);
+  const [submissions, setSubmissions] = useState<StockTransactionSubmission[]>([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyOffset, setHistoryOffset] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeCommodities.length === 0) return;
+    setLines((current) => current.map((line) =>
+      line.commodityId ? line : { ...line, commodityId: activeCommodities[0].commodityId }
+    ));
+  }, [activeCommodities]);
+
+  const loadHistory = useCallback(async (offset: number, append: boolean) => {
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const page = await getMyStockSubmissions({
+        status: 'ALL',
+        warehouseId,
+        limit: PAGE_SIZE,
+        offset,
+      });
+      setSubmissions((current) => append ? [...current, ...page.submissions] : page.submissions);
+      setHistoryTotal(page.pagination.total);
+      setHistoryOffset(offset + page.submissions.length);
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : copy.historyLoadError);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [copy.historyLoadError, warehouseId]);
+
+  useEffect(() => {
+    void loadHistory(0, false);
+  }, [loadHistory]);
+
+  const totalMilliKg = lines.reduce((total, line) => total + (normalizeLineToMilliKg(line) || 0), 0);
+  const linesAreValid = lines.length > 0 && lines.every((line) => {
+    const quantity = decimalToMilli(line.quantity);
+    if (!line.commodityId || !activeCommodities.some((commodity) => commodity.commodityId === line.commodityId)) return false;
+    if (quantity === null || quantity <= 0 || quantity > 1_000_000_000) return false;
+    if (line.unit === 'BAG') {
+      const bagWeight = decimalToMilli(line.bagWeightKg);
+      if (bagWeight === null || bagWeight <= 0 || bagWeight > 10_000_000) return false;
+    }
+    const normalized = normalizeLineToMilliKg(line);
+    return normalized !== null && normalized > 0;
+  });
+  const canSubmit = Boolean(
+    transactionDate && linesAreValid && activeCommodities.length > 0 && !operation
+  );
+
+  const resetForm = () => {
+    setEditing(null);
+    setTransactionType('INWARD');
+    setTransactionDate(localDateInputValue());
+    setReferenceNumber('');
+    setNotes('');
+    setLines([createLine(activeCommodities[0]?.commodityId || '')]);
+    setPendingIdempotency(null);
+  };
+
+  const updateLine = (key: string, patch: Partial<SubmissionLine>) => {
+    setLines((current) => current.map((line) => line.key === key ? { ...line, ...patch } : line));
+  };
+
+  const startEditing = useCallback(async (submissionId: string) => {
+    setOperation('edit');
+    setMessage(null);
+    try {
+      const detail = await getStockSubmission(submissionId);
+      setTransactionType(detail.submission.transaction_type);
+      setTransactionDate(detail.submission.transaction_date);
+      setReferenceNumber(detail.submission.reference_number || '');
+      setNotes(detail.submission.notes || '');
+      setLines(detail.items.map((item) => ({
+        key: crypto.randomUUID(),
+        commodityId: item.commodity_id,
+        quantity: String(item.entered_quantity),
+        unit: item.entered_unit,
+        bagWeightKg: item.bag_weight_kg === null ? '' : String(item.bag_weight_kg),
+        sourceUnregisteredSubmissionId: item.source_unregistered_submission_id,
+      })));
+      setEditing({ id: detail.submission.id, updatedAt: detail.submission.updated_at });
+      document.getElementById('employee-stock-entry-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (error) {
+      setMessage({ kind: 'error', text: error instanceof Error ? error.message : copy.historyLoadError });
+    } finally {
+      setOperation(null);
+    }
+  }, [copy.historyLoadError]);
+
+  useEffect(() => {
+    if (!initialEditSubmissionId) return;
+    onEditStarted?.();
+    void startEditing(initialEditSubmissionId);
+  }, [initialEditSubmissionId, onEditStarted, startEditing]);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canSubmit) return;
+    setOperation(editing ? 'edit' : 'submit');
+    setMessage(null);
+
+    const payloadKey = JSON.stringify({
+      businessId,
+      warehouseId,
+      transactionType,
+      transactionDate,
+      referenceNumber: referenceNumber.trim() || null,
+      notes: notes.trim() || null,
+      items: mapLinesToInput(lines),
+    });
+    const idempotencyKey = pendingIdempotency?.payload === payloadKey
+      ? pendingIdempotency.key
+      : `employee-submission:${crypto.randomUUID()}`;
+    if (!editing) setPendingIdempotency({ payload: payloadKey, key: idempotencyKey });
+
+    try {
+      if (editing) {
+        await editStockTransactionSubmission(editing.id, {
+          expectedUpdatedAt: editing.updatedAt,
+          transactionDate,
+          referenceNumber: referenceNumber.trim() || null,
+          notes: notes.trim() || null,
+          items: mapLinesToInput(lines),
+        });
+        setMessage({ kind: 'success', text: copy.editSuccess });
+      } else {
+        await submitStockTransactionSubmission({
+          businessId,
+          warehouseId,
+          transactionType,
+          transactionDate,
+          idempotencyKey,
+          referenceNumber: referenceNumber.trim() || null,
+          notes: notes.trim() || null,
+          items: mapLinesToInput(lines),
+        });
+        setMessage({ kind: 'success', text: copy.submitSuccess });
+      }
+      resetForm();
+      await loadHistory(0, false);
+      onSubmissionMutated?.();
+    } catch (error) {
+      setMessage({ kind: 'error', text: error instanceof Error ? error.message : copy.submitError });
+    } finally {
+      setOperation(null);
+    }
+  };
+
+  const handleWithdraw = async (submission: StockTransactionSubmission) => {
+    if (!window.confirm(copy.withdrawConfirm)) return;
+    setOperation('withdraw');
+    setMessage(null);
+    try {
+      await withdrawStockTransactionSubmission(submission.id);
+      setMessage({ kind: 'success', text: copy.withdrawSuccess });
+      await loadHistory(0, false);
+      onSubmissionMutated?.();
+    } catch (error) {
+      setMessage({ kind: 'error', text: error instanceof Error ? error.message : copy.submitError });
+    } finally {
+      setOperation(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <section id="employee-stock-entry-form" className="scroll-mt-24 bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-7 shadow-xs space-y-5">
+        <header className="space-y-1">
+          <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">{copy.entryTitle}</h2>
+          <p className="text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.entryDescription}</p>
+        </header>
+
+        {message && (
+          <p role="status" className={`rounded-lg border px-3 py-2 text-sm ${message.kind === 'success'
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200'
+            : 'border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200'
+          }`}>
+            {message.text}
+          </p>
+        )}
+
+        {activeCommodities.length === 0 ? (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+            {copy.noActiveCommodities}
+          </p>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <fieldset className="sm:col-span-2">
+                <legend className="mb-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">{copy.transactionTypeLabel}</legend>
+                <div className="grid grid-cols-2 gap-1 rounded-lg border border-[#D7DEE7] bg-[#F7F8F7] p-1 dark:border-[#374151] dark:bg-[#182334]">
+                  {(['INWARD', 'OUTWARD'] as const).map((type) => {
+                    const selected = transactionType === type;
+                    const Icon = type === 'INWARD' ? ArrowDownToLine : ArrowUpFromLine;
+                    return (
+                      <button
+                        key={type}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setTransactionType(type)}
+                        className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition-colors ${selected
+                          ? 'bg-white text-[#15548A] shadow-xs dark:bg-[#263548] dark:text-[#7DD3FC]'
+                          : 'text-[#64748B] hover:text-[#202B36] dark:text-[#AAB5C2] dark:hover:text-white'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {type === 'INWARD' ? copy.inwardOption : copy.outwardOption}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                {copy.transactionDateLabel}
+                <input
+                  required
+                  type="date"
+                  value={transactionDate}
+                  onChange={(event) => setTransactionDate(event.target.value)}
+                  className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                {copy.referenceNumberLabel}
+                <input
+                  value={referenceNumber}
+                  onChange={(event) => setReferenceNumber(event.target.value)}
+                  placeholder={copy.referenceNumberPlaceholder}
+                  className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none placeholder:text-[#94A3B8] focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                />
+              </label>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                  {copy.lineItemsTitle} ({lines.length}/{MAX_SUBMISSION_LINES})
+                </h3>
+                <button
+                  type="button"
+                  disabled={lines.length >= MAX_SUBMISSION_LINES || Boolean(operation)}
+                  onClick={() => setLines((current) => [...current, createLine(activeCommodities[0]?.commodityId)])}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#374151] dark:text-[#7DD3FC] dark:hover:bg-[#182334]"
+                >
+                  <Plus className="h-4 w-4" />{copy.addLineButton}
+                </button>
+              </div>
+
+              <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+                {lines.map((line, index) => {
+                  const normalized = normalizeLineToMilliKg(line);
+                  const quantityMilli = decimalToMilli(line.quantity);
+                  const bagWeightMilli = decimalToMilli(line.bagWeightKg);
+                  return (
+                    <div key={line.key} className="grid grid-cols-1 items-end gap-3 py-4 sm:grid-cols-2 lg:grid-cols-12">
+                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-4">
+                        {copy.commodityLabel}
+                        <select
+                          required
+                          value={line.commodityId}
+                          onChange={(event) => updateLine(line.key, {
+                            commodityId: event.target.value,
+                            sourceUnregisteredSubmissionId: event.target.value === line.commodityId
+                              ? line.sourceUnregisteredSubmissionId
+                              : null,
+                          })}
+                          className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                        >
+                          <option value="">{copy.selectCommodity}</option>
+                          {activeCommodities.map((commodity) => (
+                            <option key={commodity.commodityId} value={commodity.commodityId}>{commodity.name}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                        {copy.quantityLabel}
+                        <input
+                          required
+                          type="number"
+                          min="0.001"
+                          max="1000000"
+                          step="0.001"
+                          inputMode="decimal"
+                          value={line.quantity}
+                          onChange={(event) => updateLine(line.key, { quantity: event.target.value })}
+                          className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                        {copy.unitLabel}
+                        <select
+                          value={line.unit}
+                          onChange={(event) => updateLine(line.key, { unit: event.target.value as QuantityUnit })}
+                          className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                        >
+                          <option value="KG">KG</option>
+                          <option value="QUINTAL">QUINTAL</option>
+                          <option value="METRIC_TONNE">METRIC_TONNE</option>
+                          <option value="BAG">BAG</option>
+                        </select>
+                      </label>
+                      {line.unit === 'BAG' ? (
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                          {copy.bagWeightLabel}
+                          <input
+                            required
+                            type="number"
+                            min="0.001"
+                            max="10000"
+                            step="0.001"
+                            inputMode="decimal"
+                            value={line.bagWeightKg}
+                            onChange={(event) => updateLine(line.key, { bagWeightKg: event.target.value })}
+                            className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                          />
+                        </label>
+                      ) : (
+                        <div className="flex min-h-10 items-center text-xs text-[#64748B] dark:text-[#AAB5C2] lg:col-span-2">
+                          {copy.notApplicable}
+                        </div>
+                      )}
+                      <div className="flex min-h-10 flex-col justify-center lg:col-span-1">
+                        <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.normalizedKgLabel}</span>
+                        <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                          {normalized === null ? '—' : `${formatMilliKg(normalized)} kg`}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={lines.length === 1 || Boolean(operation)}
+                        onClick={() => setLines((current) => current.filter((candidate) => candidate.key !== line.key))}
+                        aria-label={`${copy.removeLineButton} ${index + 1}`}
+                        title={copy.removeLineButton}
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#64748B] hover:bg-red-50 hover:text-red-700 disabled:opacity-40 dark:hover:bg-red-950/40 dark:hover:text-red-300 lg:col-span-1"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                      {line.quantity && (quantityMilli === null || quantityMilli <= 0 || quantityMilli > 1_000_000_000) ? (
+                        <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.quantityError}</p>
+                      ) : null}
+                      {line.unit === 'BAG' && line.bagWeightKg && (bagWeightMilli === null || bagWeightMilli <= 0 || bagWeightMilli > 10_000_000) ? (
+                        <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.bagWeightError}</p>
+                      ) : null}
+                      {normalized === 0 ? (
+                        <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.normalizedQuantityError}</p>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E9EF] pt-3 dark:border-[#374151]">
+                <label className="flex flex-1 flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] sm:max-w-xl">
+                  {copy.notesLabel}
+                  <textarea
+                    rows={2}
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    placeholder={copy.notesPlaceholder}
+                    className="min-h-16 resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] outline-none placeholder:text-[#94A3B8] focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                  />
+                </label>
+                <div className="min-w-40 rounded-md bg-[#F7F8F7] px-3 py-2 text-right dark:bg-[#182334]">
+                  <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalNormalizedKg}</p>
+                  <p className="text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                    {linesAreValid ? `${formatMilliKg(totalMilliKg)} kg` : '—'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {editing && (
+                  <button
+                    type="button"
+                    disabled={Boolean(operation)}
+                    onClick={() => { resetForm(); setMessage(null); }}
+                    className="min-h-10 rounded-md border border-[#D7DEE7] px-4 text-sm font-semibold text-[#475569] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#CBD5E1] dark:hover:bg-[#182334]"
+                  >
+                    {copy.cancelEditButton}
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={!canSubmit}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#15548A] px-4 text-sm font-semibold text-white hover:bg-[#10426e] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#258DB1] dark:hover:bg-[#1f7796]"
+                >
+                  {operation === 'submit' || operation === 'edit'
+                    ? <Loader2 className="h-4 w-4 animate-spin" />
+                    : <Check className="h-4 w-4" />}
+                  {editing ? copy.saveEditButton : copy.submitButton}
+                </button>
+              </div>
+            </div>
+            </form>
+          )}
+        </section>
+
+      <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-7 shadow-xs space-y-4">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">{copy.historyTitle}</h2>
+            <p className="text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.historyDescription}</p>
+          </div>
+          <button
+            type="button"
+            disabled={historyLoading}
+            onClick={() => void loadHistory(0, false)}
+            aria-label={copy.refreshHistory}
+            title={copy.refreshHistory}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#D7DEE7] text-[#475569] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#CBD5E1] dark:hover:bg-[#182334]"
+          >
+            {historyLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+          </button>
+        </header>
+
+        {historyError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{historyError}</p>}
+        {historyLoading && submissions.length === 0 ? (
+          <p className="flex items-center gap-2 text-sm text-[#64748B] dark:text-[#AAB5C2]"><Loader2 className="h-4 w-4 animate-spin" />{copy.historyLoading}</p>
+        ) : submissions.length === 0 ? (
+          <p className="py-4 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.historyEmpty}</p>
+        ) : (
+          <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+            {submissions.map((submission) => (
+              <article key={submission.id} className="space-y-2 py-4 first:pt-1">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusClasses(submission.status)}`}>
+                        {copy.statusLabels[submission.status]}
+                      </span>
+                      <span className="text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                        {submission.transaction_type === 'INWARD' ? copy.inwardOption : copy.outwardOption}
+                      </span>
+                      <span className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{submission.transaction_date}</span>
+                    </div>
+                    {submission.reference_number && (
+                      <p className="text-sm font-semibold text-[#202B36] dark:text-[#F3F4F6]">{submission.reference_number}</p>
+                    )}
+                    {submission.status === 'REJECTED' && submission.rejection_reason && (
+                      <p className="text-sm text-red-700 dark:text-red-300">
+                        <span className="font-semibold">{copy.rejectionReasonLabel}: </span>{submission.rejection_reason}
+                      </p>
+                    )}
+                  </div>
+                  {submission.status === 'PENDING_APPROVAL' && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={Boolean(operation)}
+                        onClick={() => void startEditing(submission.id)}
+                        className="min-h-9 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#7DD3FC] dark:hover:bg-[#182334]"
+                      >
+                        {copy.editButton}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(operation)}
+                        onClick={() => void handleWithdraw(submission)}
+                        className="min-h-9 rounded-md border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
+                      >
+                        {operation === 'withdraw' ? <Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin" /> : null}
+                        {copy.withdrawButton}
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {submission.notes && <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{submission.notes}</p>}
+              </article>
+            ))}
+          </div>
+        )}
+
+        {historyOffset < historyTotal && (
+          <button
+            type="button"
+            disabled={historyLoading}
+            onClick={() => void loadHistory(historyOffset, true)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#475569] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#CBD5E1] dark:hover:bg-[#182334]"
+          >
+            <ChevronDown className="h-4 w-4" />{copy.loadMore}
+          </button>
+        )}
+      </section>
+    </div>
+  );
+};

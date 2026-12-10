@@ -1,7 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/auth.js';
-import { createUserSupabaseClient } from '../lib/supabase.js';
+import { createUserSupabaseClient, supabaseAdmin } from '../lib/supabase.js';
+import { hasActiveWarehouseAssignment, isOwnerOrAdminRole } from '../lib/membership.js';
 
 export const warehouseRouter = Router();
 
@@ -14,6 +15,24 @@ const optionalTextField = (maxLen: number, label: string) =>
     .nullable()
     .transform((val) => (val && val.length > 0 ? val : null));
 
+const optionalCapacityField = z
+  .union([z.number(), z.string()])
+  .optional()
+  .nullable()
+  .transform((val, ctx) => {
+    if (val === undefined || val === null) return null;
+    if (typeof val === 'string' && val.trim() === '') return null;
+    const parsed = typeof val === 'number' ? val : Number(val);
+    if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 1_000_000_000) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Total capacity must be a positive number up to 1,000,000,000 kg.',
+      });
+      return z.NEVER;
+    }
+    return Math.round(parsed * 1000) / 1000;
+  });
+
 // Note: warehouseCode is NOT accepted from the client; it is generated atomically in PostgreSQL.
 const warehousePayloadSchema = z.object({
   name: z
@@ -25,6 +44,7 @@ const warehousePayloadSchema = z.object({
   city: optionalTextField(100, 'City'),
   state: optionalTextField(100, 'State'),
   storageFocus: optionalTextField(100, 'Storage focus'),
+  totalCapacityKg: optionalCapacityField,
 });
 
 const uuidSchema = z.string().uuid('Invalid warehouse ID.');
@@ -38,12 +58,17 @@ interface WarehouseRow {
   city: string | null;
   state: string | null;
   storage_focus: string | null;
+  total_capacity_kg: number | string | null;
   status: string;
   created_at: string;
   updated_at: string;
 }
 
 function mapWarehouse(row: WarehouseRow) {
+  const rawCapacity =
+    row.total_capacity_kg !== null && row.total_capacity_kg !== undefined
+      ? Number(row.total_capacity_kg)
+      : null;
   return {
     id: row.id,
     businessId: row.business_id,
@@ -53,6 +78,10 @@ function mapWarehouse(row: WarehouseRow) {
     city: row.city,
     state: row.state,
     storageFocus: row.storage_focus ?? null,
+    totalCapacityKg:
+      rawCapacity !== null && Number.isFinite(rawCapacity)
+        ? Math.round(rawCapacity * 1000) / 1000
+        : null,
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -183,7 +212,7 @@ warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promi
     let warehouseQuery = userClient
       .from('warehouses')
       .select(
-        'id, business_id, warehouse_code, name, address, city, state, storage_focus, status, created_at, updated_at'
+        'id, business_id, warehouse_code, name, address, city, state, storage_focus, total_capacity_kg, status, created_at, updated_at'
       )
       .eq('business_id', membership.businessId)
       .order('created_at', { ascending: false });
@@ -361,7 +390,7 @@ warehouseRouter.get('/:id', requireAuth, async (req: Request, res: Response): Pr
     const { data: warehouseRow, error: whErr } = await userClient
       .from('warehouses')
       .select(
-        'id, business_id, warehouse_code, name, address, city, state, storage_focus, status, created_at, updated_at'
+        'id, business_id, warehouse_code, name, address, city, state, storage_focus, total_capacity_kg, status, created_at, updated_at'
       )
       .eq('id', warehouseId)
       .eq('business_id', membership.businessId)
@@ -454,6 +483,460 @@ warehouseRouter.get('/:id', requireAuth, async (req: Request, res: Response): Pr
   }
 });
 
+const assignWarehouseCommoditiesSchema = z.object({
+  commodityIds: z
+    .array(z.string().uuid('Invalid commodity ID.'))
+    .min(1, 'At least one commodity ID must be provided.'),
+});
+
+/**
+ * GET /api/warehouses/:id/commodities
+ * Fetches commodities assigned to a warehouse.
+ * OWNER/ADMIN: any warehouse in their business.
+ * EMPLOYEE: only warehouses they are actively assigned to.
+ */
+warehouseRouter.get(
+  '/:id/commodities',
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const token = req.token;
+    const userId = req.user?.id;
+    if (!token || !userId) {
+      res.status(401).json({
+        success: false,
+        error: { message: 'Authentication token missing.', code: 'UNAUTHORIZED' },
+      });
+      return;
+    }
+
+    const idResult = uuidSchema.safeParse(req.params.id);
+    if (!idResult.success) {
+      res.status(400).json({
+        success: false,
+        error: { message: 'Invalid warehouse ID.', code: 'VALIDATION_ERROR' },
+      });
+      return;
+    }
+
+    const warehouseId = idResult.data;
+
+    try {
+      const membership = await resolveSingleBusinessMembership(token, userId, res);
+      if (!membership) return;
+
+      const userClient = createUserSupabaseClient(token);
+      const isOwnerOrAdmin = isOwnerOrAdminRole(membership.role);
+
+      // Verify warehouse belongs to the caller's active business
+      const { data: warehouseRow, error: whErr } = await userClient
+        .from('warehouses')
+        .select('id, status')
+        .eq('id', warehouseId)
+        .eq('business_id', membership.businessId)
+        .maybeSingle();
+
+      if (whErr) {
+        res.status(500).json({
+          success: false,
+          error: { message: whErr.message || 'Failed to verify warehouse.', code: 'LOOKUP_FAILED' },
+        });
+        return;
+      }
+
+      if (!warehouseRow) {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: 'Warehouse not found in your business or access denied.',
+            code: 'FORBIDDEN',
+          },
+        });
+        return;
+      }
+
+      if (!isOwnerOrAdmin) {
+        if ((warehouseRow.status || '').toUpperCase() !== 'ACTIVE') {
+          res.status(403).json({
+            success: false,
+            error: { message: 'This warehouse is not currently active.', code: 'FORBIDDEN' },
+          });
+          return;
+        }
+
+        const { assigned, error: assignCheckErr } = await hasActiveWarehouseAssignment(
+          token,
+          userId,
+          warehouseId
+        );
+        if (assignCheckErr) {
+          res.status(500).json({
+            success: false,
+            error: { message: assignCheckErr, code: 'ASSIGNMENT_CHECK_FAILED' },
+          });
+          return;
+        }
+        if (!assigned) {
+          res.status(403).json({
+            success: false,
+            error: {
+              message: 'You are not assigned to this warehouse.',
+              code: 'WAREHOUSE_NOT_ASSIGNED',
+            },
+          });
+          return;
+        }
+      }
+
+      const { data: wcRows, error: wcErr } = await userClient
+        .from('warehouse_commodities')
+        .select('id, warehouse_id, commodity_id, created_at')
+        .eq('business_id', membership.businessId)
+        .eq('warehouse_id', warehouseId)
+        .order('created_at', { ascending: false });
+
+      if (wcErr) {
+        res.status(wcErr.code === '42501' ? 403 : 500).json({
+          success: false,
+          error: {
+            message: wcErr.message || 'Failed to fetch warehouse commodities.',
+            code: wcErr.code || 'FETCH_WAREHOUSE_COMMODITIES_FAILED',
+          },
+        });
+        return;
+      }
+
+      const commodityIds = Array.from(
+        new Set((wcRows || []).map((r) => r.commodity_id).filter(Boolean))
+      );
+
+      const commodityMap = new Map<string, { id: string; name: string; is_active: boolean }>();
+      if (commodityIds.length > 0) {
+        const { data: bcRows } = await userClient
+          .from('business_commodities')
+          .select('id, name, is_active')
+          .eq('business_id', membership.businessId)
+          .in('id', commodityIds);
+
+        for (const c of bcRows || []) {
+          commodityMap.set(c.id, c);
+        }
+      }
+
+      const commodities = (wcRows || []).map((wc) => {
+        const c = commodityMap.get(wc.commodity_id);
+        return {
+          assignmentId: wc.id,
+          commodityId: wc.commodity_id,
+          warehouseId: wc.warehouse_id,
+          name: c?.name || 'Commodity',
+          isActive: c?.is_active ?? true,
+          assignedAt: wc.created_at,
+        };
+      });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          warehouseId,
+          commodities,
+        },
+      });
+    } catch (err) {
+      console.error('[Warehouse Route] Error fetching warehouse commodities:', err);
+      res.status(500).json({
+        success: false,
+        error: {
+          message: 'Internal server error fetching warehouse commodities.',
+          code: 'INTERNAL_ERROR',
+        },
+      });
+    }
+  }
+);
+
+/**
+ * POST /api/warehouses/:id/commodities
+ * Assigns one or multiple active commodities to a warehouse.
+ * Preserves existing assignments and prevents duplicates. Restricted to OWNER and ADMIN.
+ */
+warehouseRouter.post(
+  '/:id/commodities',
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const token = req.token;
+    const userId = req.user?.id;
+    if (!token || !userId) {
+      res.status(401).json({
+        success: false,
+        error: { message: 'Authentication token missing.', code: 'UNAUTHORIZED' },
+      });
+      return;
+    }
+
+    const idResult = uuidSchema.safeParse(req.params.id);
+    if (!idResult.success) {
+      res.status(400).json({
+        success: false,
+        error: { message: 'Invalid warehouse ID.', code: 'VALIDATION_ERROR' },
+      });
+      return;
+    }
+
+    const bodyResult = assignWarehouseCommoditiesSchema.safeParse(req.body);
+    if (!bodyResult.success) {
+      const issue = bodyResult.error.issues[0];
+      res.status(400).json({
+        success: false,
+        error: {
+          message: issue?.message || 'Invalid commodityIds payload.',
+          code: 'VALIDATION_ERROR',
+          details: bodyResult.error.format(),
+        },
+      });
+      return;
+    }
+
+    const warehouseId = idResult.data;
+    const requestedIds = Array.from(new Set(bodyResult.data.commodityIds));
+
+    try {
+      const membership = await resolveSingleBusinessMembership(token, userId, res);
+      if (!membership) return;
+
+      if (!isOwnerOrAdminRole(membership.role)) {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: 'Only OWNER and ADMIN members can assign commodities to warehouses.',
+            code: 'FORBIDDEN',
+          },
+        });
+        return;
+      }
+
+      // 1. Verify warehouse belongs to the caller's business
+      const { data: warehouseRow } = await supabaseAdmin
+        .from('warehouses')
+        .select('id')
+        .eq('id', warehouseId)
+        .eq('business_id', membership.businessId)
+        .maybeSingle();
+
+      if (!warehouseRow) {
+        res.status(404).json({
+          success: false,
+          error: { message: 'Warehouse not found in your business.', code: 'NOT_FOUND' },
+        });
+        return;
+      }
+
+      // 2. Verify all commodities belong to the same business and are ACTIVE
+      const { data: validCommodities, error: commErr } = await supabaseAdmin
+        .from('business_commodities')
+        .select('id, is_active')
+        .eq('business_id', membership.businessId)
+        .in('id', requestedIds);
+
+      if (commErr) {
+        res.status(500).json({
+          success: false,
+          error: {
+            message: commErr.message || 'Failed to verify commodities.',
+            code: 'COMMODITY_CHECK_FAILED',
+          },
+        });
+        return;
+      }
+
+      const commodityById = new Map((validCommodities || []).map((c) => [c.id, c]));
+      for (const cid of requestedIds) {
+        const comm = commodityById.get(cid);
+        if (!comm) {
+          res.status(403).json({
+            success: false,
+            error: {
+              message: 'One or more commodities do not belong to your business.',
+              code: 'CROSS_BUSINESS_COMMODITY_REJECTED',
+            },
+          });
+          return;
+        }
+        if (!comm.is_active) {
+          res.status(400).json({
+            success: false,
+            error: {
+              message: 'Inactive commodities cannot be newly assigned to a warehouse.',
+              code: 'INACTIVE_COMMODITY',
+            },
+          });
+          return;
+        }
+      }
+
+      // 3. Preserve existing assignments and insert only new ones
+      const { data: existingAssignments } = await supabaseAdmin
+        .from('warehouse_commodities')
+        .select('commodity_id')
+        .eq('business_id', membership.businessId)
+        .eq('warehouse_id', warehouseId)
+        .in('commodity_id', requestedIds);
+
+      const existingSet = new Set((existingAssignments || []).map((e) => e.commodity_id));
+      const toInsert = requestedIds.filter((cid) => !existingSet.has(cid));
+
+      if (toInsert.length > 0) {
+        const rows = toInsert.map((cid) => ({
+          business_id: membership.businessId,
+          warehouse_id: warehouseId,
+          commodity_id: cid,
+          created_by: userId,
+        }));
+
+        const { error: insertErr } = await supabaseAdmin
+          .from('warehouse_commodities')
+          .insert(rows);
+
+        if (insertErr) {
+          if (insertErr.code === '23505') {
+            res.status(409).json({
+              success: false,
+              error: {
+                message: 'One or more commodities are already assigned to this warehouse.',
+                code: 'DUPLICATE_ASSIGNMENT',
+              },
+            });
+            return;
+          }
+
+          res.status(400).json({
+            success: false,
+            error: {
+              message: insertErr.message || 'Failed to assign commodities.',
+              code: insertErr.code || 'ASSIGN_COMMODITIES_FAILED',
+            },
+          });
+          return;
+        }
+      }
+
+      res.status(201).json({
+        success: true,
+        data: {
+          warehouseId,
+          addedCommodityIds: toInsert,
+          skippedExistingIds: requestedIds.filter((cid) => existingSet.has(cid)),
+        },
+      });
+    } catch (err) {
+      console.error('[Warehouse Route] Unexpected error assigning commodities:', err);
+      res.status(500).json({
+        success: false,
+        error: {
+          message: 'Internal server error assigning commodities.',
+          code: 'INTERNAL_ERROR',
+        },
+      });
+    }
+  }
+);
+
+/**
+ * DELETE /api/warehouses/:id/commodities/:commodityId
+ * Removes a single commodity assignment from a warehouse.
+ * Restricted to OWNER and ADMIN.
+ */
+warehouseRouter.delete(
+  '/:id/commodities/:commodityId',
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const token = req.token;
+    const userId = req.user?.id;
+    if (!token || !userId) {
+      res.status(401).json({
+        success: false,
+        error: { message: 'Authentication token missing.', code: 'UNAUTHORIZED' },
+      });
+      return;
+    }
+
+    const whIdResult = uuidSchema.safeParse(req.params.id);
+    const commIdResult = uuidSchema.safeParse(req.params.commodityId);
+    if (!whIdResult.success || !commIdResult.success) {
+      res.status(400).json({
+        success: false,
+        error: { message: 'Invalid warehouse ID or commodity ID.', code: 'VALIDATION_ERROR' },
+      });
+      return;
+    }
+
+    const warehouseId = whIdResult.data;
+    const commodityId = commIdResult.data;
+
+    try {
+      const membership = await resolveSingleBusinessMembership(token, userId, res);
+      if (!membership) return;
+
+      if (!isOwnerOrAdminRole(membership.role)) {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: 'Only OWNER and ADMIN members can remove warehouse commodity assignments.',
+            code: 'FORBIDDEN',
+          },
+        });
+        return;
+      }
+
+      const { data: deletedRows, error: delErr } = await supabaseAdmin
+        .from('warehouse_commodities')
+        .delete()
+        .eq('business_id', membership.businessId)
+        .eq('warehouse_id', warehouseId)
+        .eq('commodity_id', commodityId)
+        .select('id');
+
+      if (delErr) {
+        res.status(400).json({
+          success: false,
+          error: {
+            message: delErr.message || 'Failed to remove commodity assignment.',
+            code: delErr.code || 'REMOVE_ASSIGNMENT_FAILED',
+          },
+        });
+        return;
+      }
+
+      if (!deletedRows || deletedRows.length === 0) {
+        res.status(404).json({
+          success: false,
+          error: {
+            message: 'Commodity assignment not found for this warehouse.',
+            code: 'NOT_FOUND',
+          },
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        data: {
+          warehouseId,
+          commodityId,
+        },
+      });
+    } catch (err) {
+      console.error('[Warehouse Route] Unexpected error removing warehouse commodity:', err);
+      res.status(500).json({
+        success: false,
+        error: {
+          message: 'Internal server error removing commodity assignment.',
+          code: 'INTERNAL_ERROR',
+        },
+      });
+    }
+  }
+);
+
 /**
  * POST /api/warehouses
  * Creates a new warehouse with an atomic, server-generated code (WH-001, WH-002, ...).
@@ -487,7 +970,7 @@ warehouseRouter.post('/', requireAuth, async (req: Request, res: Response): Prom
     return;
   }
 
-  const { name, address, city, state, storageFocus } = validationResult.data;
+  const { name, address, city, state, storageFocus, totalCapacityKg } = validationResult.data;
 
   try {
     const membership = await resolveSingleBusinessMembership(token, userId, res);
@@ -512,6 +995,7 @@ warehouseRouter.post('/', requireAuth, async (req: Request, res: Response): Prom
       p_city: city,
       p_state: state,
       p_storage_focus: storageFocus,
+      p_total_capacity_kg: totalCapacityKg,
     });
 
     if (rpcError) {
@@ -625,7 +1109,7 @@ async function handleUpdateWarehouse(req: Request, res: Response): Promise<void>
   }
 
   const warehouseId = idResult.data;
-  const { name, address, city, state, storageFocus } = validationResult.data;
+  const { name, address, city, state, storageFocus, totalCapacityKg } = validationResult.data;
 
   try {
     const membership = await resolveSingleBusinessMembership(token, userId, res);
@@ -651,6 +1135,7 @@ async function handleUpdateWarehouse(req: Request, res: Response): Promise<void>
       p_city: city,
       p_state: state,
       p_storage_focus: storageFocus,
+      p_total_capacity_kg: totalCapacityKg,
     });
 
     if (rpcError) {

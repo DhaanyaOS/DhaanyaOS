@@ -32,6 +32,7 @@ export interface Warehouse {
   city: string | null;
   state: string | null;
   storageFocus: string | null;
+  totalCapacityKg: number | null;
   status: string;
   createdAt: string;
   updatedAt: string;
@@ -44,6 +45,7 @@ export interface WarehousePayload {
   city?: string;
   state?: string;
   storageFocus?: string;
+  totalCapacityKg?: number | null;
 }
 
 export interface CreateEmployeeInvitationPayload {
@@ -116,6 +118,25 @@ export interface EmployeesListResponse {
   employees: ActiveEmployee[];
   pendingInvitations: PendingInvitation[];
   role?: string;
+}
+
+export interface BusinessCommodity {
+  id: string;
+  businessId: string;
+  name: string;
+  isActive: boolean;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WarehouseCommodity {
+  assignmentId: string;
+  commodityId: string;
+  warehouseId: string;
+  name: string;
+  isActive: boolean;
+  assignedAt: string;
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
@@ -432,5 +453,612 @@ export async function updateEmployeeWarehouses(
   }
 
   return json.data;
+}
+
+/**
+ * Fetch business-wide commodity catalogue (with optional name search and activeOnly filter)
+ */
+export async function getCommodities(
+  search?: string,
+  options?: { activeOnly?: boolean }
+): Promise<{ commodities: BusinessCommodity[]; role?: string }> {
+  const params = new URLSearchParams();
+  const trimmed = search?.trim() || '';
+  if (trimmed) {
+    params.set('search', trimmed);
+  }
+  if (options?.activeOnly) {
+    params.set('activeOnly', 'true');
+  }
+  const qs = params.toString();
+  const query = qs ? `?${qs}` : '';
+  const res = await fetchWithAuth(`/api/commodities${query}`, {
+    method: 'GET',
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json?.error?.message || `Failed to load commodities: HTTP ${res.status}`);
+  }
+
+  return {
+    commodities: json?.data?.commodities || [],
+    role: json?.data?.role,
+  };
+}
+
+/**
+ * Fetch commodities assigned to a specific warehouse
+ */
+export async function getWarehouseCommodities(
+  warehouseId: string
+): Promise<{ warehouseId: string; commodities: WarehouseCommodity[] }> {
+  const res = await fetchWithAuth(
+    `/api/warehouses/${encodeURIComponent(warehouseId)}/commodities`,
+    {
+      method: 'GET',
+    }
+  );
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to load warehouse commodities: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return {
+    warehouseId: json?.data?.warehouseId || warehouseId,
+    commodities: json?.data?.commodities || [],
+  };
+}
+
+/**
+ * Assign one or more active commodities to a warehouse (OWNER/ADMIN only)
+ */
+export async function assignWarehouseCommodities(
+  warehouseId: string,
+  commodityIds: string[]
+): Promise<{
+  warehouseId: string;
+  addedCommodityIds: string[];
+  skippedExistingIds: string[];
+}> {
+  const res = await fetchWithAuth(
+    `/api/warehouses/${encodeURIComponent(warehouseId)}/commodities`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ commodityIds }),
+    }
+  );
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to assign commodities to warehouse: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return {
+    warehouseId: json?.data?.warehouseId || warehouseId,
+    addedCommodityIds: json?.data?.addedCommodityIds || [],
+    skippedExistingIds: json?.data?.skippedExistingIds || [],
+  };
+}
+
+/**
+ * Remove a single commodity assignment from a warehouse (OWNER/ADMIN only)
+ */
+export async function removeWarehouseCommodity(
+  warehouseId: string,
+  commodityId: string
+): Promise<{ warehouseId: string; commodityId: string }> {
+  const res = await fetchWithAuth(
+    `/api/warehouses/${encodeURIComponent(warehouseId)}/commodities/${encodeURIComponent(
+      commodityId
+    )}`,
+    {
+      method: 'DELETE',
+    }
+  );
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to remove commodity assignment: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return {
+    warehouseId: json?.data?.warehouseId || warehouseId,
+    commodityId: json?.data?.commodityId || commodityId,
+  };
+}
+
+/**
+ * Create a new commodity in the business catalogue (OWNER/ADMIN only)
+ */
+export async function createCommodity(name: string): Promise<BusinessCommodity> {
+  const res = await fetchWithAuth('/api/commodities', {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to create commodity: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return json?.data?.commodity;
+}
+
+/**
+ * Update a commodity's name or active status (OWNER/ADMIN only)
+ */
+export async function updateCommodity(
+  id: string,
+  payload: { name?: string; isActive?: boolean }
+): Promise<BusinessCommodity> {
+  const res = await fetchWithAuth(`/api/commodities/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      json?.error?.message || `Failed to update commodity: HTTP ${res.status}`
+    ) as Error & { code?: string; status?: number };
+    err.code = json?.error?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return json?.data?.commodity;
+}
+
+export type StockSubmissionStatus =
+  | 'PENDING_APPROVAL'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'WITHDRAWN';
+
+export type StockSubmissionStatusFilter = StockSubmissionStatus | 'ALL';
+
+export interface StockTransactionSubmission {
+  id: string;
+  business_id: string;
+  warehouse_id: string;
+  transaction_type: 'INWARD' | 'OUTWARD';
+  status: StockSubmissionStatus;
+  transaction_date: string;
+  reference_number: string | null;
+  notes: string | null;
+  idempotency_key: string;
+  request_payload_hash: string;
+  rejection_reason: string | null;
+  approved_transaction_id: string | null;
+  submitted_by: string;
+  submitted_at: string;
+  updated_at: string;
+  items?: StockTransactionSubmissionItem[];
+}
+
+export interface StockTransactionSubmissionItem {
+  id: string;
+  business_id: string;
+  submission_id: string;
+  warehouse_id: string;
+  commodity_id: string;
+  line_order: number;
+  entered_quantity: number;
+  entered_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
+  bag_weight_kg: number | null;
+  source_unregistered_submission_id: string | null;
+  created_at: string;
+}
+
+export interface StockTransactionReview {
+  id: string;
+  business_id: string;
+  submission_id: string;
+  warehouse_id: string;
+  event_type: 'SUBMITTED' | 'EDITED' | 'WITHDRAWN' | 'APPROVED' | 'REJECTED' | 'RESTORED';
+  actor_user_id: string;
+  reason: string | null;
+  before_snapshot: Record<string, unknown> | null;
+  after_snapshot: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface PostedStockTransaction {
+  id: string;
+  business_id: string;
+  warehouse_id: string;
+  document_number: string;
+  transaction_type: 'OPENING' | 'INWARD' | 'OUTWARD' | 'REVERSAL';
+  status: 'POSTED' | 'REVERSED';
+  transaction_date: string;
+  reference_number: string | null;
+  notes: string | null;
+  idempotency_key: string;
+  request_payload_hash: string;
+  reverses_transaction_id: string | null;
+  transfer_id: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface StockSubmissionPage {
+  submissions: StockTransactionSubmission[];
+  pagination: { limit: number; offset: number; total: number };
+}
+
+export interface StockSubmissionDetail {
+  submission: StockTransactionSubmission;
+  items: StockTransactionSubmissionItem[];
+}
+
+export interface StockSubmissionReviewHistory {
+  submissionId: string;
+  reviews: StockTransactionReview[];
+}
+
+export interface StockSubmissionReviewResult {
+  idempotentReplay?: boolean;
+  submission: StockTransactionSubmission;
+  transaction?: PostedStockTransaction;
+  items: StockTransactionSubmissionItem[];
+}
+
+export interface StockSubmissionListFilters {
+  status?: StockSubmissionStatusFilter;
+  warehouseId?: string;
+  transactionType?: 'INWARD' | 'OUTWARD';
+  limit?: number;
+  offset?: number;
+}
+
+export interface StockSubmissionItemInput {
+  commodityId: string;
+  enteredQuantity: string;
+  enteredUnit: StockTransactionSubmissionItem['entered_unit'];
+  bagWeightKg?: string | null;
+  sourceUnregisteredSubmissionId?: string | null;
+}
+
+export interface StockSubmissionMutationResult {
+  idempotentReplay?: boolean;
+  submission: StockTransactionSubmission;
+  items: StockTransactionSubmissionItem[];
+}
+
+export interface SubmitStockTransactionPayload {
+  businessId: string;
+  warehouseId: string;
+  transactionType: 'INWARD' | 'OUTWARD';
+  transactionDate: string;
+  idempotencyKey: string;
+  referenceNumber?: string | null;
+  notes?: string | null;
+  items: StockSubmissionItemInput[];
+}
+
+export interface EditStockTransactionPayload {
+  expectedUpdatedAt: string;
+  transactionDate: string;
+  referenceNumber?: string | null;
+  notes?: string | null;
+  items: StockSubmissionItemInput[];
+}
+
+async function readStockSubmissionResponse<T>(res: Response, fallbackMessage: string): Promise<T> {
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const error = new Error(json?.error?.message || `${fallbackMessage}: HTTP ${res.status}`) as Error & {
+      code?: string;
+      status?: number;
+    };
+    error.code = json?.error?.code;
+    error.status = res.status;
+    throw error;
+  }
+  return json.data as T;
+}
+
+function stockSubmissionQuery(filters: StockSubmissionListFilters = {}): string {
+  const params = new URLSearchParams();
+  if (filters.status) params.set('status', filters.status);
+  if (filters.warehouseId) params.set('warehouseId', filters.warehouseId);
+  if (filters.transactionType) params.set('transactionType', filters.transactionType);
+  if (filters.limit !== undefined) params.set('limit', String(filters.limit));
+  if (filters.offset !== undefined) params.set('offset', String(filters.offset));
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
+/** List the active business's submissions (OWNER/ADMIN only). */
+export async function getStockSubmissions(
+  filters: StockSubmissionListFilters = {}
+): Promise<StockSubmissionPage> {
+  const res = await fetchWithAuth(`/api/stock-submissions${stockSubmissionQuery(filters)}`, {
+    method: 'GET',
+  });
+  return readStockSubmissionResponse(res, 'Failed to load stock submissions');
+}
+
+/** List only the authenticated employee's own submissions. */
+export async function getMyStockSubmissions(
+  filters: StockSubmissionListFilters = {}
+): Promise<StockSubmissionPage> {
+  const res = await fetchWithAuth(`/api/stock-submissions/mine${stockSubmissionQuery(filters)}`, {
+    method: 'GET',
+  });
+  return readStockSubmissionResponse(res, 'Failed to load your stock submissions');
+}
+
+/** Fetch a submission header and its ordered item rows. */
+export async function getStockSubmission(id: string): Promise<StockSubmissionDetail> {
+  const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}`, {
+    method: 'GET',
+  });
+  return readStockSubmissionResponse(res, 'Failed to load stock submission');
+}
+
+/** Fetch append-only review history for a visible submission. */
+export async function getStockSubmissionReviews(id: string): Promise<StockSubmissionReviewHistory> {
+  const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}/reviews`, {
+    method: 'GET',
+  });
+  return readStockSubmissionResponse(res, 'Failed to load stock review history');
+}
+
+/** Approve a pending stock submission (OWNER/ADMIN only). */
+export async function approveStockSubmission(id: string): Promise<StockSubmissionReviewResult> {
+  const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}/approve`, {
+    method: 'POST',
+  });
+  return readStockSubmissionResponse(res, 'Failed to approve stock submission');
+}
+
+/** Reject a pending stock submission with a required reason (OWNER/ADMIN only). */
+export async function rejectStockSubmission(
+  id: string,
+  reason: string
+): Promise<StockSubmissionReviewResult> {
+  const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+  return readStockSubmissionResponse(res, 'Failed to reject stock submission');
+}
+
+/** Restore a rejected stock submission to pending approval (OWNER/ADMIN only). */
+export async function restoreStockSubmission(id: string): Promise<StockSubmissionReviewResult> {
+  const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}/restore`, {
+    method: 'POST',
+  });
+  return readStockSubmissionResponse(res, 'Failed to restore stock submission');
+}
+
+async function callEmployeeSubmissionRpc<T>(
+  rpcName: string,
+  args: Record<string, unknown>,
+  fallbackMessage: string
+): Promise<T> {
+  const { data, error } = await supabase.rpc(rpcName, args);
+  if (error) {
+    const err = new Error(error.message || fallbackMessage) as Error & { code?: string };
+    err.code = error.code;
+    throw err;
+  }
+  return data as T;
+}
+
+/** Submit employee stock for approval through the authenticated Supabase session. */
+export async function submitStockTransactionSubmission(
+  payload: SubmitStockTransactionPayload
+): Promise<StockSubmissionMutationResult> {
+  return callEmployeeSubmissionRpc(
+    'submit_stock_transaction',
+    {
+      p_business_id: payload.businessId,
+      p_warehouse_id: payload.warehouseId,
+      p_transaction_type: payload.transactionType,
+      p_transaction_date: payload.transactionDate,
+      p_idempotency_key: payload.idempotencyKey,
+      p_items: payload.items.map((item) => ({
+        commodity_id: item.commodityId,
+        entered_quantity: item.enteredQuantity,
+        entered_unit: item.enteredUnit,
+        bag_weight_kg: item.enteredUnit === 'BAG' ? item.bagWeightKg : null,
+        source_unregistered_submission_id: item.sourceUnregisteredSubmissionId || null,
+      })),
+      p_request_payload_hash: null,
+      p_reference_number: payload.referenceNumber || null,
+      p_notes: payload.notes || null,
+    },
+    'Failed to submit stock transaction'
+  );
+}
+
+/** Replace an employee's pending stock submission through its authenticated RPC. */
+export async function editStockTransactionSubmission(
+  submissionId: string,
+  payload: EditStockTransactionPayload
+): Promise<StockSubmissionMutationResult> {
+  return callEmployeeSubmissionRpc(
+    'edit_stock_transaction_submission',
+    {
+      p_submission_id: submissionId,
+      p_expected_updated_at: payload.expectedUpdatedAt,
+      p_transaction_date: payload.transactionDate,
+      p_items: payload.items.map((item) => ({
+        commodity_id: item.commodityId,
+        entered_quantity: item.enteredQuantity,
+        entered_unit: item.enteredUnit,
+        bag_weight_kg: item.enteredUnit === 'BAG' ? item.bagWeightKg : null,
+        source_unregistered_submission_id: item.sourceUnregisteredSubmissionId || null,
+      })),
+      p_request_payload_hash: null,
+      p_reference_number: payload.referenceNumber || null,
+      p_notes: payload.notes || null,
+    },
+    'Failed to edit stock submission'
+  );
+}
+
+/** Withdraw an employee's pending stock submission through its authenticated RPC. */
+export async function withdrawStockTransactionSubmission(
+  submissionId: string
+): Promise<StockSubmissionMutationResult> {
+  return callEmployeeSubmissionRpc(
+    'withdraw_stock_transaction_submission',
+    { p_submission_id: submissionId },
+    'Failed to withdraw stock submission'
+  );
+}
+
+export interface WarehouseStockCommodityBalance {
+  commodityId: string;
+  name: string;
+  isActive: boolean;
+  availableQuantityKg: number;
+  updatedAt: string | null;
+}
+
+export interface CommodityStockWarehouseBreakdown {
+  warehouseId: string;
+  warehouseName: string;
+  warehouseCode: string;
+  availableQuantityKg: number;
+}
+
+export interface CommodityStockSummary {
+  commodityId: string;
+  name: string;
+  isActive: boolean;
+  totalQuantityKg: number;
+  warehouseCount: number;
+  warehouses: CommodityStockWarehouseBreakdown[];
+}
+
+export interface WarehouseStockSummary {
+  id: string;
+  warehouseCode: string;
+  name: string;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  storageFocus: string | null;
+  status: string;
+  totalStockKg: number;
+  totalCapacityKg: number | null;
+  emptyCapacityKg: number | null;
+  occupiedPercentage: number | null;
+  inwardTotalKg: number;
+  outwardTotalKg: number;
+  commodityCount: number;
+  commodities: WarehouseStockCommodityBalance[];
+}
+
+export interface StockOverviewResponse {
+  totals: {
+    totalStockKg: number;
+    warehouseCount: number;
+    commodityCount: number;
+    commoditiesWithStockCount: number;
+    totalInwardKg: number;
+    totalOutwardKg: number;
+    totalCapacityKg: number | null;
+    totalEmptyCapacityKg: number | null;
+    warehousesWithCapacityCount: number;
+  };
+  commoditySummary: CommodityStockSummary[];
+  warehouseSummary: WarehouseStockSummary[];
+}
+
+export interface StockLedgerEntrySummary {
+  id: string;
+  commodityId: string;
+  commodityName: string;
+  entryType: string;
+  enteredQuantity: number;
+  enteredUnit: string;
+  bagWeightKg: number | null;
+  quantityKg: number;
+  signedQuantityKg: number;
+}
+
+export interface StockLedgerTransactionSummary {
+  id: string;
+  documentNumber: string;
+  transactionType: 'OPENING' | 'INWARD' | 'OUTWARD' | 'REVERSAL';
+  status: 'POSTED' | 'REVERSED';
+  transactionDate: string;
+  referenceNumber: string | null;
+  notes: string | null;
+  createdAt: string;
+  entries: StockLedgerEntrySummary[];
+}
+
+export interface WarehouseStockDetailResponse {
+  warehouse: {
+    id: string;
+    warehouseCode: string;
+    name: string;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    storageFocus: string | null;
+    totalCapacityKg: number | null;
+    status: string;
+  };
+  totals: {
+    totalStockKg: number;
+    totalCapacityKg: number | null;
+    emptyCapacityKg: number | null;
+    occupiedPercentage: number | null;
+    commodityCount: number;
+    inwardTotalKg: number;
+    outwardTotalKg: number;
+  };
+  commodities: WarehouseStockCommodityBalance[];
+  recentTransactions: StockLedgerTransactionSummary[];
+}
+
+/** Fetch aggregated stock overview across accessible active warehouses. */
+export async function getStockOverview(): Promise<StockOverviewResponse> {
+  const res = await fetchWithAuth('/api/stock/overview', {
+    method: 'GET',
+  });
+  return readStockSubmissionResponse(res, 'Failed to load stock overview');
+}
+
+/** Fetch live commodity balances and recent movements for a single warehouse. */
+export async function getWarehouseStockDetail(
+  warehouseId: string
+): Promise<WarehouseStockDetailResponse> {
+  const res = await fetchWithAuth(
+    `/api/stock/warehouses/${encodeURIComponent(warehouseId)}`,
+    {
+      method: 'GET',
+    }
+  );
+  return readStockSubmissionResponse(res, 'Failed to load warehouse stock details');
 }
 
