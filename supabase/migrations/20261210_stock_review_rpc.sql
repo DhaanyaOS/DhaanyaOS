@@ -280,6 +280,11 @@ BEGIN
     v_items_json
   );
 
+  IF COALESCE((v_post_result->>'idempotentReplay')::BOOLEAN, FALSE) THEN
+    RAISE EXCEPTION 'Pending submission approval cannot reuse an existing stock transaction.'
+      USING ERRCODE = 'P0409';
+  END IF;
+
   v_transaction := v_post_result->'transaction';
   IF v_transaction IS NULL OR v_transaction->>'id' IS NULL THEN
     RAISE EXCEPTION 'Posting RPC returned no transaction.' USING ERRCODE = '22023';

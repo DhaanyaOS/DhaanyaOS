@@ -10,17 +10,15 @@
 BEGIN;
 
 DO $$
-  PERFORM pg_catalog.set_config(
-    'request.jwt.claims',
-    pg_catalog.json_build_object('sub', v_employee_id::TEXT, 'role', 'authenticated')::TEXT,
-    TRUE
-  );
 DECLARE
   v_owner_id UUID := pg_catalog.gen_random_uuid();
   v_employee_id UUID := pg_catalog.gen_random_uuid();
   v_other_employee_id UUID := pg_catalog.gen_random_uuid();
 
   v_business_id UUID := pg_catalog.gen_random_uuid();
+  v_business_code TEXT := 'TST-' || pg_catalog.upper(
+    pg_catalog.substr(pg_catalog.replace(pg_catalog.gen_random_uuid()::TEXT, '-', ''), 1, 12)
+  );
   v_warehouse_id UUID := pg_catalog.gen_random_uuid();
   v_second_warehouse_id UUID := pg_catalog.gen_random_uuid();
   v_commodity_id UUID := pg_catalog.gen_random_uuid();
@@ -38,9 +36,16 @@ DECLARE
   v_removed_commodity_assignment_submission_id UUID;
   v_invalid_source_submission_id UUID;
   v_insufficient_outward_submission_id UUID;
+  v_collision_submission_id UUID;
+  v_collision_transaction_date DATE;
 
   v_result JSONB;
   v_items JSONB;
+  v_collision_payload_hash TEXT;
+  v_collision_transaction_before JSONB;
+  v_collision_transaction_after JSONB;
+  v_collision_entries_before JSONB;
+  v_collision_entries_after JSONB;
   v_transaction_id UUID;
   v_linked_transaction_id UUID;
   v_submission_status TEXT;
@@ -61,14 +66,20 @@ DECLARE
   v_line_count BIGINT;
   v_quantity_total NUMERIC(18, 3);
 BEGIN
+  PERFORM pg_catalog.set_config(
+    'request.jwt.claims',
+    pg_catalog.json_build_object('sub', v_employee_id::TEXT, 'role', 'authenticated')::TEXT,
+    TRUE
+  );
+
   INSERT INTO auth.users (id, email)
   VALUES
     (v_owner_id, v_owner_id::TEXT || '@stock-review.local'),
     (v_employee_id, v_employee_id::TEXT || '@stock-review.local'),
     (v_other_employee_id, v_other_employee_id::TEXT || '@stock-review.local');
 
-  INSERT INTO public.businesses (id, name, business_type, is_active)
-  VALUES (v_business_id, 'Stock Review RPC Test', 'DAL_MILL', TRUE);
+  INSERT INTO public.businesses (id, business_code, name, business_type, is_active)
+  VALUES (v_business_id, v_business_code, 'Stock Review RPC Test', 'DAL_MILL', TRUE);
 
   INSERT INTO public.business_memberships (business_id, user_id, role, status)
   VALUES
@@ -78,8 +89,8 @@ BEGIN
 
   INSERT INTO public.warehouses (id, business_id, warehouse_code, name, status)
   VALUES
-    (v_warehouse_id, v_business_id, 'RV-' || pg_catalog.substr(v_warehouse_id::TEXT, 1, 8), 'Review Test Warehouse', 'ACTIVE'),
-    (v_second_warehouse_id, v_business_id, 'RV-' || pg_catalog.substr(v_second_warehouse_id::TEXT, 1, 8), 'Second Review Test Warehouse', 'ACTIVE');
+    (v_warehouse_id, v_business_id, 'WH-901', 'Review Test Warehouse', 'ACTIVE'),
+    (v_second_warehouse_id, v_business_id, 'WH-902', 'Second Review Test Warehouse', 'ACTIVE');
 
   INSERT INTO public.business_commodities (id, business_id, name, is_active, created_by)
   VALUES
@@ -450,6 +461,116 @@ BEGIN
     WHERE r.submission_id = v_rejection_submission_id AND r.event_type = 'APPROVED'
   ) = 1, 'Approval after restoration did not append its approval event';
 
+  -- A pre-existing transaction under the exact approval key must not be linked
+  -- to a pending submission when its valid line items differ from that request.
+  PERFORM pg_catalog.set_config(
+    'request.jwt.claims',
+    pg_catalog.json_build_object('sub', v_employee_id::TEXT, 'role', 'authenticated')::TEXT,
+    TRUE
+  );
+  v_result := public.submit_stock_transaction(
+    v_business_id,
+    v_warehouse_id,
+    'INWARD',
+    (pg_catalog.now() AT TIME ZONE 'Asia/Kolkata')::DATE,
+    'review-test-idempotency-replay-collision',
+    pg_catalog.jsonb_build_array(
+      pg_catalog.jsonb_build_object('commodity_id', v_commodity_id, 'entered_quantity', '10', 'entered_unit', 'KG')
+    ),
+    NULL,
+    'Replay collision reference',
+    'Pending request payload'
+  );
+  v_collision_submission_id := (v_result->'submission'->>'id')::UUID;
+  v_collision_payload_hash := v_result->'submission'->>'request_payload_hash';
+  v_collision_transaction_date := (v_result->'submission'->>'transaction_date')::DATE;
+
+  PERFORM pg_catalog.set_config(
+    'request.jwt.claims',
+    pg_catalog.json_build_object('sub', v_owner_id::TEXT, 'role', 'authenticated')::TEXT,
+    TRUE
+  );
+  v_result := public.post_stock_transaction(
+    v_business_id,
+    v_warehouse_id,
+    'INWARD',
+    v_collision_transaction_date,
+    'Replay collision reference',
+    'Pending request payload',
+    'submission-approval:' || v_collision_submission_id::TEXT,
+    v_collision_payload_hash,
+    pg_catalog.jsonb_build_array(
+      pg_catalog.jsonb_build_object('commodity_id', v_commodity_id, 'entered_quantity', '2', 'entered_unit', 'KG')
+    )
+  );
+  ASSERT (v_result->>'idempotentReplay')::BOOLEAN = FALSE,
+    'Collision fixture transaction unexpectedly replayed';
+  v_transaction_id := (v_result->'transaction'->>'id')::UUID;
+  v_collision_transaction_before := v_result->'transaction';
+  v_collision_entries_before := v_result->'entries';
+  SELECT pg_catalog.count(*) INTO v_transaction_count_before
+  FROM public.stock_transactions st
+  WHERE st.business_id = v_business_id;
+  SELECT pg_catalog.count(*) INTO v_entry_count_before
+  FROM public.stock_ledger_entries le
+  WHERE le.business_id = v_business_id;
+  SELECT b.available_quantity_kg INTO v_balance_before
+  FROM public.warehouse_commodity_balances b
+  WHERE b.business_id = v_business_id
+    AND b.warehouse_id = v_warehouse_id
+    AND b.commodity_id = v_commodity_id;
+
+  v_failed := FALSE;
+  BEGIN
+    PERFORM public.approve_stock_transaction_submission(v_collision_submission_id);
+  EXCEPTION WHEN SQLSTATE 'P0409' THEN
+    v_failed := TRUE;
+  END;
+  ASSERT v_failed, 'Approval accepted an existing transaction with different items';
+  ASSERT (
+    SELECT s.status = 'PENDING_APPROVAL' AND s.approved_transaction_id IS NULL
+    FROM public.stock_transaction_submissions s
+    WHERE s.business_id = v_business_id AND s.id = v_collision_submission_id
+  ), 'Replay collision changed or linked the pending submission';
+  ASSERT NOT EXISTS (
+    SELECT 1
+    FROM public.stock_transaction_reviews r
+    WHERE r.business_id = v_business_id
+      AND r.submission_id = v_collision_submission_id
+      AND r.event_type = 'APPROVED'
+  ), 'Replay collision appended an APPROVED audit event';
+
+  SELECT pg_catalog.to_jsonb(st)
+  INTO v_collision_transaction_after
+  FROM public.stock_transactions st
+  WHERE st.business_id = v_business_id AND st.id = v_transaction_id;
+  SELECT COALESCE(
+    pg_catalog.jsonb_agg(pg_catalog.to_jsonb(le) ORDER BY le.commodity_id ASC, le.id ASC),
+    '[]'::JSONB
+  )
+  INTO v_collision_entries_after
+  FROM public.stock_ledger_entries le
+  WHERE le.business_id = v_business_id AND le.transaction_id = v_transaction_id;
+  ASSERT v_collision_transaction_after = v_collision_transaction_before,
+    'Replay collision modified the pre-existing transaction';
+  ASSERT v_collision_entries_after = v_collision_entries_before,
+    'Replay collision modified the pre-existing ledger entries';
+  ASSERT (
+    SELECT pg_catalog.count(*) FROM public.stock_transactions st
+    WHERE st.business_id = v_business_id
+  ) = v_transaction_count_before, 'Replay collision created another transaction';
+  ASSERT (
+    SELECT pg_catalog.count(*) FROM public.stock_ledger_entries le
+    WHERE le.business_id = v_business_id
+  ) = v_entry_count_before, 'Replay collision created additional ledger entries';
+  ASSERT (
+    SELECT b.available_quantity_kg
+    FROM public.warehouse_commodity_balances b
+    WHERE b.business_id = v_business_id
+      AND b.warehouse_id = v_warehouse_id
+      AND b.commodity_id = v_commodity_id
+  ) = v_balance_before, 'Replay collision changed the balance';
+
   -- Capture ledger state before all validation-failure cases.
   SELECT pg_catalog.count(*) INTO v_transaction_count_before
   FROM public.stock_transactions st WHERE st.business_id = v_business_id;
@@ -461,10 +582,10 @@ BEGIN
     AND b.warehouse_id = v_warehouse_id
     AND b.commodity_id = v_commodity_id;
 
-  -- 15. Inactive submitter membership blocks approval.
+  -- 15. Revoked submitter membership blocks approval.
   EXECUTE 'RESET ROLE';
   UPDATE public.business_memberships bm
-  SET status = 'INACTIVE'
+  SET status = 'REVOKED'
   WHERE bm.business_id = v_business_id AND bm.user_id = v_employee_id;
   EXECUTE 'SET LOCAL ROLE authenticated';
   v_failed := FALSE;
@@ -473,7 +594,7 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '42501' THEN
     v_failed := TRUE;
   END;
-  ASSERT v_failed, 'Approval succeeded with inactive submitter membership';
+  ASSERT v_failed, 'Approval succeeded with revoked submitter membership';
   v_failure_submission_ids := pg_catalog.array_append(v_failure_submission_ids, v_submitter_membership_submission_id);
   EXECUTE 'RESET ROLE';
   UPDATE public.business_memberships bm

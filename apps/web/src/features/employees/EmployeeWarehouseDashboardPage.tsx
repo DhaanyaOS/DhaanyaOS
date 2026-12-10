@@ -9,8 +9,6 @@ import {
   MapPin,
   Package,
   Boxes,
-  ArrowDownToLine,
-  ArrowUpFromLine,
   LogOut,
   Loader2,
   ShieldAlert,
@@ -20,6 +18,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { EmployeeStockEntry } from './EmployeeStockEntry';
 import {
   getCurrentBusiness,
   getWarehouseById,
@@ -338,46 +337,13 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
               </div>
             </section>
 
-            {/* Inward & Outward Operations Placeholders */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 shadow-xs space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400">
-                      <ArrowDownToLine className="w-5 h-5" />
-                    </div>
-                    <h2 className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                      {t.employeeWarehouse.inwardTitle}
-                    </h2>
-                  </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.employeeWarehouse.comingSoonBadge}
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
-                  {t.employeeWarehouse.inwardDesc}
-                </p>
-              </section>
-
-              <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 shadow-xs space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-[#F4B51B]">
-                      <ArrowUpFromLine className="w-5 h-5" />
-                    </div>
-                    <h2 className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                      {t.employeeWarehouse.outwardTitle}
-                    </h2>
-                  </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.employeeWarehouse.comingSoonBadge}
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
-                  {t.employeeWarehouse.outwardDesc}
-                </p>
-              </section>
-            </div>
+            {business && (
+              <EmployeeStockEntry
+                businessId={business.id}
+                warehouseId={warehouse.id}
+                assignedCommodities={assignedCommodities}
+              />
+            )}
           </div>
         )}
       </main>

@@ -10,6 +10,7 @@ import { invitationRouter } from './routes/invitation.routes.js';
 import { employeeRouter } from './routes/employee.routes.js';
 import { commodityRouter } from './routes/commodity.routes.js';
 import { commoditySubmissionRouter } from './routes/commodity-submission.routes.js';
+import { stockSubmissionRouter } from './routes/stock-submission.routes.js';
 import { notFoundHandler } from './middleware/not-found.js';
 import { errorHandler } from './middleware/error-handler.js';
 
@@ -58,6 +59,7 @@ export function createApp(): Express {
   app.use('/api/employees', employeeRouter);
   app.use('/api/commodities', commodityRouter);
   app.use('/api/commodity-submissions', commoditySubmissionRouter);
+  app.use('/api/stock-submissions', stockSubmissionRouter);
 
   // Centralized 404 handler
   app.use(notFoundHandler);
