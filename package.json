@@ -9,6 +9,7 @@
   "scripts": {
     "dev:web": "npm run dev --workspace=@dhaanyaos/web",
     "dev:api": "npm run dev --workspace=@dhaanyaos/api",
+    "dev:tunnel": "cloudflared tunnel --url http://localhost:5173",
     "build:web": "npm run build --workspace=@dhaanyaos/web",
     "build:api": "npm run build --workspace=@dhaanyaos/api"
   }

@@ -42,6 +42,8 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 
+const DEV_TUNNEL_ORIGIN_REGEX = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i;
+
 /**
  * Parse comma-separated WEB_ORIGIN entries into normalized origin strings.
  */
@@ -52,12 +54,24 @@ export function getAllowedOrigins(): string[] {
 }
 
 /**
+ * Checks whether an origin is permitted by WEB_ORIGIN (or a Cloudflare quick tunnel in development).
+ */
+export function isAllowedOrigin(origin?: string): boolean {
+  if (!origin) return false;
+  const normalized = origin.trim().replace(/\/+$/, '');
+  if (getAllowedOrigins().includes(normalized)) {
+    return true;
+  }
+  return env.NODE_ENV === 'development' && DEV_TUNNEL_ORIGIN_REGEX.test(normalized);
+}
+
+/**
  * Pick the active web origin for generating absolute links (matching the request origin if allowed).
  */
 export function resolveWebOrigin(requestOrigin?: string): string {
   const allowed = getAllowedOrigins();
   const normalizedRequest = requestOrigin?.trim().replace(/\/+$/, '');
-  if (normalizedRequest && allowed.includes(normalizedRequest)) {
+  if (normalizedRequest && isAllowedOrigin(normalizedRequest)) {
     return normalizedRequest;
   }
   return allowed[0] || 'http://localhost:5173';
