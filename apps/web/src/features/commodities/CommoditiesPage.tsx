@@ -17,6 +17,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { FormInput } from '../../components/FormInput';
+import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
   getCurrentBusiness,
   getCommodities,
@@ -78,13 +79,13 @@ export const CommoditiesPage: React.FC = () => {
       try {
         const businessRes = await getCurrentBusiness();
         if (!businessRes?.hasBusiness || !businessRes.business) {
-          navigate('/onboarding', { replace: true });
+          navigate(ROUTES.ONBOARDING, { replace: true });
           return;
         }
 
         const role = (businessRes.business.role || '').toUpperCase();
         if (role === 'EMPLOYEE' || (role !== 'OWNER' && role !== 'ADMIN')) {
-          navigate('/employee-home', { replace: true });
+          navigate(getRoleHomeRoute(role), { replace: true });
           return;
         }
 

@@ -9,6 +9,7 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import { SystemStatusBadge } from '../../components/SystemStatusBadge';
 import { validateLoginForm, FormErrors } from '../../lib/validation';
 import { buildEmployeeAuthEmail, isValidMobileNumber } from '../../lib/phoneAuth';
+import { ROUTES } from '../../lib/routes';
 
 export const LoginForm: React.FC = () => {
   const { t } = useTranslation();
@@ -113,9 +114,9 @@ export const LoginForm: React.FC = () => {
         return;
       }
 
-      // Successful login: navigate to authenticated dashboard (redirects employees to /employee-home)
+      // Successful login: navigate to owner dashboard (redirects employees to /employee/dashboard)
       setIsLoading(false);
-      navigate('/dashboard', { replace: true });
+      navigate(ROUTES.OWNER.DASHBOARD, { replace: true });
     } catch {
       setIsLoading(false);
       setServerError(t.auth.genericError);

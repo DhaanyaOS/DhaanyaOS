@@ -8,6 +8,7 @@ import {
   StockSubmissionStatus,
   StockTransactionSubmissionItem,
 } from '../../lib/api';
+import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 
 /**
  * Formats a kilogram quantity consistently to 3 decimal places with locale grouping.
@@ -89,14 +90,14 @@ export function useEmployeeAccess() {
       const res = await getCurrentBusiness();
       if (!res?.hasBusiness || !res.business) {
         cachedEmployeeBusiness = null;
-        navigate('/onboarding', { replace: true });
+        navigate(ROUTES.ONBOARDING, { replace: true });
         return null;
       }
 
       const role = (res.business.role || '').toUpperCase();
       if (role === 'OWNER' || role === 'ADMIN') {
         cachedEmployeeBusiness = null;
-        navigate('/dashboard', { replace: true });
+        navigate(getRoleHomeRoute(role), { replace: true });
         return null;
       }
 

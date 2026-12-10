@@ -24,6 +24,7 @@ import {
   getCurrentBusiness,
   createBusiness,
 } from '../../lib/api';
+import { getRoleHomeRoute } from '../../lib/routes';
 
 export const OnboardingPage: React.FC = () => {
   const { signOut } = useAuth();
@@ -64,8 +65,8 @@ export const OnboardingPage: React.FC = () => {
         if (!isMounted) return;
 
         if (result?.hasBusiness) {
-          // User already belongs to a business; route to workspace shell
-          navigate('/dashboard', { replace: true });
+          // User already belongs to a business; route to role workspace shell
+          navigate(getRoleHomeRoute(result.business?.role), { replace: true });
           return;
         }
       } catch (err) {
@@ -126,8 +127,8 @@ export const OnboardingPage: React.FC = () => {
 
       await refreshLanguagePreference();
 
-      // Navigate to dashboard workspace shell upon successful creation
-      navigate('/dashboard', { replace: true });
+      // Navigate to owner dashboard workspace shell upon successful creation
+      navigate(getRoleHomeRoute('OWNER'), { replace: true });
     } catch (err) {
       setIsSubmitting(false);
       const message = err instanceof Error ? err.message : t.auth.genericError;

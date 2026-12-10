@@ -21,6 +21,7 @@ import { useTranslation } from '../i18n/LanguageContext';
 import { LanguageSelector } from './LanguageSelector';
 import { ThemeToggle } from './ThemeToggle';
 import { SystemStatusBadge } from './SystemStatusBadge';
+import { ROUTES, getRoleHomeRoute } from '../lib/routes';
 
 interface WorkspaceLayoutProps {
   businessName?: string;
@@ -183,8 +184,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
       : null;
 
   const effectiveBusinessName = businessName || cachedForUser?.businessName;
-  const isEmployeeRoute =
-    location.pathname === '/employee-home' || location.pathname.startsWith('/employee/');
+  const isEmployeeRoute = location.pathname.startsWith('/employee/');
   const isEmployeeAuthType = user?.user_metadata?.auth_type === 'EMPLOYEE_PHONE';
   const resolvedRole = (
     role ||
@@ -194,68 +194,66 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
 
   const isEmployee = resolvedRole === 'EMPLOYEE' || isEmployeeRoute || isEmployeeAuthType;
   const isOwnerOrAdmin = resolvedRole === 'OWNER' || resolvedRole === 'ADMIN';
-  const homePath = isEmployee ? '/employee-home' : '/dashboard';
+  const homePath = isEmployee ? ROUTES.EMPLOYEE.DASHBOARD : getRoleHomeRoute(resolvedRole);
 
   const navItems = isEmployee
     ? [
         {
-          to: '/employee-home',
+          to: ROUTES.EMPLOYEE.DASHBOARD,
           label: t.workspace.navEmployeeDashboard,
           icon: LayoutDashboard,
-          isActive:
-            location.pathname === '/employee-home' ||
-            location.pathname === '/employee/dashboard',
+          isActive: location.pathname === ROUTES.EMPLOYEE.DASHBOARD,
         },
         {
-          to: '/employee/warehouses',
+          to: ROUTES.EMPLOYEE.WAREHOUSES,
           label: t.workspace.navEmployeeWarehouses,
           icon: WarehouseIcon,
-          isActive: location.pathname.startsWith('/employee/warehouses'),
+          isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.WAREHOUSES),
         },
         {
-          to: '/employee/stock-movement',
+          to: ROUTES.EMPLOYEE.STOCK_MOVEMENT,
           label: t.workspace.navEmployeeStockMovement,
           icon: ArrowLeftRight,
-          isActive: location.pathname.startsWith('/employee/stock-movement'),
+          isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.STOCK_MOVEMENT),
         },
         {
-          to: '/employee/submissions',
+          to: ROUTES.EMPLOYEE.SUBMISSIONS,
           label: t.workspace.navEmployeeSubmissions,
           icon: ClipboardList,
-          isActive: location.pathname.startsWith('/employee/submissions'),
+          isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.SUBMISSIONS),
         },
       ]
     : isOwnerOrAdmin || !isEmployeeRoute
       ? [
           {
-            to: '/dashboard',
+            to: ROUTES.OWNER.DASHBOARD,
             label: t.workspace.navOverview,
             icon: LayoutDashboard,
-            isActive: location.pathname === '/dashboard',
+            isActive: location.pathname === ROUTES.OWNER.DASHBOARD,
           },
           {
-            to: '/warehouses',
+            to: ROUTES.OWNER.WAREHOUSES,
             label: t.workspace.navWarehouses,
             icon: WarehouseIcon,
-            isActive: location.pathname.startsWith('/warehouses'),
+            isActive: location.pathname.startsWith(ROUTES.OWNER.WAREHOUSES),
           },
           {
-            to: '/employees',
+            to: ROUTES.OWNER.EMPLOYEES,
             label: t.workspace.navEmployees,
             icon: Users,
-            isActive: location.pathname.startsWith('/employees'),
+            isActive: location.pathname.startsWith(ROUTES.OWNER.EMPLOYEES),
           },
           {
-            to: '/commodities',
+            to: ROUTES.OWNER.COMMODITIES,
             label: t.workspace.navCommodities,
             icon: Package,
-            isActive: location.pathname.startsWith('/commodities'),
+            isActive: location.pathname.startsWith(ROUTES.OWNER.COMMODITIES),
           },
           {
-            to: '/stock-approvals',
+            to: ROUTES.OWNER.STOCK_APPROVALS,
             label: t.workspace.navStockApprovals,
             icon: ClipboardCheck,
-            isActive: location.pathname.startsWith('/stock-approvals'),
+            isActive: location.pathname.startsWith(ROUTES.OWNER.STOCK_APPROVALS),
           },
         ]
       : [];

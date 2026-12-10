@@ -28,6 +28,7 @@ import {
   Warehouse,
 } from '../../lib/api';
 import { formatStockKg } from '../employees/useEmployeeWorkspace';
+import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 
 export const AuthenticatedPlaceholder: React.FC = () => {
   const { user } = useAuth();
@@ -55,13 +56,13 @@ export const AuthenticatedPlaceholder: React.FC = () => {
         if (!isMounted) return;
 
         if (!result?.hasBusiness || !result.business) {
-          navigate('/onboarding', { replace: true });
+          navigate(ROUTES.ONBOARDING, { replace: true });
           return;
         }
 
         const role = (result.business.role || '').toUpperCase();
         if (role === 'EMPLOYEE') {
-          navigate('/employee-home', { replace: true });
+          navigate(getRoleHomeRoute(role), { replace: true });
           return;
         }
 
@@ -292,7 +293,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
             </div>
 
             <Link
-              to="/warehouses"
+              to={ROUTES.OWNER.WAREHOUSES}
               className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-sm shadow-xs transition-all shrink-0 group"
             >
               <span>{t.workspace.manageWarehouses}</span>

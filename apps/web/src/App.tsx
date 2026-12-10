@@ -18,11 +18,12 @@ import { EmployeeSubmissionsPage } from './features/employees/EmployeeSubmission
 import { StockApprovalsPage } from './features/stock/StockApprovalsPage';
 import { AcceptInvitationPage } from './features/invitations/AcceptInvitationPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { ROUTES } from './lib/routes';
 
 const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
   if (loading) return null;
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) return <Navigate to={ROUTES.OWNER.DASHBOARD} replace />;
   return <>{children}</>;
 };
 
@@ -48,9 +49,15 @@ export const App: React.FC = () => {
                 </PublicOnlyRoute>
               }
             />
-            <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+            <Route path={ROUTES.ACCEPT_INVITATION} element={<AcceptInvitationPage />} />
+
+            {/* Employee routes: /employee/{page-name} */}
             <Route
-              path="/employee-home"
+              path={ROUTES.EMPLOYEE.ROOT}
+              element={<Navigate to={ROUTES.EMPLOYEE.DASHBOARD} replace />}
+            />
+            <Route
+              path={ROUTES.EMPLOYEE.DASHBOARD}
               element={
                 <ProtectedRoute>
                   <EmployeeLandingPage />
@@ -58,11 +65,7 @@ export const App: React.FC = () => {
               }
             />
             <Route
-              path="/employee/dashboard"
-              element={<Navigate to="/employee-home" replace />}
-            />
-            <Route
-              path="/employee/warehouses"
+              path={ROUTES.EMPLOYEE.WAREHOUSES}
               element={
                 <ProtectedRoute>
                   <EmployeeWarehousesPage />
@@ -70,7 +73,7 @@ export const App: React.FC = () => {
               }
             />
             <Route
-              path="/employee/warehouses/:warehouseId"
+              path={ROUTES.EMPLOYEE.WAREHOUSE_DETAIL}
               element={
                 <ProtectedRoute>
                   <EmployeeWarehouseDashboardPage />
@@ -78,7 +81,7 @@ export const App: React.FC = () => {
               }
             />
             <Route
-              path="/employee/stock-movement"
+              path={ROUTES.EMPLOYEE.STOCK_MOVEMENT}
               element={
                 <ProtectedRoute>
                   <EmployeeStockMovementPage />
@@ -86,23 +89,31 @@ export const App: React.FC = () => {
               }
             />
             <Route
-              path="/employee/submissions"
+              path={ROUTES.EMPLOYEE.SUBMISSIONS}
               element={
                 <ProtectedRoute>
                   <EmployeeSubmissionsPage />
                 </ProtectedRoute>
               }
             />
+
+            {/* Pre-role onboarding */}
             <Route
-              path="/onboarding"
+              path={ROUTES.ONBOARDING}
               element={
                 <ProtectedRoute>
                   <OnboardingPage />
                 </ProtectedRoute>
               }
             />
+
+            {/* Owner routes: /owner/{page-name} */}
             <Route
-              path="/dashboard"
+              path={ROUTES.OWNER.ROOT}
+              element={<Navigate to={ROUTES.OWNER.DASHBOARD} replace />}
+            />
+            <Route
+              path={ROUTES.OWNER.DASHBOARD}
               element={
                 <ProtectedRoute>
                   <AuthenticatedPlaceholder />
@@ -110,7 +121,7 @@ export const App: React.FC = () => {
               }
             />
             <Route
-              path="/warehouses"
+              path={ROUTES.OWNER.WAREHOUSES}
               element={
                 <ProtectedRoute>
                   <WarehousesPage />
@@ -118,7 +129,7 @@ export const App: React.FC = () => {
               }
             />
             <Route
-              path="/employees"
+              path={ROUTES.OWNER.EMPLOYEES}
               element={
                 <ProtectedRoute>
                   <EmployeesPage />
@@ -126,7 +137,7 @@ export const App: React.FC = () => {
               }
             />
             <Route
-              path="/commodities"
+              path={ROUTES.OWNER.COMMODITIES}
               element={
                 <ProtectedRoute>
                   <CommoditiesPage />
@@ -134,14 +145,23 @@ export const App: React.FC = () => {
               }
             />
             <Route
-              path="/stock-approvals"
+              path={ROUTES.OWNER.STOCK_APPROVALS}
               element={
                 <ProtectedRoute>
                   <StockApprovalsPage />
                 </ProtectedRoute>
               }
             />
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
+            {/* Legacy redirects for backwards compatibility */}
+            <Route path="/employee-home" element={<Navigate to={ROUTES.EMPLOYEE.DASHBOARD} replace />} />
+            <Route path="/dashboard" element={<Navigate to={ROUTES.OWNER.DASHBOARD} replace />} />
+            <Route path="/warehouses" element={<Navigate to={ROUTES.OWNER.WAREHOUSES} replace />} />
+            <Route path="/employees" element={<Navigate to={ROUTES.OWNER.EMPLOYEES} replace />} />
+            <Route path="/commodities" element={<Navigate to={ROUTES.OWNER.COMMODITIES} replace />} />
+            <Route path="/stock-approvals" element={<Navigate to={ROUTES.OWNER.STOCK_APPROVALS} replace />} />
+
+            <Route path="/" element={<Navigate to={ROUTES.OWNER.DASHBOARD} replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </LanguageProvider>

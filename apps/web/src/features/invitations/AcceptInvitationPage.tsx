@@ -21,6 +21,7 @@ import { SystemStatusBadge } from '../../components/SystemStatusBadge';
 import { FormInput } from '../../components/FormInput';
 import { BrandingPanel } from '../auth/BrandingPanel';
 import { isValidMobileNumber } from '../../lib/phoneAuth';
+import { ROUTES } from '../../lib/routes';
 import {
   verifyEmployeeInvitation,
   acceptEmployeeInvitation,
@@ -168,7 +169,7 @@ export const AcceptInvitationPage: React.FC = () => {
         return;
       }
 
-      navigate('/employee-home', { replace: true });
+      navigate(ROUTES.EMPLOYEE.DASHBOARD, { replace: true });
     } catch (err) {
       setIsSubmitting(false);
       setSubmitError(err instanceof Error ? err.message : t.auth.genericError);

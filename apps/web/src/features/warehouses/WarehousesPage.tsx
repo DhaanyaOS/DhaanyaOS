@@ -25,6 +25,7 @@ import {
   InlineCreateCommodityResult,
 } from '../../components/CommodityMultiSelect';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
+import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
   getCurrentBusiness,
   getWarehouses,
@@ -132,14 +133,14 @@ export const WarehousesPage: React.FC = () => {
       setLoadError(null);
       const businessRes = await getCurrentBusiness();
       if (!businessRes?.hasBusiness || !businessRes.business) {
-        navigate('/onboarding', { replace: true });
+        navigate(ROUTES.ONBOARDING, { replace: true });
         return;
       }
 
       setBusiness(businessRes.business);
       const role = (businessRes.business.role || '').toUpperCase();
       if (role === 'EMPLOYEE' || (role !== 'OWNER' && role !== 'ADMIN')) {
-        navigate('/employee-home', { replace: true });
+        navigate(getRoleHomeRoute(role), { replace: true });
         return;
       }
 
@@ -834,7 +835,7 @@ export const WarehousesPage: React.FC = () => {
                 error={commoditiesLoadError}
                 onRetry={() => void loadFormCommodities(editingWarehouse?.id)}
                 disabled={isSubmitting}
-                onNavigateToCatalogue={() => navigate('/commodities')}
+                onNavigateToCatalogue={() => navigate(ROUTES.OWNER.COMMODITIES)}
                 canCreateInline={canManageWarehouses}
                 onCreateInlineCommodity={handleCreateInlineCommodity}
                 onRetryInlineAssignment={

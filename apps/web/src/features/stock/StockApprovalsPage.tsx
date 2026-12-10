@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
   approveStockSubmission,
   getCommodities,
@@ -91,12 +92,12 @@ export const StockApprovalsPage: React.FC = () => {
         const result = await getCurrentBusiness();
         if (!mounted) return;
         if (!result?.hasBusiness || !result.business) {
-          navigate('/onboarding', { replace: true });
+          navigate(ROUTES.ONBOARDING, { replace: true });
           return;
         }
         const role = result.business.role.toUpperCase();
         if (role !== 'OWNER' && role !== 'ADMIN') {
-          navigate(role === 'EMPLOYEE' ? '/employee-home' : '/dashboard', { replace: true });
+          navigate(getRoleHomeRoute(role), { replace: true });
           return;
         }
         setBusiness(result.business);
