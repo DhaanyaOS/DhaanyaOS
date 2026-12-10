@@ -26,6 +26,9 @@ interface EmployeeStockEntryProps {
   businessId: string;
   warehouseId: string;
   assignedCommodities: WarehouseCommodity[];
+  initialEditSubmissionId?: string | null;
+  onEditStarted?: () => void;
+  onSubmissionMutated?: () => void;
 }
 
 type TransactionType = 'INWARD' | 'OUTWARD';
@@ -120,6 +123,9 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
   businessId,
   warehouseId,
   assignedCommodities,
+  initialEditSubmissionId,
+  onEditStarted,
+  onSubmissionMutated,
 }) => {
   const { t } = useTranslation();
   const copy = t.employeeWarehouse;
@@ -204,11 +210,11 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
     setLines((current) => current.map((line) => line.key === key ? { ...line, ...patch } : line));
   };
 
-  const startEditing = async (submission: StockTransactionSubmission) => {
+  const startEditing = useCallback(async (submissionId: string) => {
     setOperation('edit');
     setMessage(null);
     try {
-      const detail = await getStockSubmission(submission.id);
+      const detail = await getStockSubmission(submissionId);
       setTransactionType(detail.submission.transaction_type);
       setTransactionDate(detail.submission.transaction_date);
       setReferenceNumber(detail.submission.reference_number || '');
@@ -228,7 +234,13 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
     } finally {
       setOperation(null);
     }
-  };
+  }, [copy.historyLoadError]);
+
+  useEffect(() => {
+    if (!initialEditSubmissionId) return;
+    onEditStarted?.();
+    void startEditing(initialEditSubmissionId);
+  }, [initialEditSubmissionId, onEditStarted, startEditing]);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -275,6 +287,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
       }
       resetForm();
       await loadHistory(0, false);
+      onSubmissionMutated?.();
     } catch (error) {
       setMessage({ kind: 'error', text: error instanceof Error ? error.message : copy.submitError });
     } finally {
@@ -290,6 +303,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
       await withdrawStockTransactionSubmission(submission.id);
       setMessage({ kind: 'success', text: copy.withdrawSuccess });
       await loadHistory(0, false);
+      onSubmissionMutated?.();
     } catch (error) {
       setMessage({ kind: 'error', text: error instanceof Error ? error.message : copy.submitError });
     } finally {
@@ -584,7 +598,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                       <button
                         type="button"
                         disabled={Boolean(operation)}
-                        onClick={() => void startEditing(submission)}
+                        onClick={() => void startEditing(submission.id)}
                         className="min-h-9 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#7DD3FC] dark:hover:bg-[#182334]"
                       >
                         {copy.editButton}

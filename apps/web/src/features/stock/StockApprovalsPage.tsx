@@ -225,7 +225,7 @@ export const StockApprovalsPage: React.FC = () => {
   const selectedSubmission = detail?.submission || submissions.find((submission) => submission.id === selectedId) || null;
 
   return (
-    <WorkspaceLayout businessName={business?.name}>
+    <WorkspaceLayout businessName={business?.name} role={business?.role}>
       <div className="space-y-6">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>

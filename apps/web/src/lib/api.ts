@@ -32,6 +32,7 @@ export interface Warehouse {
   city: string | null;
   state: string | null;
   storageFocus: string | null;
+  totalCapacityKg: number | null;
   status: string;
   createdAt: string;
   updatedAt: string;
@@ -44,6 +45,7 @@ export interface WarehousePayload {
   city?: string;
   state?: string;
   storageFocus?: string;
+  totalCapacityKg?: number | null;
 }
 
 export interface CreateEmployeeInvitationPayload {
@@ -653,6 +655,7 @@ export interface StockTransactionSubmission {
   submitted_by: string;
   submitted_at: string;
   updated_at: string;
+  items?: StockTransactionSubmissionItem[];
 }
 
 export interface StockTransactionSubmissionItem {
@@ -928,5 +931,134 @@ export async function withdrawStockTransactionSubmission(
     { p_submission_id: submissionId },
     'Failed to withdraw stock submission'
   );
+}
+
+export interface WarehouseStockCommodityBalance {
+  commodityId: string;
+  name: string;
+  isActive: boolean;
+  availableQuantityKg: number;
+  updatedAt: string | null;
+}
+
+export interface CommodityStockWarehouseBreakdown {
+  warehouseId: string;
+  warehouseName: string;
+  warehouseCode: string;
+  availableQuantityKg: number;
+}
+
+export interface CommodityStockSummary {
+  commodityId: string;
+  name: string;
+  isActive: boolean;
+  totalQuantityKg: number;
+  warehouseCount: number;
+  warehouses: CommodityStockWarehouseBreakdown[];
+}
+
+export interface WarehouseStockSummary {
+  id: string;
+  warehouseCode: string;
+  name: string;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  storageFocus: string | null;
+  status: string;
+  totalStockKg: number;
+  totalCapacityKg: number | null;
+  emptyCapacityKg: number | null;
+  occupiedPercentage: number | null;
+  inwardTotalKg: number;
+  outwardTotalKg: number;
+  commodityCount: number;
+  commodities: WarehouseStockCommodityBalance[];
+}
+
+export interface StockOverviewResponse {
+  totals: {
+    totalStockKg: number;
+    warehouseCount: number;
+    commodityCount: number;
+    commoditiesWithStockCount: number;
+    totalInwardKg: number;
+    totalOutwardKg: number;
+    totalCapacityKg: number | null;
+    totalEmptyCapacityKg: number | null;
+    warehousesWithCapacityCount: number;
+  };
+  commoditySummary: CommodityStockSummary[];
+  warehouseSummary: WarehouseStockSummary[];
+}
+
+export interface StockLedgerEntrySummary {
+  id: string;
+  commodityId: string;
+  commodityName: string;
+  entryType: string;
+  enteredQuantity: number;
+  enteredUnit: string;
+  bagWeightKg: number | null;
+  quantityKg: number;
+  signedQuantityKg: number;
+}
+
+export interface StockLedgerTransactionSummary {
+  id: string;
+  documentNumber: string;
+  transactionType: 'OPENING' | 'INWARD' | 'OUTWARD' | 'REVERSAL';
+  status: 'POSTED' | 'REVERSED';
+  transactionDate: string;
+  referenceNumber: string | null;
+  notes: string | null;
+  createdAt: string;
+  entries: StockLedgerEntrySummary[];
+}
+
+export interface WarehouseStockDetailResponse {
+  warehouse: {
+    id: string;
+    warehouseCode: string;
+    name: string;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    storageFocus: string | null;
+    totalCapacityKg: number | null;
+    status: string;
+  };
+  totals: {
+    totalStockKg: number;
+    totalCapacityKg: number | null;
+    emptyCapacityKg: number | null;
+    occupiedPercentage: number | null;
+    commodityCount: number;
+    inwardTotalKg: number;
+    outwardTotalKg: number;
+  };
+  commodities: WarehouseStockCommodityBalance[];
+  recentTransactions: StockLedgerTransactionSummary[];
+}
+
+/** Fetch aggregated stock overview across accessible active warehouses. */
+export async function getStockOverview(): Promise<StockOverviewResponse> {
+  const res = await fetchWithAuth('/api/stock/overview', {
+    method: 'GET',
+  });
+  return readStockSubmissionResponse(res, 'Failed to load stock overview');
+}
+
+/** Fetch live commodity balances and recent movements for a single warehouse. */
+export async function getWarehouseStockDetail(
+  warehouseId: string
+): Promise<WarehouseStockDetailResponse> {
+  const res = await fetchWithAuth(
+    `/api/stock/warehouses/${encodeURIComponent(warehouseId)}`,
+    {
+      method: 'GET',
+    }
+  );
+  return readStockSubmissionResponse(res, 'Failed to load warehouse stock details');
 }
 

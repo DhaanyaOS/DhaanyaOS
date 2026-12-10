@@ -24,9 +24,11 @@ import {
   PreselectedInactiveCommodity,
   InlineCreateCommodityResult,
 } from '../../components/CommodityMultiSelect';
+import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import {
   getCurrentBusiness,
   getWarehouses,
+  getStockOverview,
   createWarehouse,
   updateWarehouse,
   getCommodities,
@@ -40,16 +42,46 @@ import {
   WarehouseCommodity,
 } from '../../lib/api';
 
+type CapacityUnit = 'KG' | 'QUINTAL' | 'METRIC_TONNE';
+
+const CAPACITY_UNIT_FACTORS: Record<CapacityUnit, number> = {
+  KG: 1,
+  QUINTAL: 100,
+  METRIC_TONNE: 1000,
+};
+
+function parseCapacityInputToKg(
+  rawValue: string,
+  unit: CapacityUnit
+): { valid: boolean; capacityKg: number | null } {
+  const trimmed = rawValue.trim();
+  if (!trimmed) {
+    return { valid: true, capacityKg: null };
+  }
+  const numeric = Number(trimmed);
+  if (!Number.isFinite(numeric) || numeric <= 0) {
+    return { valid: false, capacityKg: null };
+  }
+  const normalizedKg = Math.round(numeric * CAPACITY_UNIT_FACTORS[unit] * 1000) / 1000;
+  if (!Number.isFinite(normalizedKg) || normalizedKg <= 0 || normalizedKg > 1_000_000_000) {
+    return { valid: false, capacityKg: null };
+  }
+  return { valid: true, capacityKg: normalizedKg };
+}
+
 interface WarehouseFormValues {
   name: string;
   address: string;
   city: string;
   state: string;
   storageFocus: string;
+  totalCapacity: string;
+  capacityUnit: CapacityUnit;
 }
 
 interface WarehouseFormErrors {
   name?: string;
+  totalCapacity?: string;
 }
 
 export const WarehousesPage: React.FC = () => {
@@ -59,6 +91,7 @@ export const WarehousesPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [business, setBusiness] = useState<BusinessData | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [stockByWarehouse, setStockByWarehouse] = useState<Record<string, number>>({});
   const [commoditiesByWarehouse, setCommoditiesByWarehouse] = useState<
     Record<string, WarehouseCommodity[]>
   >({});
@@ -74,6 +107,8 @@ export const WarehousesPage: React.FC = () => {
     city: '',
     state: '',
     storageFocus: '',
+    totalCapacity: '',
+    capacityUnit: 'KG',
   });
   const [touchedName, setTouchedName] = useState(false);
   const [errors, setErrors] = useState<WarehouseFormErrors>({});
@@ -110,12 +145,21 @@ export const WarehousesPage: React.FC = () => {
 
       setUserRole(role);
 
-      const warehouseRes = await getWarehouses();
+      const [warehouseRes, stockRes] = await Promise.all([
+        getWarehouses(),
+        getStockOverview().catch(() => null),
+      ]);
       const loadedWarehouses = warehouseRes.warehouses || [];
       setWarehouses(loadedWarehouses);
       if (warehouseRes.role) {
         setUserRole(warehouseRes.role);
       }
+
+      const nextStockMap: Record<string, number> = {};
+      for (const whStock of stockRes?.warehouseSummary || []) {
+        nextStockMap[whStock.id] = whStock.totalStockKg;
+      }
+      setStockByWarehouse(nextStockMap);
 
       if (loadedWarehouses.length > 0) {
         const commodityResults = await Promise.allSettled(
@@ -158,16 +202,28 @@ export const WarehousesPage: React.FC = () => {
       nextErrors.name = t.validation.warehouseNameMinLength;
     }
 
+    const capCheck = parseCapacityInputToKg(formVals.totalCapacity, formVals.capacityUnit);
+    if (!capCheck.valid) {
+      nextErrors.totalCapacity = t.warehouses.capacityError;
+    }
+
     return nextErrors;
   };
 
   const handleChange = (field: keyof WarehouseFormValues, value: string) => {
-    const updated = { ...values, [field]: value };
+    const updated = { ...values, [field]: value } as WarehouseFormValues;
     setValues(updated);
     setFormError(null);
 
-    if (field === 'name' && touchedName) {
-      setErrors(validateForm(updated));
+    if ((field === 'name' && touchedName) || field === 'totalCapacity' || field === 'capacityUnit') {
+      const nextErrors = validateForm(updated);
+      setErrors((prev) => ({
+        ...prev,
+        ...(field === 'name' ? { name: nextErrors.name } : {}),
+        ...(field === 'totalCapacity' || field === 'capacityUnit'
+          ? { totalCapacity: nextErrors.totalCapacity }
+          : {}),
+      }));
     }
   };
 
@@ -219,6 +275,8 @@ export const WarehousesPage: React.FC = () => {
       city: '',
       state: '',
       storageFocus: '',
+      totalCapacity: '',
+      capacityUnit: 'KG',
     });
     setTouchedName(false);
     setErrors({});
@@ -252,6 +310,11 @@ export const WarehousesPage: React.FC = () => {
       city: warehouse.city || '',
       state: warehouse.state || '',
       storageFocus: warehouse.storageFocus || '',
+      totalCapacity:
+        warehouse.totalCapacityKg !== null && warehouse.totalCapacityKg !== undefined
+          ? String(warehouse.totalCapacityKg)
+          : '',
+      capacityUnit: 'KG',
     });
     setPreselectedInactiveCommodities([]);
     setInitialAssignedCommodityIds([]);
@@ -399,12 +462,14 @@ export const WarehousesPage: React.FC = () => {
 
     setIsSubmitting(true);
 
+    const capacityParsed = parseCapacityInputToKg(values.totalCapacity, values.capacityUnit);
     const payload = {
       name: values.name.trim(),
       address: values.address.trim() || undefined,
       city: values.city.trim() || undefined,
       state: values.state.trim() || undefined,
       storageFocus: values.storageFocus.trim() || undefined,
+      totalCapacityKg: capacityParsed.capacityKg,
     };
 
     try {
@@ -497,7 +562,7 @@ export const WarehousesPage: React.FC = () => {
   ).length;
 
   return (
-    <WorkspaceLayout businessName={business?.name}>
+    <WorkspaceLayout businessName={business?.name} role={business?.role || userRole}>
       <div className="space-y-6">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -718,6 +783,48 @@ export const WarehousesPage: React.FC = () => {
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <FormInput
+                    id="warehouse-capacity-input"
+                    label={t.warehouses.capacityLabel}
+                    type="number"
+                    min="0.001"
+                    max="1000000000"
+                    step="0.001"
+                    inputMode="decimal"
+                    value={values.totalCapacity}
+                    disabled={isSubmitting}
+                    placeholder={t.warehouses.capacityPlaceholder}
+                    error={errors.totalCapacity}
+                    onChange={(e) => handleChange('totalCapacity', e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="warehouse-capacity-unit"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]"
+                  >
+                    {t.warehouses.capacityUnitLabel}
+                  </label>
+                  <select
+                    id="warehouse-capacity-unit"
+                    value={values.capacityUnit}
+                    disabled={isSubmitting}
+                    onChange={(e) => handleChange('capacityUnit', e.target.value)}
+                    className="w-full h-[46px] rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] px-3.5 text-sm font-medium text-[#202B36] dark:text-[#F3F4F6] outline-hidden focus:border-[#15548A] dark:focus:border-[#38BDF8] focus:ring-2 focus:ring-[#15548A]/20 disabled:opacity-60"
+                  >
+                    <option value="KG">KG</option>
+                    <option value="QUINTAL">QUINTAL</option>
+                    <option value="METRIC_TONNE">METRIC_TONNE</option>
+                  </select>
+                </div>
+              </div>
+              <p className="text-[11px] text-[#64748B] dark:text-[#AAB5C2] -mt-2">
+                {t.warehouses.capacityHelp}
+              </p>
+
               <CommodityMultiSelect
                 availableCommodities={availableCommodities}
                 preselectedInactiveCommodities={preselectedInactiveCommodities}
@@ -869,6 +976,12 @@ export const WarehousesPage: React.FC = () => {
                       </span>
                     </span>
                   </div>
+
+                  <WarehouseStockDonut
+                    storedKg={stockByWarehouse[warehouse.id] || 0}
+                    totalCapacityKg={warehouse.totalCapacityKg}
+                    size="sm"
+                  />
 
                   {/* Location & Address */}
                   <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] space-y-2.5 text-xs text-[#64748B] dark:text-[#AAB5C2]">

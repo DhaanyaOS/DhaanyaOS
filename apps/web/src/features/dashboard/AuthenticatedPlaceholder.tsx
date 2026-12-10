@@ -18,7 +18,16 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
-import { getCurrentBusiness, getWarehouses, BusinessData, Warehouse } from '../../lib/api';
+import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
+import {
+  getCurrentBusiness,
+  getStockOverview,
+  getWarehouses,
+  BusinessData,
+  StockOverviewResponse,
+  Warehouse,
+} from '../../lib/api';
+import { formatStockKg } from '../employees/useEmployeeWorkspace';
 
 export const AuthenticatedPlaceholder: React.FC = () => {
   const { user } = useAuth();
@@ -28,6 +37,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [business, setBusiness] = useState<BusinessData | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [stockOverview, setStockOverview] = useState<StockOverviewResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,6 +45,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
     setIsLoading(true);
     setBusiness(null);
     setWarehouses([]);
+    setStockOverview(null);
     setError(null);
 
     async function loadBusinessData() {
@@ -62,9 +73,13 @@ export const AuthenticatedPlaceholder: React.FC = () => {
         setBusiness(result.business);
 
         try {
-          const warehouseRes = await getWarehouses();
+          const [warehouseRes, overviewRes] = await Promise.all([
+            getWarehouses(),
+            getStockOverview().catch(() => null),
+          ]);
           if (isMounted) {
             setWarehouses(warehouseRes.warehouses || []);
+            setStockOverview(overviewRes);
           }
         } catch (whErr) {
           console.warn('[Workspace] Could not load warehouse summary:', whErr);
@@ -127,7 +142,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
   ).length;
 
   return (
-    <WorkspaceLayout businessName={business?.name}>
+    <WorkspaceLayout businessName={business?.name} role={business?.role}>
       {isLoading ? (
         <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
           <Loader2 className="w-9 h-9 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
@@ -247,6 +262,32 @@ export const AuthenticatedPlaceholder: React.FC = () => {
                     {t.workspace.activeWarehouses}
                   </span>
                 </div>
+                {stockOverview && (
+                  <>
+                    <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
+                    <div>
+                      <span className="text-2xl font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8] block">
+                        {formatStockKg(stockOverview.totals.totalStockKg)}
+                      </span>
+                      <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                        {t.warehouses.totalStoredLabel}
+                      </span>
+                    </div>
+                  </>
+                )}
+                {stockOverview && stockOverview.totals.totalEmptyCapacityKg !== null && (
+                  <>
+                    <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
+                    <div>
+                      <span className="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B] block">
+                        {formatStockKg(stockOverview.totals.totalEmptyCapacityKg)}
+                      </span>
+                      <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                        {t.warehouses.totalEmptyLabel}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -258,6 +299,57 @@ export const AuthenticatedPlaceholder: React.FC = () => {
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </Link>
           </div>
+
+          {/* Warehouse-wise Stock & Capacity Cards */}
+          {stockOverview && stockOverview.warehouseSummary.length > 0 && (
+            <section className="space-y-4">
+              <div>
+                <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                  {t.warehouses.dashboardCapacityTitle}
+                </h2>
+                <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                  {t.warehouses.dashboardCapacitySubtitle}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {stockOverview.warehouseSummary.map((wh) => (
+                  <div
+                    key={wh.id}
+                    className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                          {wh.warehouseCode}
+                        </span>
+                        <h3 className="mt-1.5 text-base font-bold text-[#202B36] dark:text-[#F3F4F6] truncate">
+                          {wh.name}
+                        </h3>
+                      </div>
+
+                      {wh.totalCapacityKg === null && (
+                        <div className="text-right shrink-0">
+                          <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2] block">
+                            {t.warehouses.storedLabel}
+                          </span>
+                          <span className="text-sm font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                            {formatStockKg(wh.totalStockKg)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <WarehouseStockDonut
+                      storedKg={wh.totalStockKg}
+                      totalCapacityKg={wh.totalCapacityKg}
+                      size="sm"
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Scope Notice */}
           <div className="p-4 rounded-xl bg-blue-50/70 dark:bg-sky-950/30 border border-blue-100 dark:border-sky-900/40 text-xs text-[#15548A] dark:text-sky-300 flex items-start gap-3">

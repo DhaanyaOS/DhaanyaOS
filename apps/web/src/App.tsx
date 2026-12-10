@@ -11,7 +11,10 @@ import { WarehousesPage } from './features/warehouses/WarehousesPage';
 import { EmployeesPage } from './features/employees/EmployeesPage';
 import { CommoditiesPage } from './features/commodities/CommoditiesPage';
 import { EmployeeLandingPage } from './features/employees/EmployeeLandingPage';
+import { EmployeeWarehousesPage } from './features/employees/EmployeeWarehousesPage';
 import { EmployeeWarehouseDashboardPage } from './features/employees/EmployeeWarehouseDashboardPage';
+import { EmployeeStockMovementPage } from './features/employees/EmployeeStockMovementPage';
+import { EmployeeSubmissionsPage } from './features/employees/EmployeeSubmissionsPage';
 import { StockApprovalsPage } from './features/stock/StockApprovalsPage';
 import { AcceptInvitationPage } from './features/invitations/AcceptInvitationPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -55,10 +58,38 @@ export const App: React.FC = () => {
               }
             />
             <Route
+              path="/employee/dashboard"
+              element={<Navigate to="/employee-home" replace />}
+            />
+            <Route
+              path="/employee/warehouses"
+              element={
+                <ProtectedRoute>
+                  <EmployeeWarehousesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/employee/warehouses/:warehouseId"
               element={
                 <ProtectedRoute>
                   <EmployeeWarehouseDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/employee/stock-movement"
+              element={
+                <ProtectedRoute>
+                  <EmployeeStockMovementPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/employee/submissions"
+              element={
+                <ProtectedRoute>
+                  <EmployeeSubmissionsPage />
                 </ProtectedRoute>
               }
             />
