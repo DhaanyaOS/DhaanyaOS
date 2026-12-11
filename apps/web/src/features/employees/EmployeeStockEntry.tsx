@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { FloatingSelect } from '../../components/FloatingSelect';
 import {
   editStockTransactionSubmission,
   getMyStockSubmissions,
@@ -404,25 +405,27 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                   const bagWeightMilli = decimalToMilli(line.bagWeightKg);
                   return (
                     <div key={line.key} className="grid grid-cols-1 items-end gap-3 py-4 sm:grid-cols-2 lg:grid-cols-12">
-                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-4">
-                        {copy.commodityLabel}
-                        <select
+                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-4">
+                        <label htmlFor={`commodity-${line.key}`}>{copy.commodityLabel}</label>
+                        <FloatingSelect
+                          id={`commodity-${line.key}`}
+                          ariaLabel={copy.commodityLabel}
                           required
                           value={line.commodityId}
-                          onChange={(event) => updateLine(line.key, {
-                            commodityId: event.target.value,
-                            sourceUnregisteredSubmissionId: event.target.value === line.commodityId
+                          placeholder={copy.selectCommodity}
+                          onChange={(nextValue) => updateLine(line.key, {
+                            commodityId: nextValue,
+                            sourceUnregisteredSubmissionId: nextValue === line.commodityId
                               ? line.sourceUnregisteredSubmissionId
                               : null,
                           })}
-                          className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
-                        >
-                          <option value="">{copy.selectCommodity}</option>
-                          {activeCommodities.map((commodity) => (
-                            <option key={commodity.commodityId} value={commodity.commodityId}>{commodity.name}</option>
-                          ))}
-                        </select>
-                      </label>
+                          options={activeCommodities.map((commodity) => ({
+                            value: commodity.commodityId,
+                            label: commodity.name,
+                          }))}
+                          triggerClassName="h-10 rounded-md dark:bg-[#182334]"
+                        />
+                      </div>
                       <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
                         {copy.quantityLabel}
                         <input
@@ -437,19 +440,22 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
                         />
                       </label>
-                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
-                        {copy.unitLabel}
-                        <select
+                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                        <label htmlFor={`unit-${line.key}`}>{copy.unitLabel}</label>
+                        <FloatingSelect
+                          id={`unit-${line.key}`}
+                          ariaLabel={copy.unitLabel}
                           value={line.unit}
-                          onChange={(event) => updateLine(line.key, { unit: event.target.value as QuantityUnit })}
-                          className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
-                        >
-                          <option value="KG">KG</option>
-                          <option value="QUINTAL">QUINTAL</option>
-                          <option value="METRIC_TONNE">METRIC_TONNE</option>
-                          <option value="BAG">BAG</option>
-                        </select>
-                      </label>
+                          onChange={(nextValue) => updateLine(line.key, { unit: nextValue as QuantityUnit })}
+                          options={[
+                            { value: 'KG', label: 'KG' },
+                            { value: 'QUINTAL', label: 'QUINTAL' },
+                            { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
+                            { value: 'BAG', label: 'BAG' },
+                          ]}
+                          triggerClassName="h-10 rounded-md dark:bg-[#182334]"
+                        />
+                      </div>
                       {line.unit === 'BAG' ? (
                         <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
                           {copy.bagWeightLabel}

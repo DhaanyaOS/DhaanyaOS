@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { FloatingSelect } from '../../components/FloatingSelect';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
@@ -262,32 +263,47 @@ export const StockApprovalsPage: React.FC = () => {
               >{copy.historyTab}</button>
 
               <div className="ml-auto flex w-full flex-wrap gap-2 sm:w-auto">
-                <label className="flex min-w-44 flex-1 items-center gap-2 rounded-md border border-[#D7DEE7] bg-white px-2.5 dark:border-[#374151] dark:bg-[#1F2937] sm:flex-none">
-                  <span className="sr-only">{copy.warehouseFilter}</span>
-                  <select value={warehouseFilter} onChange={(event) => setWarehouseFilter(event.target.value)} className="h-9 w-full bg-transparent text-xs text-[#334155] outline-none dark:text-[#E2E8F0]">
-                    <option value="ALL">{copy.allWarehouses}</option>
-                    {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}
-                  </select>
-                </label>
-                <label className="flex min-w-36 items-center gap-2 rounded-md border border-[#D7DEE7] bg-white px-2.5 dark:border-[#374151] dark:bg-[#1F2937]">
-                  <span className="sr-only">{copy.transactionTypeFilter}</span>
-                  <select value={transactionTypeFilter} onChange={(event) => setTransactionTypeFilter(event.target.value as TransactionTypeFilter)} className="h-9 w-full bg-transparent text-xs text-[#334155] outline-none dark:text-[#E2E8F0]">
-                    <option value="ALL">{copy.allTypes}</option>
-                    <option value="INWARD">{copy.inward}</option>
-                    <option value="OUTWARD">{copy.outward}</option>
-                  </select>
-                </label>
+                <FloatingSelect
+                  ariaLabel={copy.warehouseFilter}
+                  value={warehouseFilter}
+                  onChange={setWarehouseFilter}
+                  options={[
+                    { value: 'ALL', label: copy.allWarehouses },
+                    ...warehouses.map((warehouse) => ({
+                      value: warehouse.id,
+                      label: warehouse.name,
+                    })),
+                  ]}
+                  className="min-w-44 flex-1 sm:flex-none"
+                  triggerClassName="h-9 rounded-md text-xs text-[#334155] dark:text-[#E2E8F0]"
+                />
+                <FloatingSelect
+                  ariaLabel={copy.transactionTypeFilter}
+                  value={transactionTypeFilter}
+                  onChange={(nextValue) => setTransactionTypeFilter(nextValue as TransactionTypeFilter)}
+                  options={[
+                    { value: 'ALL', label: copy.allTypes },
+                    { value: 'INWARD', label: copy.inward },
+                    { value: 'OUTWARD', label: copy.outward },
+                  ]}
+                  className="min-w-36"
+                  triggerClassName="h-9 rounded-md text-xs text-[#334155] dark:text-[#E2E8F0]"
+                />
                 {view === 'history' && (
-                  <label className="flex min-w-40 items-center gap-2 rounded-md border border-[#D7DEE7] bg-white px-2.5 dark:border-[#374151] dark:bg-[#1F2937]">
-                    <span className="sr-only">{copy.statusFilter}</span>
-                    <select value={historyStatus} onChange={(event) => setHistoryStatus(event.target.value as StockSubmissionStatusFilter)} className="h-9 w-full bg-transparent text-xs text-[#334155] outline-none dark:text-[#E2E8F0]">
-                      <option value="ALL">{copy.allStatuses}</option>
-                      <option value="APPROVED">{copy.statusLabels.APPROVED}</option>
-                      <option value="REJECTED">{copy.statusLabels.REJECTED}</option>
-                      <option value="WITHDRAWN">{copy.statusLabels.WITHDRAWN}</option>
-                      <option value="PENDING_APPROVAL">{copy.statusLabels.PENDING_APPROVAL}</option>
-                    </select>
-                  </label>
+                  <FloatingSelect
+                    ariaLabel={copy.statusFilter}
+                    value={historyStatus}
+                    onChange={(nextValue) => setHistoryStatus(nextValue as StockSubmissionStatusFilter)}
+                    options={[
+                      { value: 'ALL', label: copy.allStatuses },
+                      { value: 'APPROVED', label: copy.statusLabels.APPROVED },
+                      { value: 'REJECTED', label: copy.statusLabels.REJECTED },
+                      { value: 'WITHDRAWN', label: copy.statusLabels.WITHDRAWN },
+                      { value: 'PENDING_APPROVAL', label: copy.statusLabels.PENDING_APPROVAL },
+                    ]}
+                    className="min-w-40"
+                    triggerClassName="h-9 rounded-md text-xs text-[#334155] dark:text-[#E2E8F0]"
+                  />
                 )}
               </div>
             </div>

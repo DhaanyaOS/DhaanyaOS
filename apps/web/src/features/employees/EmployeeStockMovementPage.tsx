@@ -10,6 +10,7 @@ import {
   Warehouse as WarehouseIcon,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { FloatingSelect } from '../../components/FloatingSelect';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   getStockOverview,
@@ -151,23 +152,26 @@ export const EmployeeStockMovementPage: React.FC = () => {
           </div>
 
           {!isLoading && !combinedError && warehouses.length > 0 && selectedWarehouse && (
-            <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] min-w-60">
-              <span className="flex items-center gap-1.5">
+            <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] min-w-60">
+              <label
+                htmlFor="stock-movement-warehouse"
+                className="flex items-center gap-1.5"
+              >
                 <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
                 <span>{portal.selectWarehouseLabel}</span>
-              </span>
-              <select
+              </label>
+              <FloatingSelect
+                id="stock-movement-warehouse"
+                ariaLabel={portal.selectWarehouseLabel}
                 value={selectedWarehouse.id}
-                onChange={(e) => handleWarehouseChange(e.target.value)}
-                className="h-10 rounded-xl border border-[#D7DEE7] dark:border-[#374151] bg-white dark:bg-[#1F2937] px-3 text-sm font-semibold text-[#202B36] dark:text-white outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20"
-              >
-                {warehouses.map((wh) => (
-                  <option key={wh.id} value={wh.id}>
-                    {wh.warehouseCode} — {wh.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={handleWarehouseChange}
+                options={warehouses.map((wh) => ({
+                  value: wh.id,
+                  label: `${wh.warehouseCode} — ${wh.name}`,
+                }))}
+                triggerClassName="h-10 font-semibold"
+              />
+            </div>
           )}
         </header>
 

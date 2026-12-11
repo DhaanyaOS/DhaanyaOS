@@ -19,6 +19,7 @@ import {
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { FormInput } from '../../components/FormInput';
+import { FloatingSelect } from '../../components/FloatingSelect';
 import {
   CommodityMultiSelect,
   PreselectedInactiveCommodity,
@@ -809,17 +810,19 @@ export const WarehousesPage: React.FC = () => {
                   >
                     {t.warehouses.capacityUnitLabel}
                   </label>
-                  <select
+                  <FloatingSelect
                     id="warehouse-capacity-unit"
+                    ariaLabel={t.warehouses.capacityUnitLabel}
                     value={values.capacityUnit}
                     disabled={isSubmitting}
-                    onChange={(e) => handleChange('capacityUnit', e.target.value)}
-                    className="w-full h-[46px] rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] px-3.5 text-sm font-medium text-[#202B36] dark:text-[#F3F4F6] outline-hidden focus:border-[#15548A] dark:focus:border-[#38BDF8] focus:ring-2 focus:ring-[#15548A]/20 disabled:opacity-60"
-                  >
-                    <option value="KG">KG</option>
-                    <option value="QUINTAL">QUINTAL</option>
-                    <option value="METRIC_TONNE">METRIC_TONNE</option>
-                  </select>
+                    onChange={(nextValue) => handleChange('capacityUnit', nextValue)}
+                    options={[
+                      { value: 'KG', label: 'KG' },
+                      { value: 'QUINTAL', label: 'QUINTAL' },
+                      { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
+                    ]}
+                    triggerClassName="h-[46px] dark:bg-[#182334]"
+                  />
                 </div>
               </div>
               <p className="text-[11px] text-[#64748B] dark:text-[#AAB5C2] -mt-2">

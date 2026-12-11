@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { FloatingSelect } from '../../components/FloatingSelect';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   BusinessCommodity,
@@ -259,43 +260,48 @@ export const EmployeeSubmissionsPage: React.FC = () => {
 
           {/* Filters */}
           <div className="flex flex-wrap items-center gap-2.5 border-b border-[#E5E9EF] dark:border-[#374151] pb-4">
-            <select
-              aria-label={portal.warehouseLabel}
+            <FloatingSelect
+              ariaLabel={portal.warehouseLabel}
               value={warehouseFilter}
-              onChange={(e) => setWarehouseFilter(e.target.value)}
-              className="h-9 min-w-44 rounded-lg border border-[#D7DEE7] dark:border-[#374151] bg-white dark:bg-[#1F2937] px-3 text-xs font-medium text-[#202B36] dark:text-[#F3F4F6] outline-none focus:border-[#258DB1]"
-            >
-              <option value="ALL">{portal.allWarehousesFilter}</option>
-              {warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.warehouseCode} — {w.name}
-                </option>
-              ))}
-            </select>
+              onChange={setWarehouseFilter}
+              options={[
+                { value: 'ALL', label: portal.allWarehousesFilter },
+                ...warehouses.map((w) => ({
+                  value: w.id,
+                  label: `${w.warehouseCode} — ${w.name}`,
+                })),
+              ]}
+              className="min-w-44"
+              triggerClassName="h-9 rounded-lg text-xs"
+            />
 
-            <select
-              aria-label={copy.transactionTypeLabel}
+            <FloatingSelect
+              ariaLabel={copy.transactionTypeLabel}
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as TransactionTypeFilter)}
-              className="h-9 min-w-36 rounded-lg border border-[#D7DEE7] dark:border-[#374151] bg-white dark:bg-[#1F2937] px-3 text-xs font-medium text-[#202B36] dark:text-[#F3F4F6] outline-none focus:border-[#258DB1]"
-            >
-              <option value="ALL">{portal.allTypesFilter}</option>
-              <option value="INWARD">{copy.inwardOption}</option>
-              <option value="OUTWARD">{copy.outwardOption}</option>
-            </select>
+              onChange={(nextValue) => setTypeFilter(nextValue as TransactionTypeFilter)}
+              options={[
+                { value: 'ALL', label: portal.allTypesFilter },
+                { value: 'INWARD', label: copy.inwardOption },
+                { value: 'OUTWARD', label: copy.outwardOption },
+              ]}
+              className="min-w-36"
+              triggerClassName="h-9 rounded-lg text-xs"
+            />
 
-            <select
-              aria-label={t.stockApprovals.statusFilter}
+            <FloatingSelect
+              ariaLabel={t.stockApprovals.statusFilter}
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as StockSubmissionStatusFilter)}
-              className="h-9 min-w-40 rounded-lg border border-[#D7DEE7] dark:border-[#374151] bg-white dark:bg-[#1F2937] px-3 text-xs font-medium text-[#202B36] dark:text-[#F3F4F6] outline-none focus:border-[#258DB1]"
-            >
-              <option value="ALL">{portal.allStatusesFilter}</option>
-              <option value="PENDING_APPROVAL">{copy.statusLabels.PENDING_APPROVAL}</option>
-              <option value="APPROVED">{copy.statusLabels.APPROVED}</option>
-              <option value="REJECTED">{copy.statusLabels.REJECTED}</option>
-              <option value="WITHDRAWN">{copy.statusLabels.WITHDRAWN}</option>
-            </select>
+              onChange={(nextValue) => setStatusFilter(nextValue as StockSubmissionStatusFilter)}
+              options={[
+                { value: 'ALL', label: portal.allStatusesFilter },
+                { value: 'PENDING_APPROVAL', label: copy.statusLabels.PENDING_APPROVAL },
+                { value: 'APPROVED', label: copy.statusLabels.APPROVED },
+                { value: 'REJECTED', label: copy.statusLabels.REJECTED },
+                { value: 'WITHDRAWN', label: copy.statusLabels.WITHDRAWN },
+              ]}
+              className="min-w-40"
+              triggerClassName="h-9 rounded-lg text-xs"
+            />
 
             <span className="ml-auto text-xs font-semibold tabular-nums text-[#64748B] dark:text-[#AAB5C2]">
               {total} {portal.submissionCountLabel}
