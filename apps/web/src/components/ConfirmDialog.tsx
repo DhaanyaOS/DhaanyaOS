@@ -6,7 +6,7 @@ interface ConfirmDialogProps {
   isOpen: boolean;
   title: string;
   message?: string;
-  detail?: string;
+  detail?: React.ReactNode;
   confirmLabel: string;
   cancelLabel: string;
   isConfirming?: boolean;
@@ -68,7 +68,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         aria-labelledby={titleId}
         aria-describedby={hasDescription ? descriptionId : undefined}
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-sm rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#38BDF8]/15"
+        className="w-full max-w-md rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#38BDF8]/15"
       >
         <div className="flex items-start gap-3.5">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#F4B51B]/45 bg-[#F4B51B]/15 text-[#9A6700] dark:border-[#F4B51B]/40 dark:bg-[#F4B51B]/15 dark:text-[#F4B51B]">

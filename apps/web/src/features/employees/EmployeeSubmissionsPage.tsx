@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -11,6 +11,8 @@ import {
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { FloatingSelect } from '../../components/FloatingSelect';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { FloatingDetailModal } from '../../components/FloatingDetailModal';
+import { WithdrawSubmissionSummary } from './WithdrawSubmissionSummary';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   BusinessCommodity,
@@ -62,6 +64,8 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   const [listError, setListError] = useState<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selectedId;
   const [detail, setDetail] = useState<StockSubmissionDetail | null>(null);
   const [reviewHistory, setReviewHistory] = useState<StockSubmissionReviewHistory | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -111,8 +115,8 @@ export const EmployeeSubmissionsPage: React.FC = () => {
 
         if (
           !append &&
-          selectedId &&
-          !page.submissions.some((submission) => submission.id === selectedId)
+          selectedIdRef.current &&
+          !page.submissions.some((submission) => submission.id === selectedIdRef.current)
         ) {
           setSelectedId(null);
           setDetail(null);
@@ -125,7 +129,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
         setSubmissionsLoaded(true);
       }
     },
-    [copy.historyLoadError, selectedId, statusFilter, typeFilter, warehouseFilter]
+    [copy.historyLoadError, statusFilter, typeFilter, warehouseFilter]
   );
 
   useEffect(() => {
@@ -139,6 +143,10 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   );
   const commodityMap = useMemo(
     () => new Map(commodities.map((c) => [c.id, c])),
+    [commodities]
+  );
+  const commodityNameMap = useMemo(
+    () => new Map(commodities.map((c) => [c.id, c.name])),
     [commodities]
   );
 
@@ -199,6 +207,204 @@ export const EmployeeSubmissionsPage: React.FC = () => {
     if (!detail?.items) return 0;
     return detail.items.reduce((sum, item) => sum + computeSubmissionItemKg(item), 0);
   }, [detail?.items]);
+
+  const handleCloseDetail = useCallback(() => {
+    setSelectedId(null);
+    setDetail(null);
+    setReviewHistory(null);
+    setDetailError(null);
+  }, []);
+
+  const submissionDetailContent = detailLoading ? (
+    <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+      <Loader2 className="h-4 w-4 animate-spin" />
+      <span>{copy.historyLoading}</span>
+    </div>
+  ) : detailError ? (
+    <p role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">
+      {detailError}
+    </p>
+  ) : !detail || !selectedSubmission ? (
+    <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+      {portal.selectSubmissionPrompt}
+    </p>
+  ) : (
+    <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+      <div className="space-y-3 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${getSubmissionStatusClasses(
+              selectedSubmission.status
+            )}`}
+          >
+            {copy.statusLabels[selectedSubmission.status]}
+          </span>
+          <span className="text-xs font-bold text-[#334155] dark:text-[#CBD5E1]">
+            {selectedSubmission.transaction_type === 'INWARD'
+              ? copy.inwardOption
+              : copy.outwardOption}
+          </span>
+          <span className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
+            {selectedSubmission.transaction_date}
+          </span>
+        </div>
+
+        <dl className="grid grid-cols-1 gap-x-3 gap-y-2 text-xs sm:grid-cols-2">
+          <div>
+            <dt className="text-[#64748B] dark:text-[#AAB5C2]">
+              {portal.warehouseLabel}
+            </dt>
+            <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+              {warehouseMap.get(selectedSubmission.warehouse_id)?.name ||
+                selectedSubmission.warehouse_id}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[#64748B] dark:text-[#AAB5C2]">
+              {t.stockApprovals.referenceNumber}
+            </dt>
+            <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+              {selectedSubmission.reference_number || t.stockApprovals.notProvided}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[#64748B] dark:text-[#AAB5C2]">
+              {portal.submittedAtLabel}
+            </dt>
+            <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+              {new Date(selectedSubmission.submitted_at).toLocaleString()}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[#64748B] dark:text-[#AAB5C2]">
+              {portal.totalSubmittedKgLabel}
+            </dt>
+            <dd className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+              {formatStockKg(selectedDetailTotalKg)}
+            </dd>
+          </div>
+        </dl>
+
+        {selectedSubmission.notes && (
+          <p className="whitespace-pre-wrap rounded-lg bg-[#F7F8F7] dark:bg-[#182334] p-2.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
+            {selectedSubmission.notes}
+          </p>
+        )}
+
+        {selectedSubmission.status === 'REJECTED' &&
+          selectedSubmission.rejection_reason && (
+            <p className="rounded-lg bg-red-50 p-2.5 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-200">
+              <strong>{copy.rejectionReasonLabel}: </strong>
+              {selectedSubmission.rejection_reason}
+            </p>
+          )}
+      </div>
+
+      {/* Commodity Lines */}
+      <div className="p-4">
+        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">
+          {t.stockApprovals.commodityLines}
+        </h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#AAB5C2]">
+              <tr>
+                <th className="py-2 pr-2">{t.stockApprovals.commodity}</th>
+                <th className="py-2 pr-2">{t.stockApprovals.quantity}</th>
+                <th className="py-2 pr-2">{t.stockApprovals.unit}</th>
+                <th className="py-2 text-right">{t.stockApprovals.normalizedKg}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+              {detail.items.map((item) => (
+                <tr key={item.id}>
+                  <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                    {commodityMap.get(item.commodity_id)?.name ||
+                      item.commodity_id.slice(0, 8)}
+                  </td>
+                  <td className="py-2 pr-2 tabular-nums">
+                    {Number(item.entered_quantity)}
+                  </td>
+                  <td className="py-2 pr-2">
+                    {item.entered_unit}
+                    {item.entered_unit === 'BAG'
+                      ? ` (${item.bag_weight_kg} kg)`
+                      : ''}
+                  </td>
+                  <td className="py-2 text-right font-semibold tabular-nums">
+                    {formatStockKg(computeSubmissionItemKg(item))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Actions for Pending Submissions */}
+      {selectedSubmission.status === 'PENDING_APPROVAL' && (
+        <div className="flex flex-wrap gap-2 p-4">
+          <button
+            type="button"
+            disabled={withdrawing}
+            onClick={() =>
+              navigate(
+                `/employee/stock-movement?warehouseId=${encodeURIComponent(
+                  selectedSubmission.warehouse_id
+                )}&editSubmissionId=${encodeURIComponent(selectedSubmission.id)}`
+              )
+            }
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] px-3 text-xs font-bold text-white disabled:opacity-50"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            <span>{portal.editInStockMovement}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={withdrawing}
+            onClick={() => setPendingWithdraw(selectedSubmission)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
+          >
+            {withdrawing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Trash2 className="h-3.5 w-3.5" />
+            )}
+            <span>{copy.withdrawButton}</span>
+          </button>
+        </div>
+      )}
+
+      {/* Review / Audit History */}
+      <div className="p-4">
+        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">
+          {portal.reviewTimelineTitle}
+        </h3>
+        {!reviewHistory?.reviews.length ? (
+          <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
+            {portal.noReviewEvents}
+          </p>
+        ) : (
+          <ol className="space-y-2">
+            {reviewHistory.reviews.map((review: StockTransactionReview) => (
+              <li
+                key={review.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#258DB1]/40 pl-3 text-xs"
+              >
+                <span className="font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                  {t.stockApprovals.reviewEventLabels[review.event_type]}
+                </span>
+                <time className="text-[#64748B] dark:text-[#AAB5C2]">
+                  {new Date(review.created_at).toLocaleString()}
+                </time>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role}>
@@ -331,10 +537,10 @@ export const EmployeeSubmissionsPage: React.FC = () => {
           )}
 
           {/* Master-Detail Submissions Grid */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.95fr)]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.95fr)] lg:items-start">
             {/* Left List */}
-            <section className="min-w-0 rounded-2xl border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937] shadow-xs overflow-hidden">
-              <div className="flex items-center justify-between border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
+            <section className="min-w-0 flex flex-col max-h-[65dvh] lg:max-h-[calc(100dvh-16rem)] rounded-2xl border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937] shadow-xs overflow-hidden">
+              <div className="flex shrink-0 items-center justify-between border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
                 <h2 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
                   {portal.mySubmissionsTitle}
                 </h2>
@@ -343,308 +549,132 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                 </span>
               </div>
 
-              {listLoading && submissions.length === 0 ? (
-                <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>{copy.historyLoading}</span>
-                </div>
-              ) : submissions.length === 0 ? (
-                <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                  {portal.emptySubmissionsFilter}
-                </p>
-              ) : (
-                <ul className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
-                  {submissions.map((submission) => {
-                    const wh = warehouseMap.get(submission.warehouse_id);
-                    const items = submission.items || [];
-                    const totalKg = items.reduce(
-                      (sum, item) => sum + computeSubmissionItemKg(item),
-                      0
-                    );
-                    const previewNames = items
-                      .slice(0, 2)
-                      .map((item) => commodityMap.get(item.commodity_id)?.name || 'Commodity')
-                      .join(', ');
-                    const extraItems = items.length > 2 ? ` +${items.length - 2}` : '';
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                {listLoading && submissions.length === 0 ? (
+                  <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>{copy.historyLoading}</span>
+                  </div>
+                ) : submissions.length === 0 ? (
+                  <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                    {portal.emptySubmissionsFilter}
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+                    {submissions.map((submission) => {
+                      const wh = warehouseMap.get(submission.warehouse_id);
+                      const items = submission.items || [];
+                      const totalKg = items.reduce(
+                        (sum, item) => sum + computeSubmissionItemKg(item),
+                        0
+                      );
+                      const previewNames = items
+                        .slice(0, 2)
+                        .map((item) => commodityMap.get(item.commodity_id)?.name || 'Commodity')
+                        .join(', ');
+                      const extraItems = items.length > 2 ? ` +${items.length - 2}` : '';
 
-                    return (
-                      <li key={submission.id}>
-                        <button
-                          type="button"
-                          onClick={() => void loadDetail(submission.id)}
-                          aria-current={selectedId === submission.id ? 'true' : undefined}
-                          className={`w-full px-4 py-3.5 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#182334] ${
-                            selectedId === submission.id ? 'bg-sky-50 dark:bg-sky-950/20' : ''
-                          }`}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${getSubmissionStatusClasses(
-                                  submission.status
-                                )}`}
-                              >
-                                {copy.statusLabels[submission.status]}
-                              </span>
-                              <span className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                                {submission.transaction_type === 'INWARD'
-                                  ? copy.inwardOption
-                                  : copy.outwardOption}
-                              </span>
+                      return (
+                        <li key={submission.id}>
+                          <button
+                            type="button"
+                            onClick={() => void loadDetail(submission.id)}
+                            aria-current={selectedId === submission.id ? 'true' : undefined}
+                            className={`w-full px-4 py-3.5 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#182334] ${
+                              selectedId === submission.id ? 'bg-sky-50 dark:bg-sky-950/20' : ''
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${getSubmissionStatusClasses(
+                                    submission.status
+                                  )}`}
+                                >
+                                  {copy.statusLabels[submission.status]}
+                                </span>
+                                <span className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                                  {submission.transaction_type === 'INWARD'
+                                    ? copy.inwardOption
+                                    : copy.outwardOption}
+                                </span>
+                              </div>
+                              <time className="text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
+                                {submission.transaction_date}
+                              </time>
                             </div>
-                            <time className="text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
-                              {submission.transaction_date}
-                            </time>
-                          </div>
 
-                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="font-semibold text-[#334155] dark:text-[#CBD5E1] truncate">
-                              {wh ? `${wh.warehouseCode} • ${wh.name}` : submission.warehouse_id.slice(0, 8)}
-                            </span>
-                            {items.length > 0 && (
-                              <span className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                                {formatStockKg(totalKg)}
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className="font-semibold text-[#334155] dark:text-[#CBD5E1] truncate">
+                                {wh ? `${wh.warehouseCode} • ${wh.name}` : submission.warehouse_id.slice(0, 8)}
                               </span>
+                              {items.length > 0 && (
+                                <span className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                                  {formatStockKg(totalKg)}
+                                </span>
+                              )}
+                            </div>
+
+                            {items.length > 0 && (
+                              <p className="mt-1 text-xs text-[#64748B] dark:text-[#AAB5C2] truncate">
+                                {previewNames}
+                                {extraItems} ({items.length} {portal.itemsCountLabel})
+                              </p>
                             )}
-                          </div>
 
-                          {items.length > 0 && (
-                            <p className="mt-1 text-xs text-[#64748B] dark:text-[#AAB5C2] truncate">
-                              {previewNames}
-                              {extraItems} ({items.length} {portal.itemsCountLabel})
-                            </p>
-                          )}
+                            {submission.reference_number && (
+                              <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#AAB5C2] truncate">
+                                {t.stockApprovals.referenceNumber}: {submission.reference_number}
+                              </p>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
 
-                          {submission.reference_number && (
-                            <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#AAB5C2] truncate">
-                              {t.stockApprovals.referenceNumber}: {submission.reference_number}
-                            </p>
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-
-              {hasMore && (
-                <div className="border-t border-[#E5E9EF] p-3 text-center dark:border-[#374151]">
-                  <button
-                    type="button"
-                    disabled={listLoading}
-                    onClick={() => void loadSubmissions(offset, true)}
-                    className="min-h-9 rounded-md px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F1F5F9] disabled:opacity-50 dark:text-[#7DD3FC] dark:hover:bg-[#182334]"
-                  >
-                    {listLoading ? (
-                      <Loader2 className="inline h-4 w-4 animate-spin" />
-                    ) : (
-                      copy.loadMore
-                    )}
-                  </button>
-                </div>
-              )}
+                {hasMore && (
+                  <div className="border-t border-[#E5E9EF] p-3 text-center dark:border-[#374151]">
+                    <button
+                      type="button"
+                      disabled={listLoading}
+                      onClick={() => void loadSubmissions(offset, true)}
+                      className="min-h-9 rounded-md px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F1F5F9] disabled:opacity-50 dark:text-[#7DD3FC] dark:hover:bg-[#182334]"
+                    >
+                      {listLoading ? (
+                        <Loader2 className="inline h-4 w-4 animate-spin" />
+                      ) : (
+                        copy.loadMore
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
             </section>
 
-            {/* Right Detail Panel */}
-            <section className="min-w-0 rounded-2xl border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937] shadow-xs overflow-hidden">
-              <div className="border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
+            {/* Right Detail Panel (Desktop lg+ only; medium/mobile uses FloatingDetailModal) */}
+            <section className="hidden lg:flex lg:flex-col lg:max-h-[calc(100dvh-16rem)] min-w-0 rounded-2xl border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937] shadow-xs overflow-hidden">
+              <div className="shrink-0 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
                 <h2 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
                   {t.stockApprovals.detailsTitle}
                 </h2>
               </div>
-
-              {detailLoading ? (
-                <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>{copy.historyLoading}</span>
-                </div>
-              ) : detailError ? (
-                <p role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">
-                  {detailError}
-                </p>
-              ) : !detail || !selectedSubmission ? (
-                <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                  {portal.selectSubmissionPrompt}
-                </p>
-              ) : (
-                <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
-                  <div className="space-y-3 p-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${getSubmissionStatusClasses(
-                          selectedSubmission.status
-                        )}`}
-                      >
-                        {copy.statusLabels[selectedSubmission.status]}
-                      </span>
-                      <span className="text-xs font-bold text-[#334155] dark:text-[#CBD5E1]">
-                        {selectedSubmission.transaction_type === 'INWARD'
-                          ? copy.inwardOption
-                          : copy.outwardOption}
-                      </span>
-                      <span className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
-                        {selectedSubmission.transaction_date}
-                      </span>
-                    </div>
-
-                    <dl className="grid grid-cols-1 gap-x-3 gap-y-2 text-xs sm:grid-cols-2">
-                      <div>
-                        <dt className="text-[#64748B] dark:text-[#AAB5C2]">
-                          {portal.warehouseLabel}
-                        </dt>
-                        <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
-                          {warehouseMap.get(selectedSubmission.warehouse_id)?.name ||
-                            selectedSubmission.warehouse_id}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[#64748B] dark:text-[#AAB5C2]">
-                          {t.stockApprovals.referenceNumber}
-                        </dt>
-                        <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
-                          {selectedSubmission.reference_number || t.stockApprovals.notProvided}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[#64748B] dark:text-[#AAB5C2]">
-                          {portal.submittedAtLabel}
-                        </dt>
-                        <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
-                          {new Date(selectedSubmission.submitted_at).toLocaleString()}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[#64748B] dark:text-[#AAB5C2]">
-                          {portal.totalSubmittedKgLabel}
-                        </dt>
-                        <dd className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                          {formatStockKg(selectedDetailTotalKg)}
-                        </dd>
-                      </div>
-                    </dl>
-
-                    {selectedSubmission.notes && (
-                      <p className="whitespace-pre-wrap rounded-lg bg-[#F7F8F7] dark:bg-[#182334] p-2.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
-                        {selectedSubmission.notes}
-                      </p>
-                    )}
-
-                    {selectedSubmission.status === 'REJECTED' &&
-                      selectedSubmission.rejection_reason && (
-                        <p className="rounded-lg bg-red-50 p-2.5 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-200">
-                          <strong>{copy.rejectionReasonLabel}: </strong>
-                          {selectedSubmission.rejection_reason}
-                        </p>
-                      )}
-                  </div>
-
-                  {/* Commodity Lines */}
-                  <div className="p-4">
-                    <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">
-                      {t.stockApprovals.commodityLines}
-                    </h3>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#AAB5C2]">
-                          <tr>
-                            <th className="py-2 pr-2">{t.stockApprovals.commodity}</th>
-                            <th className="py-2 pr-2">{t.stockApprovals.quantity}</th>
-                            <th className="py-2 pr-2">{t.stockApprovals.unit}</th>
-                            <th className="py-2 text-right">{t.stockApprovals.normalizedKg}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
-                          {detail.items.map((item) => (
-                            <tr key={item.id}>
-                              <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#F3F4F6]">
-                                {commodityMap.get(item.commodity_id)?.name ||
-                                  item.commodity_id.slice(0, 8)}
-                              </td>
-                              <td className="py-2 pr-2 tabular-nums">
-                                {Number(item.entered_quantity)}
-                              </td>
-                              <td className="py-2 pr-2">
-                                {item.entered_unit}
-                                {item.entered_unit === 'BAG'
-                                  ? ` (${item.bag_weight_kg} kg)`
-                                  : ''}
-                              </td>
-                              <td className="py-2 text-right font-semibold tabular-nums">
-                                {formatStockKg(computeSubmissionItemKg(item))}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Actions for Pending Submissions */}
-                  {selectedSubmission.status === 'PENDING_APPROVAL' && (
-                    <div className="flex flex-wrap gap-2 p-4">
-                      <button
-                        type="button"
-                        disabled={withdrawing}
-                        onClick={() =>
-                          navigate(
-                            `/employee/stock-movement?warehouseId=${encodeURIComponent(
-                              selectedSubmission.warehouse_id
-                            )}&editSubmissionId=${encodeURIComponent(selectedSubmission.id)}`
-                          )
-                        }
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] px-3 text-xs font-bold text-white disabled:opacity-50"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>{portal.editInStockMovement}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={withdrawing}
-                        onClick={() => setPendingWithdraw(selectedSubmission)}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
-                      >
-                        {withdrawing ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-3.5 w-3.5" />
-                        )}
-                        <span>{copy.withdrawButton}</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Review / Audit History */}
-                  <div className="p-4">
-                    <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">
-                      {portal.reviewTimelineTitle}
-                    </h3>
-                    {!reviewHistory?.reviews.length ? (
-                      <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
-                        {portal.noReviewEvents}
-                      </p>
-                    ) : (
-                      <ol className="space-y-2">
-                        {reviewHistory.reviews.map((review: StockTransactionReview) => (
-                          <li
-                            key={review.id}
-                            className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#258DB1]/40 pl-3 text-xs"
-                          >
-                            <span className="font-semibold text-[#334155] dark:text-[#CBD5E1]">
-                              {t.stockApprovals.reviewEventLabels[review.event_type]}
-                            </span>
-                            <time className="text-[#64748B] dark:text-[#AAB5C2]">
-                              {new Date(review.created_at).toLocaleString()}
-                            </time>
-                          </li>
-                        ))}
-                      </ol>
-                    )}
-                  </div>
-                </div>
-              )}
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                {submissionDetailContent}
+              </div>
             </section>
           </div>
+
+          <FloatingDetailModal
+            isOpen={Boolean(selectedId)}
+            title={t.stockApprovals.detailsTitle}
+            closeLabel={t.workspace.closeMenu}
+            disableEscape={Boolean(pendingWithdraw)}
+            onClose={handleCloseDetail}
+          >
+            {submissionDetailContent}
+          </FloatingDetailModal>
         </>
       )}
       </div>
@@ -653,17 +683,18 @@ export const EmployeeSubmissionsPage: React.FC = () => {
         isOpen={Boolean(pendingWithdraw)}
         title={copy.withdrawConfirm}
         detail={
-          pendingWithdraw
-            ? `${
-                pendingWithdraw.reference_number ? `${pendingWithdraw.reference_number} · ` : ''
-              }${
-                pendingWithdraw.transaction_type === 'INWARD'
-                  ? copy.inwardOption
-                  : copy.outwardOption
-              } · ${pendingWithdraw.transaction_date}${
-                pendingWithdraw.notes ? ` — ${pendingWithdraw.notes}` : ''
-              }`
-            : undefined
+          pendingWithdraw ? (
+            <WithdrawSubmissionSummary
+              submission={pendingWithdraw}
+              items={
+                detail?.submission.id === pendingWithdraw.id
+                  ? detail.items
+                  : pendingWithdraw.items
+              }
+              commodityNames={commodityNameMap}
+              warehouseName={warehouseMap.get(pendingWithdraw.warehouse_id)?.name}
+            />
+          ) : undefined
         }
         confirmLabel={copy.withdrawButton}
         cancelLabel={t.warehouses.cancelButton}

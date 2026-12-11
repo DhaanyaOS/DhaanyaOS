@@ -914,7 +914,7 @@ export const WarehousesPage: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 items-start gap-4">
             {warehouses.map((warehouse) => {
               const isActive = (warehouse.status || '').toUpperCase() === 'ACTIVE';
               const locationParts = [warehouse.city, warehouse.state].filter(Boolean);
@@ -924,7 +924,7 @@ export const WarehousesPage: React.FC = () => {
               return (
                 <div
                   key={warehouse.id}
-                  className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4 transition-colors duration-200"
+                  className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col gap-4 transition-colors duration-200"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1.5 min-w-0">

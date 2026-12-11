@@ -264,6 +264,7 @@ export const EmployeeStockMovementPage: React.FC = () => {
                   key={selectedWarehouse.id}
                   businessId={business.id}
                   warehouseId={selectedWarehouse.id}
+                  warehouseName={selectedWarehouse.name}
                   assignedCommodities={assignedCommoditiesForEntry}
                   initialEditSubmissionId={pendingEditId}
                   onEditStarted={handleEditStarted}

@@ -1,0 +1,100 @@
+import React from 'react';
+import {
+  StockTransactionSubmission,
+  StockTransactionSubmissionItem,
+} from '../../lib/api';
+import { useTranslation } from '../../i18n/LanguageContext';
+import { computeSubmissionItemKg, formatStockKg } from './useEmployeeWorkspace';
+
+interface WithdrawSubmissionSummaryProps {
+  submission: StockTransactionSubmission;
+  items?: StockTransactionSubmissionItem[];
+  commodityNames: Map<string, string>;
+  warehouseName?: string;
+}
+
+/**
+ * Compact summary of important stock details (type, date, warehouse, commodities, quantities)
+ * shown inside the Withdraw confirmation dialog.
+ */
+export const WithdrawSubmissionSummary: React.FC<WithdrawSubmissionSummaryProps> = ({
+  submission,
+  items,
+  commodityNames,
+  warehouseName,
+}) => {
+  const { t } = useTranslation();
+  const copy = t.employeeWarehouse;
+  const resolvedItems = items ?? submission.items ?? [];
+  const totalKg = resolvedItems.reduce(
+    (sum, item) => sum + computeSubmissionItemKg(item),
+    0
+  );
+
+  const movementLabel =
+    submission.transaction_type === 'INWARD' ? copy.inwardOption : copy.outwardOption;
+
+  return (
+    <div className="space-y-2.5 text-left font-normal">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+        <span className="rounded-md bg-[#15548A]/10 px-2 py-0.5 font-bold text-[#15548A] dark:bg-[#258DB1]/20 dark:text-[#38BDF8]">
+          {movementLabel}
+        </span>
+        <span>{submission.transaction_date}</span>
+        {warehouseName && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="font-bold text-[#202B36] dark:text-[#F3F4F6]">
+              {warehouseName}
+            </span>
+          </>
+        )}
+        {submission.reference_number && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>#{submission.reference_number}</span>
+          </>
+        )}
+      </div>
+
+      {resolvedItems.length > 0 && (
+        <ul className="divide-y divide-[#E5E9EF] border-t border-[#E5E9EF] pt-2 dark:divide-[#374151] dark:border-[#374151]">
+          {resolvedItems.map((item) => {
+            const name =
+              commodityNames.get(item.commodity_id) || item.commodity_id.slice(0, 8);
+            const normalizedKg = formatStockKg(computeSubmissionItemKg(item));
+            const qtyLabel =
+              item.entered_unit === 'KG'
+                ? normalizedKg
+                : `${Number(item.entered_quantity)} ${item.entered_unit} (${normalizedKg})`;
+
+            return (
+              <li
+                key={item.id}
+                className="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0 text-sm"
+              >
+                <span className="font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                  {name}
+                </span>
+                <span className="shrink-0 font-bold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                  {qtyLabel}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {resolvedItems.length > 1 && (
+        <div className="flex items-center justify-between border-t border-[#E5E9EF] pt-2 text-xs font-bold dark:border-[#374151]">
+          <span className="text-[#64748B] dark:text-[#AAB5C2]">
+            {t.employeePortal.totalSubmittedKgLabel}
+          </span>
+          <span className="tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+            {formatStockKg(totalKg)}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+};

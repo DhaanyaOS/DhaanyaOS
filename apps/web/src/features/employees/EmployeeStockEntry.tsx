@@ -12,6 +12,7 @@ import {
 import { useTranslation } from '../../i18n/LanguageContext';
 import { FloatingSelect } from '../../components/FloatingSelect';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { WithdrawSubmissionSummary } from './WithdrawSubmissionSummary';
 import {
   editStockTransactionSubmission,
   getMyStockSubmissions,
@@ -27,6 +28,7 @@ import { WarehouseCommodity } from '../../lib/api';
 interface EmployeeStockEntryProps {
   businessId: string;
   warehouseId: string;
+  warehouseName?: string;
   assignedCommodities: WarehouseCommodity[];
   initialEditSubmissionId?: string | null;
   onEditStarted?: () => void;
@@ -124,6 +126,7 @@ function statusClasses(status: StockTransactionSubmission['status']): string {
 export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
   businessId,
   warehouseId,
+  warehouseName,
   assignedCommodities,
   initialEditSubmissionId,
   onEditStarted,
@@ -133,6 +136,10 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
   const copy = t.employeeWarehouse;
   const activeCommodities = useMemo(
     () => assignedCommodities.filter((commodity) => commodity.isActive),
+    [assignedCommodities]
+  );
+  const commodityNameMap = useMemo(
+    () => new Map(assignedCommodities.map((commodity) => [commodity.commodityId, commodity.name])),
     [assignedCommodities]
   );
 
@@ -649,17 +656,13 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
         isOpen={Boolean(pendingWithdraw)}
         title={copy.withdrawConfirm}
         detail={
-          pendingWithdraw
-            ? `${
-                pendingWithdraw.reference_number ? `${pendingWithdraw.reference_number} · ` : ''
-              }${
-                pendingWithdraw.transaction_type === 'INWARD'
-                  ? copy.inwardOption
-                  : copy.outwardOption
-              } · ${pendingWithdraw.transaction_date}${
-                pendingWithdraw.notes ? ` — ${pendingWithdraw.notes}` : ''
-              }`
-            : undefined
+          pendingWithdraw ? (
+            <WithdrawSubmissionSummary
+              submission={pendingWithdraw}
+              commodityNames={commodityNameMap}
+              warehouseName={warehouseName}
+            />
+          ) : undefined
         }
         confirmLabel={copy.withdrawButton}
         cancelLabel={t.warehouses.cancelButton}

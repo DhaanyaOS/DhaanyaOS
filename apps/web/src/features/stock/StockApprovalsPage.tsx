@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Check,
@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { FloatingSelect } from '../../components/FloatingSelect';
+import { FloatingDetailModal } from '../../components/FloatingDetailModal';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
@@ -74,6 +75,8 @@ export const StockApprovalsPage: React.FC = () => {
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selectedId;
   const [detail, setDetail] = useState<StockSubmissionDetail | null>(null);
   const [reviewHistory, setReviewHistory] = useState<StockSubmissionReviewHistory | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -136,7 +139,7 @@ export const StockApprovalsPage: React.FC = () => {
       setSubmissions((current) => append ? [...current, ...page.submissions] : page.submissions);
       setTotal(page.pagination.total);
       setPageOffset(offset + page.submissions.length);
-      if (!append && selectedId && !page.submissions.some((submission) => submission.id === selectedId)) {
+      if (!append && selectedIdRef.current && !page.submissions.some((submission) => submission.id === selectedIdRef.current)) {
         setSelectedId(null);
         setDetail(null);
         setReviewHistory(null);
@@ -146,7 +149,7 @@ export const StockApprovalsPage: React.FC = () => {
     } finally {
       setListLoading(false);
     }
-  }, [copy.listLoadError, historyStatus, selectedId, transactionTypeFilter, view, warehouseFilter]);
+  }, [copy.listLoadError, historyStatus, transactionTypeFilter, view, warehouseFilter]);
 
   useEffect(() => {
     if (!business) return;
@@ -225,6 +228,117 @@ export const StockApprovalsPage: React.FC = () => {
 
   const hasMore = pageOffset < total;
   const selectedSubmission = detail?.submission || submissions.find((submission) => submission.id === selectedId) || null;
+
+  const handleCloseDetail = useCallback(() => {
+    setSelectedId(null);
+    setDetail(null);
+    setReviewHistory(null);
+    setDetailError(null);
+    setRejecting(false);
+    setRejectionReason('');
+  }, []);
+
+  const submissionDetailContent = detailLoading ? (
+    <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]"><Loader2 className="h-4 w-4 animate-spin" />{copy.loading}</div>
+  ) : detailError ? (
+    <p role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">{detailError}</p>
+  ) : !detail || !selectedSubmission ? (
+    <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.selectSubmission}</p>
+  ) : (
+    <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+      <div className="space-y-3 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusClasses(selectedSubmission.status)}`}>{copy.statusLabels[selectedSubmission.status]}</span>
+          <span className="text-xs font-bold text-[#334155] dark:text-[#CBD5E1]">{selectedSubmission.transaction_type === 'INWARD' ? copy.inward : copy.outward}</span>
+          <span className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{selectedSubmission.transaction_date}</span>
+        </div>
+        <dl className="grid grid-cols-1 gap-x-3 gap-y-2 text-xs sm:grid-cols-2">
+          <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.employee}</dt><dd className="break-all font-semibold text-[#202B36] dark:text-[#F3F4F6]">{employeeNames.get(selectedSubmission.submitted_by) || selectedSubmission.submitted_by}</dd></div>
+          <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.warehouse}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{warehouseNames.get(selectedSubmission.warehouse_id) || selectedSubmission.warehouse_id}</dd></div>
+          <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.referenceNumber}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.reference_number || copy.notProvided}</dd></div>
+          <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.submittedAt}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{new Date(selectedSubmission.submitted_at).toLocaleString()}</dd></div>
+        </dl>
+        {selectedSubmission.notes && <p className="whitespace-pre-wrap text-xs text-[#475569] dark:text-[#CBD5E1]">{selectedSubmission.notes}</p>}
+        {selectedSubmission.rejection_reason && <p className="rounded-md bg-red-50 p-2 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-200"><strong>{copy.rejectionReason}:</strong> {selectedSubmission.rejection_reason}</p>}
+      </div>
+
+      <div className="p-4">
+        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">{copy.commodityLines}</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#AAB5C2]"><tr><th className="py-2 pr-2">{copy.commodity}</th><th className="py-2 pr-2">{copy.quantity}</th><th className="py-2 pr-2">{copy.unit}</th><th className="py-2 text-right">{copy.normalizedKg}</th></tr></thead>
+            <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+              {detail.items.map((item) => {
+                const quantity = Number(item.entered_quantity);
+                const factor = item.entered_unit === 'KG' ? 1
+                  : item.entered_unit === 'QUINTAL' ? 100
+                    : item.entered_unit === 'METRIC_TONNE' ? 1000
+                      : Number(item.bag_weight_kg || 0);
+                const normalized = Math.round(quantity * factor * 1000) / 1000;
+                return (
+                  <tr key={item.id}>
+                    <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#F3F4F6]">{commodities.find((commodity) => commodity.id === item.commodity_id)?.name || item.commodity_id.slice(0, 8)}</td>
+                    <td className="py-2 pr-2 tabular-nums">{quantity}</td>
+                    <td className="py-2 pr-2">{item.entered_unit}{item.entered_unit === 'BAG' ? ` (${item.bag_weight_kg} kg)` : ''}</td>
+                    <td className="py-2 text-right tabular-nums">{normalized.toFixed(3)} kg</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="space-y-3 p-4">
+        {actionSuccess && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{actionSuccess}</p>}
+        {actionError && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{actionError}</p>}
+        {selectedSubmission.status === 'PENDING_APPROVAL' && (
+          <>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={Boolean(action)} onClick={() => void performAction('approve')} className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50">
+                {action === 'approve' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}{copy.approve}
+              </button>
+              <button type="button" disabled={Boolean(action)} onClick={() => { setRejecting((current) => !current); setActionError(null); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-red-200 px-3 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/30">
+                <X className="h-3.5 w-3.5" />{copy.reject}
+              </button>
+            </div>
+            {rejecting && (
+              <form onSubmit={(event) => { event.preventDefault(); void performAction('reject'); }} className="space-y-2">
+                <label className="block text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                  {copy.rejectionReason}
+                  <textarea required value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} rows={2} className="mt-1.5 w-full resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white" />
+                </label>
+                <button type="submit" disabled={Boolean(action) || !rejectionReason.trim()} className="min-h-9 rounded-md bg-red-700 px-3 text-xs font-bold text-white hover:bg-red-800 disabled:opacity-50">
+                  {action === 'reject' ? <Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin" /> : null}{copy.confirmReject}
+                </button>
+              </form>
+            )}
+          </>
+        )}
+        {selectedSubmission.status === 'REJECTED' && (
+          <button type="button" disabled={Boolean(action)} onClick={() => void performAction('restore')} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#7DD3FC] dark:hover:bg-[#182334]">
+            {action === 'restore' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}{copy.restore}
+          </button>
+        )}
+      </div>
+
+      <div className="p-4">
+        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">{copy.reviewHistory}</h3>
+        {!reviewHistory?.reviews.length ? (
+          <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{copy.noReviews}</p>
+        ) : (
+          <ol className="space-y-2">
+            {reviewHistory.reviews.map((review: StockTransactionReview) => (
+              <li key={review.id} className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#258DB1]/40 pl-3 text-xs">
+                <span className="font-semibold text-[#334155] dark:text-[#CBD5E1]">{copy.reviewEventLabels[review.event_type]}</span>
+                <time className="text-[#64748B] dark:text-[#AAB5C2]">{new Date(review.created_at).toLocaleString()}</time>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role}>
@@ -311,160 +425,73 @@ export const StockApprovalsPage: React.FC = () => {
             {listError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{listError}</p>}
             {actionSuccess && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{actionSuccess}</p>}
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
-              <section className="min-w-0 rounded-lg border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937]">
-                <div className="flex items-center justify-between border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)] lg:items-start">
+              <section className="min-w-0 flex flex-col max-h-[65dvh] lg:max-h-[calc(100dvh-16rem)] rounded-lg border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937] overflow-hidden">
+                <div className="flex shrink-0 items-center justify-between border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
                   <h2 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">{view === 'queue' ? copy.pendingTab : copy.historyTab}</h2>
                   <span className="text-xs tabular-nums text-[#64748B] dark:text-[#AAB5C2]">{total}</span>
                 </div>
-                {listLoading && submissions.length === 0 ? (
-                  <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]"><Loader2 className="h-4 w-4 animate-spin" />{copy.loading}</div>
-                ) : submissions.length === 0 ? (
-                  <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">{view === 'queue' ? copy.emptyQueue : copy.emptyHistory}</p>
-                ) : (
-                  <ul className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
-                    {submissions.map((submission) => (
-                      <li key={submission.id}>
-                        <button
-                          type="button"
-                          onClick={() => void loadDetail(submission.id)}
-                          aria-current={selectedId === submission.id ? 'true' : undefined}
-                          className={`w-full px-4 py-3 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#182334] ${selectedId === submission.id ? 'bg-sky-50 dark:bg-sky-950/20' : ''}`}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClasses(submission.status)}`}>{copy.statusLabels[submission.status]}</span>
-                              <span className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6]">{submission.transaction_type === 'INWARD' ? copy.inward : copy.outward}</span>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  {listLoading && submissions.length === 0 ? (
+                    <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]"><Loader2 className="h-4 w-4 animate-spin" />{copy.loading}</div>
+                  ) : submissions.length === 0 ? (
+                    <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">{view === 'queue' ? copy.emptyQueue : copy.emptyHistory}</p>
+                  ) : (
+                    <ul className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+                      {submissions.map((submission) => (
+                        <li key={submission.id}>
+                          <button
+                            type="button"
+                            onClick={() => void loadDetail(submission.id)}
+                            aria-current={selectedId === submission.id ? 'true' : undefined}
+                            className={`w-full px-4 py-3 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#182334] ${selectedId === submission.id ? 'bg-sky-50 dark:bg-sky-950/20' : ''}`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClasses(submission.status)}`}>{copy.statusLabels[submission.status]}</span>
+                                <span className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6]">{submission.transaction_type === 'INWARD' ? copy.inward : copy.outward}</span>
+                              </div>
+                              <time className="text-[11px] text-[#64748B] dark:text-[#AAB5C2]">{submission.submitted_at.slice(0, 10)}</time>
                             </div>
-                            <time className="text-[11px] text-[#64748B] dark:text-[#AAB5C2]">{submission.submitted_at.slice(0, 10)}</time>
-                          </div>
-                          <div className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 text-xs sm:grid-cols-2">
-                            <span className="truncate text-[#334155] dark:text-[#CBD5E1]">{copy.employee}: {employeeNames.get(submission.submitted_by) || submission.submitted_by.slice(0, 8)}</span>
-                            <span className="truncate text-[#334155] dark:text-[#CBD5E1]">{copy.warehouse}: {warehouseNames.get(submission.warehouse_id) || submission.warehouse_id.slice(0, 8)}</span>
-                            <span className="text-[#64748B] dark:text-[#AAB5C2]">{copy.date}: {submission.transaction_date}</span>
-                            {submission.reference_number && <span className="truncate text-[#64748B] dark:text-[#AAB5C2]">{submission.reference_number}</span>}
-                          </div>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {hasMore && (
-                  <div className="border-t border-[#E5E9EF] p-3 text-center dark:border-[#374151]">
-                    <button type="button" disabled={listLoading} onClick={() => void loadSubmissions(pageOffset, true)} className="min-h-9 rounded-md px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F1F5F9] disabled:opacity-50 dark:text-[#7DD3FC] dark:hover:bg-[#182334]">
-                      {listLoading ? <Loader2 className="inline h-4 w-4 animate-spin" /> : copy.loadMore}
-                    </button>
-                  </div>
-                )}
+                            <div className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 text-xs sm:grid-cols-2">
+                              <span className="truncate text-[#334155] dark:text-[#CBD5E1]">{copy.employee}: {employeeNames.get(submission.submitted_by) || submission.submitted_by.slice(0, 8)}</span>
+                              <span className="truncate text-[#334155] dark:text-[#CBD5E1]">{copy.warehouse}: {warehouseNames.get(submission.warehouse_id) || submission.warehouse_id.slice(0, 8)}</span>
+                              <span className="text-[#64748B] dark:text-[#AAB5C2]">{copy.date}: {submission.transaction_date}</span>
+                              {submission.reference_number && <span className="truncate text-[#64748B] dark:text-[#AAB5C2]">{submission.reference_number}</span>}
+                            </div>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {hasMore && (
+                    <div className="border-t border-[#E5E9EF] p-3 text-center dark:border-[#374151]">
+                      <button type="button" disabled={listLoading} onClick={() => void loadSubmissions(pageOffset, true)} className="min-h-9 rounded-md px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F1F5F9] disabled:opacity-50 dark:text-[#7DD3FC] dark:hover:bg-[#182334]">
+                        {listLoading ? <Loader2 className="inline h-4 w-4 animate-spin" /> : copy.loadMore}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </section>
 
-              <section className="min-w-0 rounded-lg border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937]">
-                <div className="border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
+              <section className="hidden lg:flex lg:flex-col lg:max-h-[calc(100dvh-16rem)] min-w-0 rounded-lg border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937] overflow-hidden">
+                <div className="shrink-0 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
                   <h2 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">{copy.detailsTitle}</h2>
                 </div>
-                {detailLoading ? (
-                  <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]"><Loader2 className="h-4 w-4 animate-spin" />{copy.loading}</div>
-                ) : detailError ? (
-                  <p role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">{detailError}</p>
-                ) : !detail || !selectedSubmission ? (
-                  <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.selectSubmission}</p>
-                ) : (
-                  <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
-                    <div className="space-y-3 p-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusClasses(selectedSubmission.status)}`}>{copy.statusLabels[selectedSubmission.status]}</span>
-                        <span className="text-xs font-bold text-[#334155] dark:text-[#CBD5E1]">{selectedSubmission.transaction_type === 'INWARD' ? copy.inward : copy.outward}</span>
-                        <span className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{selectedSubmission.transaction_date}</span>
-                      </div>
-                      <dl className="grid grid-cols-1 gap-x-3 gap-y-2 text-xs sm:grid-cols-2">
-                        <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.employee}</dt><dd className="break-all font-semibold text-[#202B36] dark:text-[#F3F4F6]">{employeeNames.get(selectedSubmission.submitted_by) || selectedSubmission.submitted_by}</dd></div>
-                        <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.warehouse}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{warehouseNames.get(selectedSubmission.warehouse_id) || selectedSubmission.warehouse_id}</dd></div>
-                        <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.referenceNumber}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.reference_number || copy.notProvided}</dd></div>
-                        <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.submittedAt}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{new Date(selectedSubmission.submitted_at).toLocaleString()}</dd></div>
-                      </dl>
-                      {selectedSubmission.notes && <p className="whitespace-pre-wrap text-xs text-[#475569] dark:text-[#CBD5E1]">{selectedSubmission.notes}</p>}
-                      {selectedSubmission.rejection_reason && <p className="rounded-md bg-red-50 p-2 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-200"><strong>{copy.rejectionReason}:</strong> {selectedSubmission.rejection_reason}</p>}
-                    </div>
-
-                    <div className="p-4">
-                      <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">{copy.commodityLines}</h3>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                          <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#AAB5C2]"><tr><th className="py-2 pr-2">{copy.commodity}</th><th className="py-2 pr-2">{copy.quantity}</th><th className="py-2 pr-2">{copy.unit}</th><th className="py-2 text-right">{copy.normalizedKg}</th></tr></thead>
-                          <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
-                            {detail.items.map((item) => {
-                              const quantity = Number(item.entered_quantity);
-                              const factor = item.entered_unit === 'KG' ? 1
-                                : item.entered_unit === 'QUINTAL' ? 100
-                                  : item.entered_unit === 'METRIC_TONNE' ? 1000
-                                    : Number(item.bag_weight_kg || 0);
-                              const normalized = Math.round(quantity * factor * 1000) / 1000;
-                              return (
-                                <tr key={item.id}>
-                                  <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#F3F4F6]">{commodities.find((commodity) => commodity.id === item.commodity_id)?.name || item.commodity_id.slice(0, 8)}</td>
-                                  <td className="py-2 pr-2 tabular-nums">{quantity}</td>
-                                  <td className="py-2 pr-2">{item.entered_unit}{item.entered_unit === 'BAG' ? ` (${item.bag_weight_kg} kg)` : ''}</td>
-                                  <td className="py-2 text-right tabular-nums">{normalized.toFixed(3)} kg</td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-
-                    <div className="space-y-3 p-4">
-                      {actionSuccess && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{actionSuccess}</p>}
-                      {actionError && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{actionError}</p>}
-                      {selectedSubmission.status === 'PENDING_APPROVAL' && (
-                        <>
-                          <div className="flex flex-wrap gap-2">
-                            <button type="button" disabled={Boolean(action)} onClick={() => void performAction('approve')} className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50">
-                              {action === 'approve' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}{copy.approve}
-                            </button>
-                            <button type="button" disabled={Boolean(action)} onClick={() => { setRejecting((current) => !current); setActionError(null); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-red-200 px-3 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/30">
-                              <X className="h-3.5 w-3.5" />{copy.reject}
-                            </button>
-                          </div>
-                          {rejecting && (
-                            <form onSubmit={(event) => { event.preventDefault(); void performAction('reject'); }} className="space-y-2">
-                              <label className="block text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                                {copy.rejectionReason}
-                                <textarea required value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} rows={2} className="mt-1.5 w-full resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white" />
-                              </label>
-                              <button type="submit" disabled={Boolean(action) || !rejectionReason.trim()} className="min-h-9 rounded-md bg-red-700 px-3 text-xs font-bold text-white hover:bg-red-800 disabled:opacity-50">
-                                {action === 'reject' ? <Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin" /> : null}{copy.confirmReject}
-                              </button>
-                            </form>
-                          )}
-                        </>
-                      )}
-                      {selectedSubmission.status === 'REJECTED' && (
-                        <button type="button" disabled={Boolean(action)} onClick={() => void performAction('restore')} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#7DD3FC] dark:hover:bg-[#182334]">
-                          {action === 'restore' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}{copy.restore}
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="p-4">
-                      <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">{copy.reviewHistory}</h3>
-                      {!reviewHistory?.reviews.length ? (
-                        <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{copy.noReviews}</p>
-                      ) : (
-                        <ol className="space-y-2">
-                          {reviewHistory.reviews.map((review: StockTransactionReview) => (
-                            <li key={review.id} className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#258DB1]/40 pl-3 text-xs">
-                              <span className="font-semibold text-[#334155] dark:text-[#CBD5E1]">{copy.reviewEventLabels[review.event_type]}</span>
-                              <time className="text-[#64748B] dark:text-[#AAB5C2]">{new Date(review.created_at).toLocaleString()}</time>
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                    </div>
-                  </div>
-                )}
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  {submissionDetailContent}
+                </div>
               </section>
             </div>
+
+            <FloatingDetailModal
+              isOpen={Boolean(selectedId)}
+              title={copy.detailsTitle}
+              closeLabel={t.workspace.closeMenu}
+              onClose={handleCloseDetail}
+            >
+              {submissionDetailContent}
+            </FloatingDetailModal>
           </>
         )}
       </div>

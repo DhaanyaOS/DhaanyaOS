@@ -132,7 +132,7 @@ export const EmployeeWarehousesPage: React.FC = () => {
               </div>
             </section>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-start gap-4">
               {warehouses.map((wh) => {
                 const isActive = (wh.status || '').toUpperCase() === 'ACTIVE';
                 const locationParts = [wh.city, wh.state].filter(Boolean);
@@ -145,7 +145,7 @@ export const EmployeeWarehousesPage: React.FC = () => {
                 return (
                   <div
                     key={wh.id}
-                    className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] hover:border-[#15548A] dark:hover:border-[#38BDF8] rounded-2xl p-5 sm:p-6 shadow-xs hover:shadow-md flex flex-col justify-between gap-4 transition-all duration-150"
+                    className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] hover:border-[#15548A] dark:hover:border-[#38BDF8] rounded-2xl p-5 sm:p-6 shadow-xs hover:shadow-md flex flex-col gap-4 transition-all duration-150"
                   >
                     <Link
                       to={`/employee/warehouses/${encodeURIComponent(wh.id)}`}
