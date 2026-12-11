@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { FloatingSelect } from '../../components/FloatingSelect';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import {
   editStockTransactionSubmission,
   getMyStockSubmissions,
@@ -142,6 +143,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
   const [lines, setLines] = useState<SubmissionLine[]>(() => [createLine()]);
   const [editing, setEditing] = useState<EditingSubmission | null>(null);
   const [operation, setOperation] = useState<Operation>(null);
+  const [pendingWithdraw, setPendingWithdraw] = useState<StockTransactionSubmission | null>(null);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [pendingIdempotency, setPendingIdempotency] = useState<{ payload: string; key: string } | null>(null);
   const [submissions, setSubmissions] = useState<StockTransactionSubmission[]>([]);
@@ -296,12 +298,13 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
     }
   };
 
-  const handleWithdraw = async (submission: StockTransactionSubmission) => {
-    if (!window.confirm(copy.withdrawConfirm)) return;
+  const handleConfirmWithdraw = async () => {
+    if (!pendingWithdraw) return;
+    const targetSubmission = pendingWithdraw;
     setOperation('withdraw');
     setMessage(null);
     try {
-      await withdrawStockTransactionSubmission(submission.id);
+      await withdrawStockTransactionSubmission(targetSubmission.id);
       setMessage({ kind: 'success', text: copy.withdrawSuccess });
       await loadHistory(0, false);
       onSubmissionMutated?.();
@@ -309,6 +312,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
       setMessage({ kind: 'error', text: error instanceof Error ? error.message : copy.submitError });
     } finally {
       setOperation(null);
+      setPendingWithdraw(null);
     }
   };
 
@@ -612,10 +616,12 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                       <button
                         type="button"
                         disabled={Boolean(operation)}
-                        onClick={() => void handleWithdraw(submission)}
+                        onClick={() => setPendingWithdraw(submission)}
                         className="min-h-9 rounded-md border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
                       >
-                        {operation === 'withdraw' ? <Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin" /> : null}
+                        {operation === 'withdraw' && pendingWithdraw?.id === submission.id ? (
+                          <Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin" />
+                        ) : null}
                         {copy.withdrawButton}
                       </button>
                     </div>
@@ -638,6 +644,29 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
           </button>
         )}
       </section>
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingWithdraw)}
+        title={copy.withdrawConfirm}
+        detail={
+          pendingWithdraw
+            ? `${
+                pendingWithdraw.reference_number ? `${pendingWithdraw.reference_number} · ` : ''
+              }${
+                pendingWithdraw.transaction_type === 'INWARD'
+                  ? copy.inwardOption
+                  : copy.outwardOption
+              } · ${pendingWithdraw.transaction_date}${
+                pendingWithdraw.notes ? ` — ${pendingWithdraw.notes}` : ''
+              }`
+            : undefined
+        }
+        confirmLabel={copy.withdrawButton}
+        cancelLabel={t.warehouses.cancelButton}
+        isConfirming={operation === 'withdraw'}
+        onConfirm={() => void handleConfirmWithdraw()}
+        onCancel={() => setPendingWithdraw(null)}
+      />
     </div>
   );
 };

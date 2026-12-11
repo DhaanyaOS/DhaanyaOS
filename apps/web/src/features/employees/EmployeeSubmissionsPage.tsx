@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { FloatingSelect } from '../../components/FloatingSelect';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   BusinessCommodity,
@@ -67,6 +68,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   const [detailError, setDetailError] = useState<string | null>(null);
 
   const [withdrawing, setWithdrawing] = useState(false);
+  const [pendingWithdraw, setPendingWithdraw] = useState<StockTransactionSubmission | null>(null);
   const [actionMessage, setActionMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   const loadMetadata = useCallback(async () => {
@@ -164,15 +166,16 @@ export const EmployeeSubmissionsPage: React.FC = () => {
     [copy.historyLoadError]
   );
 
-  const handleWithdraw = async (submission: StockTransactionSubmission) => {
-    if (!window.confirm(copy.withdrawConfirm)) return;
+  const handleConfirmWithdraw = async () => {
+    if (!pendingWithdraw) return;
+    const targetSubmission = pendingWithdraw;
     setWithdrawing(true);
     setActionMessage(null);
     try {
-      await withdrawStockTransactionSubmission(submission.id);
+      await withdrawStockTransactionSubmission(targetSubmission.id);
       setActionMessage({ kind: 'success', text: copy.withdrawSuccess });
       await loadSubmissions(0, false);
-      await loadDetail(submission.id);
+      await loadDetail(targetSubmission.id);
     } catch (err) {
       setActionMessage({
         kind: 'error',
@@ -180,6 +183,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
       });
     } finally {
       setWithdrawing(false);
+      setPendingWithdraw(null);
     }
   };
 
@@ -597,7 +601,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                       <button
                         type="button"
                         disabled={withdrawing}
-                        onClick={() => void handleWithdraw(selectedSubmission)}
+                        onClick={() => setPendingWithdraw(selectedSubmission)}
                         className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
                       >
                         {withdrawing ? (
@@ -644,6 +648,29 @@ export const EmployeeSubmissionsPage: React.FC = () => {
         </>
       )}
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingWithdraw)}
+        title={copy.withdrawConfirm}
+        detail={
+          pendingWithdraw
+            ? `${
+                pendingWithdraw.reference_number ? `${pendingWithdraw.reference_number} · ` : ''
+              }${
+                pendingWithdraw.transaction_type === 'INWARD'
+                  ? copy.inwardOption
+                  : copy.outwardOption
+              } · ${pendingWithdraw.transaction_date}${
+                pendingWithdraw.notes ? ` — ${pendingWithdraw.notes}` : ''
+              }`
+            : undefined
+        }
+        confirmLabel={copy.withdrawButton}
+        cancelLabel={t.warehouses.cancelButton}
+        isConfirming={withdrawing}
+        onConfirm={() => void handleConfirmWithdraw()}
+        onCancel={() => setPendingWithdraw(null)}
+      />
     </WorkspaceLayout>
   );
 };

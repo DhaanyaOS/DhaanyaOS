@@ -17,6 +17,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { FormInput } from '../../components/FormInput';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
   getCurrentBusiness,
@@ -622,62 +623,18 @@ export const CommoditiesPage: React.FC = () => {
       )}
 
       {/* Deactivate Confirmation Modal */}
-      {confirmDeactivateTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="deactivate-commodity-modal-title"
-        >
-          <div className="w-full max-w-md bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-7 shadow-xl space-y-5">
-            <div className="flex items-start gap-3">
-              <div className="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-[#F4B51B] shrink-0">
-                <Power className="w-5 h-5" />
-              </div>
-              <div>
-                <h2
-                  id="deactivate-commodity-modal-title"
-                  className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]"
-                >
-                  {t.commodities.deactivateConfirmTitle}
-                </h2>
-                <p className="mt-1 text-sm font-semibold text-[#15548A] dark:text-[#38BDF8]">
-                  {confirmDeactivateTarget.name}
-                </p>
-                <p className="mt-1.5 text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
-                  {t.commodities.deactivateConfirmDesc}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeactivateTarget(null)}
-                disabled={Boolean(togglingId)}
-                className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#1F2937] transition-colors disabled:opacity-50"
-              >
-                {t.commodities.cancelButton}
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDeactivate}
-                disabled={Boolean(togglingId)}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors disabled:opacity-60"
-              >
-                {togglingId ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>{t.commodities.deactivating}</span>
-                  </>
-                ) : (
-                  <span>{t.commodities.deactivateConfirmButton}</span>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        isOpen={Boolean(confirmDeactivateTarget)}
+        title={t.commodities.deactivateConfirmTitle}
+        detail={confirmDeactivateTarget?.name}
+        confirmLabel={
+          togglingId ? t.commodities.deactivating : t.commodities.deactivateConfirmButton
+        }
+        cancelLabel={t.commodities.cancelButton}
+        isConfirming={Boolean(togglingId)}
+        onConfirm={() => void handleConfirmDeactivate()}
+        onCancel={() => setConfirmDeactivateTarget(null)}
+      />
     </WorkspaceLayout>
   );
 };
