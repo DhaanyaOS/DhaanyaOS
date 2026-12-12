@@ -9,7 +9,6 @@ import {
   Layers,
   Globe,
   Crown,
-  Loader2,
   Sparkles,
   AlertTriangle,
   Warehouse as WarehouseIcon,
@@ -19,6 +18,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
+import { OwnerDashboardSkeleton } from '../../components/ShimmerSkeletons';
 import {
   getCurrentBusiness,
   getStockOverview,
@@ -145,12 +145,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role}>
       {isLoading ? (
-        <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
-          <Loader2 className="w-9 h-9 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
-          <p className="text-sm font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-            {t.workspace.loadingBusiness}
-          </p>
-        </div>
+        <OwnerDashboardSkeleton />
       ) : error ? (
         <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 shadow-xs">
           <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300">

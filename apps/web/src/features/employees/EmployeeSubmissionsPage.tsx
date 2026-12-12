@@ -13,6 +13,11 @@ import { FloatingSelect } from '../../components/FloatingSelect';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
 import { WithdrawSubmissionSummary } from './WithdrawSubmissionSummary';
+import {
+  SubmissionDetailSkeleton,
+  SubmissionListRowsSkeleton,
+  SubmissionsMasterDetailSkeleton,
+} from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   BusinessCommodity,
@@ -216,10 +221,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   }, []);
 
   const submissionDetailContent = detailLoading ? (
-    <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-      <Loader2 className="h-4 w-4 animate-spin" />
-      <span>{copy.historyLoading}</span>
-    </div>
+    <SubmissionDetailSkeleton />
   ) : detailError ? (
     <p role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">
       {detailError}
@@ -436,12 +438,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
         </header>
 
         {isInitialLoading ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
-            <Loader2 className="w-9 h-9 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
-            <p className="text-sm font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-              {t.workspace.loadingBusiness}
-            </p>
-          </div>
+          <SubmissionsMasterDetailSkeleton />
         ) : combinedError ? (
           <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 shadow-xs space-y-4">
             <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs sm:text-sm text-red-700 dark:text-red-300">
@@ -551,10 +548,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
 
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 {listLoading && submissions.length === 0 ? (
-                  <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>{copy.historyLoading}</span>
-                  </div>
+                  <SubmissionListRowsSkeleton count={4} />
                 ) : submissions.length === 0 ? (
                   <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
                     {portal.emptySubmissionsFilter}

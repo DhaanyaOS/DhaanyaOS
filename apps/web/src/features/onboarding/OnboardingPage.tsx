@@ -18,6 +18,7 @@ import { LanguageSelector } from '../../components/LanguageSelector';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { SystemStatusBadge } from '../../components/SystemStatusBadge';
 import { FormInput } from '../../components/FormInput';
+import { RouteGateSkeleton } from '../../components/ShimmerSkeletons';
 import {
   BusinessType,
   BusinessLanguage,
@@ -137,16 +138,7 @@ export const OnboardingPage: React.FC = () => {
   };
 
   if (isCheckingMembership) {
-    return (
-      <div className="min-h-screen bg-[#F7F8F7] dark:bg-[#111827] flex flex-col items-center justify-center p-6 text-[#202B36] dark:text-[#F3F4F6]">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="w-9 h-9 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
-          <p className="text-sm font-medium text-[#64748B] dark:text-[#AAB5C2]">
-            {t.workspace.loadingBusiness}
-          </p>
-        </div>
-      </div>
-    );
+    return <RouteGateSkeleton label={t.workspace.loadingBusiness} />;
   }
 
   return (

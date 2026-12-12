@@ -46,3 +46,53 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+@keyframes dhaanya-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.dhaanya-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: #E7EDF4;
+}
+
+.dhaanya-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.72) 45%,
+    rgba(37, 141, 177, 0.14) 55%,
+    transparent 100%
+  );
+  animation: dhaanya-shimmer 1.55s ease-in-out infinite;
+}
+
+.dark .dhaanya-shimmer {
+  background-color: #263244;
+}
+
+.dark .dhaanya-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(56, 189, 248, 0.12) 45%,
+    rgba(244, 181, 27, 0.08) 55%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dhaanya-shimmer::after {
+    animation: none;
+  }
+}

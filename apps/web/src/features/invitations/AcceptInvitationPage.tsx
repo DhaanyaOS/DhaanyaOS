@@ -19,6 +19,7 @@ import { LanguageSelector } from '../../components/LanguageSelector';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { SystemStatusBadge } from '../../components/SystemStatusBadge';
 import { FormInput } from '../../components/FormInput';
+import { FormCardSkeleton } from '../../components/ShimmerSkeletons';
 import { BrandingPanel } from '../auth/BrandingPanel';
 import { isValidMobileNumber } from '../../lib/phoneAuth';
 import { ROUTES } from '../../lib/routes';
@@ -212,12 +213,7 @@ export const AcceptInvitationPage: React.FC = () => {
 
             <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200">
               {isVerifying ? (
-                <div className="py-10 flex flex-col items-center justify-center gap-3 text-center">
-                  <Loader2 className="w-8 h-8 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
-                  <p className="text-sm font-medium text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.acceptInvitation.verifying}
-                  </p>
-                </div>
+                <FormCardSkeleton label={t.acceptInvitation.verifying} />
               ) : verifyError || !invitation ? (
                 <div className="py-4 text-center space-y-4">
                   <div className="w-12 h-12 mx-auto rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 flex items-center justify-center text-red-600 dark:text-red-400">

@@ -22,6 +22,10 @@ import {
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { FormInput } from '../../components/FormInput';
+import {
+  EmployeesPageSkeleton,
+  WarehouseAssignmentModalSkeleton,
+} from '../../components/ShimmerSkeletons';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
   getCurrentBusiness,
@@ -362,12 +366,7 @@ export const EmployeesPage: React.FC = () => {
 
         {/* Loading, Empty State, or Employee & Pending Lists */}
         {isLoading ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs flex flex-col items-center justify-center gap-4">
-            <Loader2 className="w-9 h-9 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
-            <p className="text-sm font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-              {t.employees.loadingPage}
-            </p>
-          </div>
+          <EmployeesPageSkeleton />
         ) : employees.length === 0 && pendingInvitations.length === 0 ? (
           <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4 transition-colors duration-200">
             <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#258DB1]/20 flex items-center justify-center text-[#15548A] dark:text-[#38BDF8]">
@@ -599,12 +598,7 @@ export const EmployeesPage: React.FC = () => {
             )}
 
             {isLoadingWarehouses ? (
-              <div className="py-10 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-7 h-7 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
-                <p className="text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
-                  {t.employees.assignLoadingWarehouses}
-                </p>
-              </div>
+              <WarehouseAssignmentModalSkeleton />
             ) : availableWarehouses.length === 0 ? (
               <div className="p-6 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-center text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
                 {t.employees.assignNoWarehouses}

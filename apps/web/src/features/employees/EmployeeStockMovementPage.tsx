@@ -4,13 +4,13 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Clock,
-  Loader2,
   Package,
   RefreshCw,
   Warehouse as WarehouseIcon,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { FloatingSelect } from '../../components/FloatingSelect';
+import { StockMovementPageSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   getStockOverview,
@@ -176,12 +176,7 @@ export const EmployeeStockMovementPage: React.FC = () => {
         </header>
 
         {isLoading ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
-            <Loader2 className="w-9 h-9 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
-            <p className="text-sm font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-              {t.workspace.loadingBusiness}
-            </p>
-          </div>
+          <StockMovementPageSkeleton />
         ) : combinedError ? (
           <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 shadow-xs space-y-4">
             <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs sm:text-sm text-red-700 dark:text-red-300">

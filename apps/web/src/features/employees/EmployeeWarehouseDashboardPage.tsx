@@ -8,7 +8,6 @@ import {
   Boxes,
   ChevronRight,
   Hash,
-  Loader2,
   MapPin,
   Package,
   RefreshCw,
@@ -17,6 +16,7 @@ import {
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
+import { EmployeeWarehouseDetailSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   getWarehouseStockDetail,
@@ -103,12 +103,7 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
         </div>
 
         {isLoading ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
-            <Loader2 className="w-9 h-9 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
-            <p className="text-sm font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-              {t.workspace.loadingBusiness}
-            </p>
-          </div>
+          <EmployeeWarehouseDetailSkeleton />
         ) : combinedError || !detail || !warehouse ? (
           <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 sm:p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 flex items-center justify-center text-red-600 dark:text-red-400">

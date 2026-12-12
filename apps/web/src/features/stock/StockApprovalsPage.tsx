@@ -10,6 +10,11 @@ import {
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { FloatingSelect } from '../../components/FloatingSelect';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
+import {
+  SubmissionDetailSkeleton,
+  SubmissionListRowsSkeleton,
+  SubmissionsMasterDetailSkeleton,
+} from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
@@ -239,7 +244,7 @@ export const StockApprovalsPage: React.FC = () => {
   }, []);
 
   const submissionDetailContent = detailLoading ? (
-    <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]"><Loader2 className="h-4 w-4 animate-spin" />{copy.loading}</div>
+    <SubmissionDetailSkeleton />
   ) : detailError ? (
     <p role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">{detailError}</p>
   ) : !detail || !selectedSubmission ? (
@@ -355,9 +360,7 @@ export const StockApprovalsPage: React.FC = () => {
         </header>
 
         {pageLoading ? (
-          <div className="flex items-center gap-3 rounded-xl border border-[#E5E9EF] bg-white p-8 text-sm text-[#64748B] dark:border-[#374151] dark:bg-[#1F2937] dark:text-[#AAB5C2]">
-            <Loader2 className="h-5 w-5 animate-spin" />{copy.loading}
-          </div>
+          <SubmissionsMasterDetailSkeleton />
         ) : pageError ? (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">{pageError}</div>
         ) : (
@@ -433,7 +436,7 @@ export const StockApprovalsPage: React.FC = () => {
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                   {listLoading && submissions.length === 0 ? (
-                    <div className="flex items-center gap-2 p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]"><Loader2 className="h-4 w-4 animate-spin" />{copy.loading}</div>
+                    <SubmissionListRowsSkeleton count={4} />
                   ) : submissions.length === 0 ? (
                     <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">{view === 'queue' ? copy.emptyQueue : copy.emptyHistory}</p>
                   ) : (

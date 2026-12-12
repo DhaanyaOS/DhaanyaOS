@@ -12,6 +12,7 @@ import {
 import { useTranslation } from '../../i18n/LanguageContext';
 import { FloatingSelect } from '../../components/FloatingSelect';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { SubmissionListRowsSkeleton } from '../../components/ShimmerSkeletons';
 import { WithdrawSubmissionSummary } from './WithdrawSubmissionSummary';
 import {
   editStockTransactionSubmission,
@@ -583,7 +584,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
 
         {historyError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{historyError}</p>}
         {historyLoading && submissions.length === 0 ? (
-          <p className="flex items-center gap-2 text-sm text-[#64748B] dark:text-[#AAB5C2]"><Loader2 className="h-4 w-4 animate-spin" />{copy.historyLoading}</p>
+          <SubmissionListRowsSkeleton count={3} />
         ) : submissions.length === 0 ? (
           <p className="py-4 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.historyEmpty}</p>
         ) : (
