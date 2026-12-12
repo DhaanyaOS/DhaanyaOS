@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Package,
@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CommoditiesPageSkeleton } from '../../components/ShimmerSkeletons';
@@ -140,7 +141,7 @@ export const CommoditiesPage: React.FC = () => {
     }
   };
 
-  const openAddModal = () => {
+  const openAddModal = useCallback(() => {
     setEditingCommodity(null);
     setNameInput('');
     setNameTouched(false);
@@ -148,7 +149,7 @@ export const CommoditiesPage: React.FC = () => {
     setFormServerError(null);
     setSuccessMessage(null);
     setFormModalOpen(true);
-  };
+  }, []);
 
   const openEditModal = (commodity: BusinessCommodity) => {
     setEditingCommodity(commodity);
@@ -260,75 +261,75 @@ export const CommoditiesPage: React.FC = () => {
     }
   };
 
+  const headerIcon = useMemo(
+    () => <Package className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    []
+  );
+
+  const headerActions = useMemo(
+    () =>
+      !loadError ? (
+        <button
+          type="button"
+          onClick={openAddModal}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          <span>{t.commodities.addCommodity}</span>
+        </button>
+      ) : null,
+    [loadError, openAddModal, t.commodities.addCommodity]
+  );
+
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role}>
       <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] tracking-tight flex items-center gap-2.5">
-              <Package className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />
-              <span>{t.commodities.pageTitle}</span>
-            </h1>
-            <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-              {t.commodities.pageSubtitle}
-            </p>
+        <PageHeader
+          icon={headerIcon}
+          title={t.commodities.pageTitle}
+          subtitle={t.commodities.pageSubtitle}
+          actions={headerActions}
+        />
+
+        {/* Summary Counts + Search Bar (stays mounted while catalogue loads) */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <span className="px-3 py-1.5 rounded-full bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-[#202B36] dark:text-[#F3F4F6]">
+              {t.commodities.totalCount}: {isLoading ? '—' : summaryCounts.total}
+            </span>
+            <span className="px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+              {t.commodities.activeCount}: {isLoading ? '—' : summaryCounts.active}
+            </span>
+            <span className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+              {t.commodities.inactiveCount}: {isLoading ? '—' : summaryCounts.inactive}
+            </span>
           </div>
 
-          {!isLoading && (
-            <button
-              type="button"
-              onClick={openAddModal}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{t.commodities.addCommodity}</span>
-            </button>
-          )}
+          <div className="relative w-full md:w-80">
+            <Search className="w-4 h-4 text-[#64748B] dark:text-[#AAB5C2] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder={t.commodities.searchPlaceholder}
+              aria-label={t.commodities.searchPlaceholder}
+              className="w-full pl-10 pr-9 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-sm text-[#202B36] dark:text-[#F3F4F6] placeholder-[#64748B]/70 dark:placeholder-[#AAB5C2]/60 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#38BDF8]/30 focus:border-[#15548A] dark:focus:border-[#38BDF8]"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setDebouncedSearch('');
+                }}
+                aria-label={t.commodities.clearSearch}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6]"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
-
-        {/* Summary Counts + Search Bar */}
-        {!isLoading && (
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-              <span className="px-3 py-1.5 rounded-full bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-[#202B36] dark:text-[#F3F4F6]">
-                {t.commodities.totalCount}: {summaryCounts.total}
-              </span>
-              <span className="px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
-                {t.commodities.activeCount}: {summaryCounts.active}
-              </span>
-              <span className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
-                {t.commodities.inactiveCount}: {summaryCounts.inactive}
-              </span>
-            </div>
-
-            <div className="relative w-full md:w-80">
-              <Search className="w-4 h-4 text-[#64748B] dark:text-[#AAB5C2] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder={t.commodities.searchPlaceholder}
-                aria-label={t.commodities.searchPlaceholder}
-                className="w-full pl-10 pr-9 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-sm text-[#202B36] dark:text-[#F3F4F6] placeholder-[#64748B]/70 dark:placeholder-[#AAB5C2]/60 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#38BDF8]/30 focus:border-[#15548A] dark:focus:border-[#38BDF8]"
-              />
-              {searchInput && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchInput('');
-                    setDebouncedSearch('');
-                  }}
-                  aria-label={t.commodities.clearSearch}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6]"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
 
         {/* Success Alert */}
         {successMessage && (

@@ -13,6 +13,7 @@ import { useTranslation } from '../../i18n/LanguageContext';
 import { FloatingSelect } from '../../components/FloatingSelect';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SubmissionListRowsSkeleton } from '../../components/ShimmerSkeletons';
+import { useAutoLoadMore } from '../../hooks/useAutoLoadMore';
 import { WithdrawSubmissionSummary } from './WithdrawSubmissionSummary';
 import {
   editStockTransactionSubmission,
@@ -190,6 +191,13 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
   useEffect(() => {
     void loadHistory(0, false);
   }, [loadHistory]);
+
+  const historySentinelRef = useAutoLoadMore({
+    enabled: historyOffset < historyTotal,
+    isLoading: historyLoading,
+    onLoadMore: () => void loadHistory(historyOffset, true),
+    rootMargin: '180px',
+  });
 
   const totalMilliKg = lines.reduce((total, line) => total + (normalizeLineToMilliKg(line) || 0), 0);
   const linesAreValid = lines.length > 0 && lines.every((line) => {
@@ -642,14 +650,21 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
         )}
 
         {historyOffset < historyTotal && (
-          <button
-            type="button"
-            disabled={historyLoading}
-            onClick={() => void loadHistory(historyOffset, true)}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#475569] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#CBD5E1] dark:hover:bg-[#182334]"
-          >
-            <ChevronDown className="h-4 w-4" />{copy.loadMore}
-          </button>
+          <div ref={historySentinelRef} className="pt-1">
+            <button
+              type="button"
+              disabled={historyLoading}
+              onClick={() => void loadHistory(historyOffset, true)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#475569] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#CBD5E1] dark:hover:bg-[#182334]"
+            >
+              {historyLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+              {copy.loadMore}
+            </button>
+          </div>
         )}
       </section>
 

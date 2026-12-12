@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -18,6 +18,7 @@ import {
   Warehouse as WarehouseIcon,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { PageHeader } from '../../components/PageHeader';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { EmployeeDashboardSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
@@ -58,45 +59,57 @@ export const EmployeeLandingPage: React.FC = () => {
   const totals = overview?.totals;
   const totalStockKg = totals?.totalStockKg || 0;
 
+  const headerIcon = useMemo(
+    () => <LayoutDashboard className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    []
+  );
+
+  const headerActions = useMemo(
+    () =>
+      !combinedError ? (
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => void loadOverview()}
+            disabled={isLoadingStock || isAccessLoading}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-xs font-semibold text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isLoadingStock || isAccessLoading ? 'animate-spin' : ''}`}
+            />
+            <span>{t.employeeHome.retryButton}</span>
+          </button>
+          {(overview === null || overview.warehouseSummary.length > 0) && (
+            <Link
+              to="/employee/stock-movement"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors"
+            >
+              <ArrowLeftRight className="w-4 h-4" />
+              <span>{portal.manageStock}</span>
+            </Link>
+          )}
+        </div>
+      ) : null,
+    [
+      combinedError,
+      isAccessLoading,
+      isLoadingStock,
+      loadOverview,
+      overview,
+      portal.manageStock,
+      t.employeeHome.retryButton,
+    ]
+  );
+
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role}>
       <div className="space-y-6">
-        {/* Constant Page Header (visible while data loads) */}
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] tracking-tight flex items-center gap-2.5">
-              <LayoutDashboard className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />
-              <span>{portal.dashboardTitle}</span>
-            </h1>
-            <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-              {portal.dashboardSubtitle}
-            </p>
-          </div>
-
-          {!isLoading && !combinedError && (
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => void loadOverview()}
-                disabled={isLoadingStock}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-xs font-semibold text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isLoadingStock ? 'animate-spin' : ''}`} />
-                <span>{t.employeeHome.retryButton}</span>
-              </button>
-              {(overview?.warehouseSummary.length || 0) > 0 && (
-                <Link
-                  to="/employee/stock-movement"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors"
-                >
-                  <ArrowLeftRight className="w-4 h-4" />
-                  <span>{portal.manageStock}</span>
-                </Link>
-              )}
-            </div>
-          )}
-        </header>
+        <PageHeader
+          icon={headerIcon}
+          title={portal.dashboardTitle}
+          subtitle={portal.dashboardSubtitle}
+          actions={headerActions}
+        />
 
         {isLoading ? (
           <EmployeeDashboardSkeleton />

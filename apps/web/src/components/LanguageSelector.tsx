@@ -1,18 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Globe } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext';
 import { SupportedLanguage } from '../i18n/types';
 
-export const LanguageSelector: React.FC<{ className?: string }> = ({ className = '' }) => {
+export const LanguageSelector: React.FC<{ className?: string }> = React.memo(({ className = '' }) => {
   const { language, setLanguage, t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
-  const options: { code: SupportedLanguage; label: string; short: string }[] = [
-    { code: 'en', label: t.language.en, short: 'EN' },
-    { code: 'hi', label: t.language.hi, short: 'हिं' },
-    { code: 'mr', label: t.language.mr, short: 'मरा' },
-  ];
+  const options: { code: SupportedLanguage; label: string; short: string }[] = useMemo(
+    () => [
+      { code: 'en', label: t.language.en, short: 'EN' },
+      { code: 'hi', label: t.language.hi, short: 'हिं' },
+      { code: 'mr', label: t.language.mr, short: 'मरा' },
+    ],
+    [t.language.en, t.language.hi, t.language.mr]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -150,4 +153,4 @@ export const LanguageSelector: React.FC<{ className?: string }> = ({ className =
       </div>
     </>
   );
-};
+});

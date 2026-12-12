@@ -8,8 +8,10 @@ import {
   X,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
-import { FloatingSelect } from '../../components/FloatingSelect';
+import { PageHeader } from '../../components/PageHeader';
+import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
+import { useAutoLoadMore } from '../../hooks/useAutoLoadMore';
 import {
   SubmissionDetailSkeleton,
   SubmissionListRowsSkeleton,
@@ -45,6 +47,106 @@ type TransactionTypeFilter = 'ALL' | 'INWARD' | 'OUTWARD';
 
 const PAGE_SIZE = 25;
 
+interface StockApprovalsToolbarProps {
+  view: ViewMode;
+  onViewChange: (nextView: ViewMode) => void;
+  warehouseFilter: string;
+  onWarehouseFilterChange: (nextValue: string) => void;
+  warehouseOptions: FloatingSelectOption[];
+  transactionTypeFilter: TransactionTypeFilter;
+  onTransactionTypeFilterChange: (nextValue: TransactionTypeFilter) => void;
+  typeOptions: FloatingSelectOption[];
+  historyStatus: StockSubmissionStatusFilter;
+  onHistoryStatusChange: (nextValue: StockSubmissionStatusFilter) => void;
+  statusOptions: FloatingSelectOption[];
+  pendingTabLabel: string;
+  historyTabLabel: string;
+  warehouseFilterLabel: string;
+  transactionTypeFilterLabel: string;
+  statusFilterLabel: string;
+}
+
+const StockApprovalsToolbar = React.memo<StockApprovalsToolbarProps>(
+  ({
+    view,
+    onViewChange,
+    warehouseFilter,
+    onWarehouseFilterChange,
+    warehouseOptions,
+    transactionTypeFilter,
+    onTransactionTypeFilterChange,
+    typeOptions,
+    historyStatus,
+    onHistoryStatusChange,
+    statusOptions,
+    pendingTabLabel,
+    historyTabLabel,
+    warehouseFilterLabel,
+    transactionTypeFilterLabel,
+    statusFilterLabel,
+  }) => (
+    <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E9EF] pb-3 dark:border-[#374151]">
+      <button
+        type="button"
+        aria-pressed={view === 'queue'}
+        onClick={() => onViewChange('queue')}
+        className={`min-h-9 rounded-md px-3 text-sm font-semibold ${
+          view === 'queue'
+            ? 'bg-[#15548A] text-white dark:bg-[#258DB1]'
+            : 'text-[#475569] hover:bg-[#F1F5F9] dark:text-[#CBD5E1] dark:hover:bg-[#182334]'
+        }`}
+      >
+        {pendingTabLabel}
+      </button>
+      <button
+        type="button"
+        aria-pressed={view === 'history'}
+        onClick={() => onViewChange('history')}
+        className={`min-h-9 rounded-md px-3 text-sm font-semibold ${
+          view === 'history'
+            ? 'bg-[#15548A] text-white dark:bg-[#258DB1]'
+            : 'text-[#475569] hover:bg-[#F1F5F9] dark:text-[#CBD5E1] dark:hover:bg-[#182334]'
+        }`}
+      >
+        {historyTabLabel}
+      </button>
+
+      <div className="ml-auto flex w-full flex-wrap gap-2 sm:w-auto">
+        <FloatingSelect
+          ariaLabel={warehouseFilterLabel}
+          value={warehouseFilter}
+          onChange={onWarehouseFilterChange}
+          options={warehouseOptions}
+          className="min-w-44 flex-1 sm:flex-none"
+          triggerClassName="h-9 rounded-md text-xs text-[#334155] dark:text-[#E2E8F0]"
+        />
+        <FloatingSelect
+          ariaLabel={transactionTypeFilterLabel}
+          value={transactionTypeFilter}
+          onChange={(nextValue) =>
+            onTransactionTypeFilterChange(nextValue as TransactionTypeFilter)
+          }
+          options={typeOptions}
+          className="min-w-36"
+          triggerClassName="h-9 rounded-md text-xs text-[#334155] dark:text-[#E2E8F0]"
+        />
+        {view === 'history' && (
+          <FloatingSelect
+            ariaLabel={statusFilterLabel}
+            value={historyStatus}
+            onChange={(nextValue) =>
+              onHistoryStatusChange(nextValue as StockSubmissionStatusFilter)
+            }
+            options={statusOptions}
+            className="min-w-40"
+            triggerClassName="h-9 rounded-md text-xs text-[#334155] dark:text-[#E2E8F0]"
+          />
+        )}
+      </div>
+    </div>
+  )
+);
+
 function statusClasses(status: StockSubmissionStatus): string {
   switch (status) {
     case 'PENDING_APPROVAL':
@@ -77,11 +179,13 @@ export const StockApprovalsPage: React.FC = () => {
   const [submissions, setSubmissions] = useState<StockTransactionSubmission[]>([]);
   const [pageOffset, setPageOffset] = useState(0);
   const [total, setTotal] = useState(0);
+  const [submissionsLoaded, setSubmissionsLoaded] = useState(false);
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selectedId;
+  const listContainerRef = useRef<HTMLDivElement | null>(null);
   const [detail, setDetail] = useState<StockSubmissionDetail | null>(null);
   const [reviewHistory, setReviewHistory] = useState<StockSubmissionReviewHistory | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -109,8 +213,11 @@ export const StockApprovalsPage: React.FC = () => {
           navigate(getRoleHomeRoute(role), { replace: true });
           return;
         }
+        // Progressive stage 1: unlock page shell & tabs immediately so submissions can load in parallel
         setBusiness(result.business);
+        setPageLoading(false);
 
+        // Progressive stage 2: load filter/name enrichment lookups concurrently with initial submissions
         const [warehouseResult, employeeResult, commodityResult] = await Promise.all([
           getWarehouses(),
           getEmployees(),
@@ -121,9 +228,10 @@ export const StockApprovalsPage: React.FC = () => {
         setEmployees(employeeResult.employees);
         setCommodities(commodityResult.commodities);
       } catch (error) {
-        if (mounted) setPageError(error instanceof Error ? error.message : copy.workspaceLoadError);
-      } finally {
-        if (mounted) setPageLoading(false);
+        if (mounted) {
+          setPageError(error instanceof Error ? error.message : copy.workspaceLoadError);
+          setPageLoading(false);
+        }
       }
     }
     void loadWorkspace();
@@ -153,6 +261,7 @@ export const StockApprovalsPage: React.FC = () => {
       setListError(error instanceof Error ? error.message : copy.listLoadError);
     } finally {
       setListLoading(false);
+      setSubmissionsLoaded(true);
     }
   }, [copy.listLoadError, historyStatus, transactionTypeFilter, view, warehouseFilter]);
 
@@ -232,6 +341,12 @@ export const StockApprovalsPage: React.FC = () => {
   };
 
   const hasMore = pageOffset < total;
+  const autoLoadSentinelRef = useAutoLoadMore({
+    enabled: hasMore && !pageLoading,
+    isLoading: listLoading,
+    onLoadMore: () => void loadSubmissions(pageOffset, true),
+    rootRef: listContainerRef,
+  });
   const selectedSubmission = detail?.submission || submissions.find((submission) => submission.id === selectedId) || null;
 
   const handleCloseDetail = useCallback(() => {
@@ -345,19 +460,77 @@ export const StockApprovalsPage: React.FC = () => {
     </div>
   );
 
+  const warehouseOptions = useMemo<FloatingSelectOption[]>(
+    () => [
+      { value: 'ALL', label: copy.allWarehouses },
+      ...warehouses.map((warehouse) => ({
+        value: warehouse.id,
+        label: warehouse.name,
+      })),
+    ],
+    [copy.allWarehouses, warehouses]
+  );
+
+  const typeOptions = useMemo<FloatingSelectOption[]>(
+    () => [
+      { value: 'ALL', label: copy.allTypes },
+      { value: 'INWARD', label: copy.inward },
+      { value: 'OUTWARD', label: copy.outward },
+    ],
+    [copy.allTypes, copy.inward, copy.outward]
+  );
+
+  const statusOptions = useMemo<FloatingSelectOption[]>(
+    () => [
+      { value: 'ALL', label: copy.allStatuses },
+      { value: 'APPROVED', label: copy.statusLabels.APPROVED },
+      { value: 'REJECTED', label: copy.statusLabels.REJECTED },
+      { value: 'WITHDRAWN', label: copy.statusLabels.WITHDRAWN },
+      { value: 'PENDING_APPROVAL', label: copy.statusLabels.PENDING_APPROVAL },
+    ],
+    [
+      copy.allStatuses,
+      copy.statusLabels.APPROVED,
+      copy.statusLabels.PENDING_APPROVAL,
+      copy.statusLabels.REJECTED,
+      copy.statusLabels.WITHDRAWN,
+    ]
+  );
+
+  const headerIcon = useMemo(
+    () => <ClipboardCheck className="h-7 w-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    []
+  );
+
+  const headerEyebrow = useMemo(
+    () => (
+      <div className="mb-1.5 inline-flex items-center gap-2 text-xs font-bold uppercase text-[#15548A] dark:text-[#7DD3FC]">
+        <span>{copy.eyebrow}</span>
+      </div>
+    ),
+    [copy.eyebrow]
+  );
+
+  const headerRoleBadge = useMemo(
+    () =>
+      business?.role ? (
+        <span className="rounded-md border border-[#D7DEE7] px-2.5 py-1 text-xs font-bold text-[#475569] dark:border-[#374151] dark:text-[#CBD5E1]">
+          {business.role}
+        </span>
+      ) : null,
+    [business?.role]
+  );
+
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role}>
       <div className="space-y-6">
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <div className="mb-2 inline-flex items-center gap-2 text-xs font-bold uppercase text-[#15548A] dark:text-[#7DD3FC]">
-              <ClipboardCheck className="h-4 w-4" />{copy.eyebrow}
-            </div>
-            <h1 className="text-2xl font-extrabold text-[#202B36] dark:text-[#F3F4F6]">{copy.title}</h1>
-            <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.description}</p>
-          </div>
-          {business?.role && <span className="rounded-md border border-[#D7DEE7] px-2.5 py-1 text-xs font-bold text-[#475569] dark:border-[#374151] dark:text-[#CBD5E1]">{business.role}</span>}
-        </header>
+        <PageHeader
+          eyebrow={headerEyebrow}
+          icon={headerIcon}
+          title={copy.title}
+          subtitle={copy.description}
+          actions={headerRoleBadge}
+        />
 
         {pageLoading ? (
           <SubmissionsMasterDetailSkeleton />
@@ -365,65 +538,24 @@ export const StockApprovalsPage: React.FC = () => {
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">{pageError}</div>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E9EF] pb-3 dark:border-[#374151]">
-              <button
-                type="button"
-                aria-pressed={view === 'queue'}
-                onClick={() => setView('queue')}
-                className={`min-h-9 rounded-md px-3 text-sm font-semibold ${view === 'queue' ? 'bg-[#15548A] text-white dark:bg-[#258DB1]' : 'text-[#475569] hover:bg-[#F1F5F9] dark:text-[#CBD5E1] dark:hover:bg-[#182334]'}`}
-              >{copy.pendingTab}</button>
-              <button
-                type="button"
-                aria-pressed={view === 'history'}
-                onClick={() => setView('history')}
-                className={`min-h-9 rounded-md px-3 text-sm font-semibold ${view === 'history' ? 'bg-[#15548A] text-white dark:bg-[#258DB1]' : 'text-[#475569] hover:bg-[#F1F5F9] dark:text-[#CBD5E1] dark:hover:bg-[#182334]'}`}
-              >{copy.historyTab}</button>
-
-              <div className="ml-auto flex w-full flex-wrap gap-2 sm:w-auto">
-                <FloatingSelect
-                  ariaLabel={copy.warehouseFilter}
-                  value={warehouseFilter}
-                  onChange={setWarehouseFilter}
-                  options={[
-                    { value: 'ALL', label: copy.allWarehouses },
-                    ...warehouses.map((warehouse) => ({
-                      value: warehouse.id,
-                      label: warehouse.name,
-                    })),
-                  ]}
-                  className="min-w-44 flex-1 sm:flex-none"
-                  triggerClassName="h-9 rounded-md text-xs text-[#334155] dark:text-[#E2E8F0]"
-                />
-                <FloatingSelect
-                  ariaLabel={copy.transactionTypeFilter}
-                  value={transactionTypeFilter}
-                  onChange={(nextValue) => setTransactionTypeFilter(nextValue as TransactionTypeFilter)}
-                  options={[
-                    { value: 'ALL', label: copy.allTypes },
-                    { value: 'INWARD', label: copy.inward },
-                    { value: 'OUTWARD', label: copy.outward },
-                  ]}
-                  className="min-w-36"
-                  triggerClassName="h-9 rounded-md text-xs text-[#334155] dark:text-[#E2E8F0]"
-                />
-                {view === 'history' && (
-                  <FloatingSelect
-                    ariaLabel={copy.statusFilter}
-                    value={historyStatus}
-                    onChange={(nextValue) => setHistoryStatus(nextValue as StockSubmissionStatusFilter)}
-                    options={[
-                      { value: 'ALL', label: copy.allStatuses },
-                      { value: 'APPROVED', label: copy.statusLabels.APPROVED },
-                      { value: 'REJECTED', label: copy.statusLabels.REJECTED },
-                      { value: 'WITHDRAWN', label: copy.statusLabels.WITHDRAWN },
-                      { value: 'PENDING_APPROVAL', label: copy.statusLabels.PENDING_APPROVAL },
-                    ]}
-                    className="min-w-40"
-                    triggerClassName="h-9 rounded-md text-xs text-[#334155] dark:text-[#E2E8F0]"
-                  />
-                )}
-              </div>
-            </div>
+            <StockApprovalsToolbar
+              view={view}
+              onViewChange={setView}
+              warehouseFilter={warehouseFilter}
+              onWarehouseFilterChange={setWarehouseFilter}
+              warehouseOptions={warehouseOptions}
+              transactionTypeFilter={transactionTypeFilter}
+              onTransactionTypeFilterChange={setTransactionTypeFilter}
+              typeOptions={typeOptions}
+              historyStatus={historyStatus}
+              onHistoryStatusChange={setHistoryStatus}
+              statusOptions={statusOptions}
+              pendingTabLabel={copy.pendingTab}
+              historyTabLabel={copy.historyTab}
+              warehouseFilterLabel={copy.warehouseFilter}
+              transactionTypeFilterLabel={copy.transactionTypeFilter}
+              statusFilterLabel={copy.statusFilter}
+            />
 
             {listError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{listError}</p>}
             {actionSuccess && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{actionSuccess}</p>}
@@ -434,8 +566,8 @@ export const StockApprovalsPage: React.FC = () => {
                   <h2 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">{view === 'queue' ? copy.pendingTab : copy.historyTab}</h2>
                   <span className="text-xs tabular-nums text-[#64748B] dark:text-[#AAB5C2]">{total}</span>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                  {listLoading && submissions.length === 0 ? (
+                <div ref={listContainerRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  {(listLoading || !submissionsLoaded) && submissions.length === 0 ? (
                     <SubmissionListRowsSkeleton count={4} />
                   ) : submissions.length === 0 ? (
                     <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">{view === 'queue' ? copy.emptyQueue : copy.emptyHistory}</p>
@@ -468,7 +600,7 @@ export const StockApprovalsPage: React.FC = () => {
                     </ul>
                   )}
                   {hasMore && (
-                    <div className="border-t border-[#E5E9EF] p-3 text-center dark:border-[#374151]">
+                    <div ref={autoLoadSentinelRef} className="border-t border-[#E5E9EF] p-3 text-center dark:border-[#374151]">
                       <button type="button" disabled={listLoading} onClick={() => void loadSubmissions(pageOffset, true)} className="min-h-9 rounded-md px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F1F5F9] disabled:opacity-50 dark:text-[#7DD3FC] dark:hover:bg-[#182334]">
                         {listLoading ? <Loader2 className="inline h-4 w-4 animate-spin" /> : copy.loadMore}
                       </button>

@@ -1,5 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Warehouse as WarehouseIcon,
@@ -22,12 +30,49 @@ import { LanguageSelector } from './LanguageSelector';
 import { ThemeToggle } from './ThemeToggle';
 import { SystemStatusBadge } from './SystemStatusBadge';
 import { ROUTES, getRoleHomeRoute } from '../lib/routes';
+import { onSessionInvalidated } from '../lib/supabase';
 
 interface WorkspaceLayoutProps {
   businessName?: string;
   role?: string;
   children: React.ReactNode;
 }
+
+interface WorkspaceShellIdentity {
+  businessName?: string;
+  role?: string;
+}
+
+interface WorkspaceShellContextValue extends WorkspaceShellIdentity {
+  syncIdentity: (next: WorkspaceShellIdentity) => void;
+}
+
+const IsInsidePersistentShellContext = createContext(false);
+const WorkspaceShellIdentityContext = createContext<WorkspaceShellContextValue | null>(null);
+
+const WorkspaceBrandLogo = React.memo<{
+  homePath: string;
+  brandName: string;
+}>(({ homePath, brandName }) => (
+  <Link to={homePath} className="flex items-center gap-2.5 shrink-0">
+    <div className="p-1 bg-[#F7F8F7] rounded-lg border border-[#E5E9EF] dark:border-slate-700">
+      <img
+        src="/brand/dhaanyaos-logo.png"
+        alt="DhaanyaOS Logo"
+        className="h-8 w-auto object-contain"
+      />
+    </div>
+    <span className="hidden sm:inline text-sm font-extrabold tracking-tight text-[#15548A] dark:text-[#38BDF8]">
+      {brandName}
+    </span>
+  </Link>
+));
+
+const WorkspaceFooter = React.memo<{ copyright: string }>(({ copyright }) => (
+  <footer className="border-t border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] py-4 px-4 text-center text-xs text-[#64748B] dark:text-[#AAB5C2] transition-colors duration-200">
+    <p>{copyright}</p>
+  </footer>
+));
 
 const SIDEBAR_STORAGE_KEY = 'dhaanyaos_sidebar_collapsed';
 
@@ -55,7 +100,7 @@ function getUserInitials(fullName?: string, email?: string): string {
   return 'U';
 }
 
-export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
+const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
   businessName,
   role,
   children,
@@ -196,67 +241,71 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
   const isOwnerOrAdmin = resolvedRole === 'OWNER' || resolvedRole === 'ADMIN';
   const homePath = isEmployee ? ROUTES.EMPLOYEE.DASHBOARD : getRoleHomeRoute(resolvedRole);
 
-  const navItems = isEmployee
-    ? [
-        {
-          to: ROUTES.EMPLOYEE.DASHBOARD,
-          label: t.workspace.navEmployeeDashboard,
-          icon: LayoutDashboard,
-          isActive: location.pathname === ROUTES.EMPLOYEE.DASHBOARD,
-        },
-        {
-          to: ROUTES.EMPLOYEE.WAREHOUSES,
-          label: t.workspace.navEmployeeWarehouses,
-          icon: WarehouseIcon,
-          isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.WAREHOUSES),
-        },
-        {
-          to: ROUTES.EMPLOYEE.STOCK_MOVEMENT,
-          label: t.workspace.navEmployeeStockMovement,
-          icon: ArrowLeftRight,
-          isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.STOCK_MOVEMENT),
-        },
-        {
-          to: ROUTES.EMPLOYEE.SUBMISSIONS,
-          label: t.workspace.navEmployeeSubmissions,
-          icon: ClipboardList,
-          isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.SUBMISSIONS),
-        },
-      ]
-    : isOwnerOrAdmin || !isEmployeeRoute
-      ? [
-          {
-            to: ROUTES.OWNER.DASHBOARD,
-            label: t.workspace.navOverview,
-            icon: LayoutDashboard,
-            isActive: location.pathname === ROUTES.OWNER.DASHBOARD,
-          },
-          {
-            to: ROUTES.OWNER.WAREHOUSES,
-            label: t.workspace.navWarehouses,
-            icon: WarehouseIcon,
-            isActive: location.pathname.startsWith(ROUTES.OWNER.WAREHOUSES),
-          },
-          {
-            to: ROUTES.OWNER.EMPLOYEES,
-            label: t.workspace.navEmployees,
-            icon: Users,
-            isActive: location.pathname.startsWith(ROUTES.OWNER.EMPLOYEES),
-          },
-          {
-            to: ROUTES.OWNER.COMMODITIES,
-            label: t.workspace.navCommodities,
-            icon: Package,
-            isActive: location.pathname.startsWith(ROUTES.OWNER.COMMODITIES),
-          },
-          {
-            to: ROUTES.OWNER.STOCK_APPROVALS,
-            label: t.workspace.navStockApprovals,
-            icon: ClipboardCheck,
-            isActive: location.pathname.startsWith(ROUTES.OWNER.STOCK_APPROVALS),
-          },
-        ]
-      : [];
+  const navItems = useMemo(
+    () =>
+      isEmployee
+        ? [
+            {
+              to: ROUTES.EMPLOYEE.DASHBOARD,
+              label: t.workspace.navEmployeeDashboard,
+              icon: LayoutDashboard,
+              isActive: location.pathname === ROUTES.EMPLOYEE.DASHBOARD,
+            },
+            {
+              to: ROUTES.EMPLOYEE.WAREHOUSES,
+              label: t.workspace.navEmployeeWarehouses,
+              icon: WarehouseIcon,
+              isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.WAREHOUSES),
+            },
+            {
+              to: ROUTES.EMPLOYEE.STOCK_MOVEMENT,
+              label: t.workspace.navEmployeeStockMovement,
+              icon: ArrowLeftRight,
+              isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.STOCK_MOVEMENT),
+            },
+            {
+              to: ROUTES.EMPLOYEE.SUBMISSIONS,
+              label: t.workspace.navEmployeeSubmissions,
+              icon: ClipboardList,
+              isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.SUBMISSIONS),
+            },
+          ]
+        : isOwnerOrAdmin || !isEmployeeRoute
+          ? [
+              {
+                to: ROUTES.OWNER.DASHBOARD,
+                label: t.workspace.navOverview,
+                icon: LayoutDashboard,
+                isActive: location.pathname === ROUTES.OWNER.DASHBOARD,
+              },
+              {
+                to: ROUTES.OWNER.WAREHOUSES,
+                label: t.workspace.navWarehouses,
+                icon: WarehouseIcon,
+                isActive: location.pathname.startsWith(ROUTES.OWNER.WAREHOUSES),
+              },
+              {
+                to: ROUTES.OWNER.EMPLOYEES,
+                label: t.workspace.navEmployees,
+                icon: Users,
+                isActive: location.pathname.startsWith(ROUTES.OWNER.EMPLOYEES),
+              },
+              {
+                to: ROUTES.OWNER.COMMODITIES,
+                label: t.workspace.navCommodities,
+                icon: Package,
+                isActive: location.pathname.startsWith(ROUTES.OWNER.COMMODITIES),
+              },
+              {
+                to: ROUTES.OWNER.STOCK_APPROVALS,
+                label: t.workspace.navStockApprovals,
+                icon: ClipboardCheck,
+                isActive: location.pathname.startsWith(ROUTES.OWNER.STOCK_APPROVALS),
+              },
+            ]
+          : [],
+    [isEmployee, isEmployeeRoute, isOwnerOrAdmin, location.pathname, t.workspace]
+  );
 
   const rawFullName =
     typeof user?.user_metadata?.full_name === 'string'
@@ -326,18 +375,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             {mobileDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
-          <Link to={homePath} className="flex items-center gap-2.5 shrink-0">
-            <div className="p-1 bg-[#F7F8F7] rounded-lg border border-[#E5E9EF] dark:border-slate-700">
-              <img
-                src="/brand/dhaanyaos-logo.png"
-                alt="DhaanyaOS Logo"
-                className="h-8 w-auto object-contain"
-              />
-            </div>
-            <span className="hidden sm:inline text-sm font-extrabold tracking-tight text-[#15548A] dark:text-[#38BDF8]">
-              {t.brand.name}
-            </span>
-          </Link>
+          <WorkspaceBrandLogo homePath={homePath} brandName={t.brand.name} />
 
           {effectiveBusinessName && (
             <>
@@ -551,11 +589,92 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             {children}
           </main>
 
-          <footer className="border-t border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] py-4 px-4 text-center text-xs text-[#64748B] dark:text-[#AAB5C2] transition-colors duration-200">
-            <p>{t.footer.copyright}</p>
-          </footer>
+          <WorkspaceFooter copyright={t.footer.copyright} />
         </div>
       </div>
     </div>
+  );
+};
+
+/**
+ * Persistent route shell keeping static header, sidebar, logo, theme/language/status controls
+ * mounted in memory across /owner/* and /employee/* navigations.
+ */
+export const PersistentWorkspaceLayout: React.FC = () => {
+  const { user } = useAuth();
+  const [identity, setIdentity] = useState<WorkspaceShellIdentity>({});
+
+  useEffect(() => {
+    if (!user?.id) {
+      setIdentity({});
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    return onSessionInvalidated(() => {
+      cachedWorkspaceIdentity = null;
+      setIdentity({});
+    });
+  }, []);
+
+  const syncIdentity = useCallback((next: WorkspaceShellIdentity) => {
+    setIdentity((prev) => {
+      const nextName = next.businessName || prev.businessName;
+      const nextRole = next.role || prev.role;
+      if (prev.businessName === nextName && prev.role === nextRole) {
+        return prev;
+      }
+      return { businessName: nextName, role: nextRole };
+    });
+  }, []);
+
+  const contextValue = useMemo<WorkspaceShellContextValue>(
+    () => ({
+      businessName: identity.businessName,
+      role: identity.role,
+      syncIdentity,
+    }),
+    [identity.businessName, identity.role, syncIdentity]
+  );
+
+  return (
+    <IsInsidePersistentShellContext.Provider value={true}>
+      <WorkspaceShellIdentityContext.Provider value={contextValue}>
+        <WorkspaceLayoutShell businessName={identity.businessName} role={identity.role}>
+          <Outlet />
+        </WorkspaceLayoutShell>
+      </WorkspaceShellIdentityContext.Provider>
+    </IsInsidePersistentShellContext.Provider>
+  );
+};
+
+/**
+ * Page wrapper that automatically delegates to the mounted PersistentWorkspaceLayout
+ * when rendered inside a nested route, preventing static chrome from remounting.
+ */
+export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
+  businessName,
+  role,
+  children,
+}) => {
+  const isInsideShell = useContext(IsInsidePersistentShellContext);
+  const shellContext = useContext(WorkspaceShellIdentityContext);
+  const syncIdentity = shellContext?.syncIdentity;
+
+  useEffect(() => {
+    if (!isInsideShell || !syncIdentity) return;
+    if (businessName || role) {
+      syncIdentity({ businessName, role });
+    }
+  }, [isInsideShell, syncIdentity, businessName, role]);
+
+  if (isInsideShell) {
+    return <>{children}</>;
+  }
+
+  return (
+    <WorkspaceLayoutShell businessName={businessName} role={role}>
+      {children}
+    </WorkspaceLayoutShell>
   );
 };

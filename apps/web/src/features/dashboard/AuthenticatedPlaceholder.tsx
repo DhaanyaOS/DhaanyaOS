@@ -18,7 +18,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
-import { OwnerDashboardSkeleton } from '../../components/ShimmerSkeletons';
+import {
+  OwnerDashboardSkeleton,
+  WarehouseSummarySectionSkeleton,
+} from '../../components/ShimmerSkeletons';
 import {
   getCurrentBusiness,
   getStockOverview,
@@ -36,6 +39,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
   const navigate = useNavigate();
 
   const [isLoading, setIsLoading] = useState(true);
+  const [isSummaryLoading, setIsSummaryLoading] = useState(true);
   const [business, setBusiness] = useState<BusinessData | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [stockOverview, setStockOverview] = useState<StockOverviewResponse | null>(null);
@@ -44,6 +48,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
   useEffect(() => {
     let isMounted = true;
     setIsLoading(true);
+    setIsSummaryLoading(true);
     setBusiness(null);
     setWarehouses([]);
     setStockOverview(null);
@@ -68,11 +73,16 @@ export const AuthenticatedPlaceholder: React.FC = () => {
 
         if (role !== 'OWNER' && role !== 'ADMIN') {
           setError('Insufficient permissions for workspace overview.');
+          setIsLoading(false);
+          setIsSummaryLoading(false);
           return;
         }
 
+        // Priority stage 1: show the top Business Identity Card immediately
         setBusiness(result.business);
+        setIsLoading(false);
 
+        // Priority stage 2: populate lower Warehouse Summary & Stock Capacity cards
         try {
           const [warehouseRes, overviewRes] = await Promise.all([
             getWarehouses(),
@@ -84,6 +94,10 @@ export const AuthenticatedPlaceholder: React.FC = () => {
           }
         } catch (whErr) {
           console.warn('[Workspace] Could not load warehouse summary:', whErr);
+        } finally {
+          if (isMounted) {
+            setIsSummaryLoading(false);
+          }
         }
       } catch (err) {
         if (!isMounted) return;
@@ -93,10 +107,8 @@ export const AuthenticatedPlaceholder: React.FC = () => {
             ? err.message
             : 'Failed to load business identity from API.'
         );
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+        setIsLoading(false);
+        setIsSummaryLoading(false);
       }
     }
 
@@ -227,124 +239,130 @@ export const AuthenticatedPlaceholder: React.FC = () => {
             </div>
           </div>
 
-          {/* Warehouses Summary Card */}
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-6 transition-colors duration-200">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2.5 text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                <div className="p-2 rounded-lg bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
-                  <WarehouseIcon className="w-5 h-5" />
-                </div>
-                <span>{t.workspace.warehouseSummaryTitle}</span>
-              </div>
-              <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                {t.workspace.warehouseSummaryDesc}
-              </p>
+          {isSummaryLoading ? (
+            <WarehouseSummarySectionSkeleton />
+          ) : (
+            <>
+              {/* Warehouses Summary Card */}
+              <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-6 transition-colors duration-200">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2.5 text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                    <div className="p-2 rounded-lg bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
+                      <WarehouseIcon className="w-5 h-5" />
+                    </div>
+                    <span>{t.workspace.warehouseSummaryTitle}</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                    {t.workspace.warehouseSummaryDesc}
+                  </p>
 
-              <div className="flex flex-wrap items-center gap-6 pt-2">
-                <div>
-                  <span className="text-2xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] block">
-                    {totalWarehouses}
-                  </span>
-                  <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.workspace.totalWarehouses}
-                  </span>
-                </div>
-                <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
-                <div>
-                  <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 block">
-                    {activeWarehouses}
-                  </span>
-                  <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.workspace.activeWarehouses}
-                  </span>
-                </div>
-                {stockOverview && (
-                  <>
-                    <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
+                  <div className="flex flex-wrap items-center gap-6 pt-2">
                     <div>
-                      <span className="text-2xl font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8] block">
-                        {formatStockKg(stockOverview.totals.totalStockKg)}
+                      <span className="text-2xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] block">
+                        {totalWarehouses}
                       </span>
                       <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                        {t.warehouses.totalStoredLabel}
+                        {t.workspace.totalWarehouses}
                       </span>
                     </div>
-                  </>
-                )}
-                {stockOverview && stockOverview.totals.totalEmptyCapacityKg !== null && (
-                  <>
                     <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
                     <div>
-                      <span className="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B] block">
-                        {formatStockKg(stockOverview.totals.totalEmptyCapacityKg)}
+                      <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 block">
+                        {activeWarehouses}
                       </span>
                       <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                        {t.warehouses.totalEmptyLabel}
+                        {t.workspace.activeWarehouses}
                       </span>
                     </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <Link
-              to={ROUTES.OWNER.WAREHOUSES}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-sm shadow-xs transition-all shrink-0 group"
-            >
-              <span>{t.workspace.manageWarehouses}</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-            </Link>
-          </div>
-
-          {/* Warehouse-wise Stock & Capacity Cards */}
-          {stockOverview && stockOverview.warehouseSummary.length > 0 && (
-            <section className="space-y-4">
-              <div>
-                <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                  {t.warehouses.dashboardCapacityTitle}
-                </h2>
-                <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                  {t.warehouses.dashboardCapacitySubtitle}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 items-start gap-4">
-                {stockOverview.warehouseSummary.map((wh) => (
-                  <div
-                    key={wh.id}
-                    className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-4"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
-                          {wh.warehouseCode}
-                        </span>
-                        <h3 className="mt-1.5 text-base font-bold text-[#202B36] dark:text-[#F3F4F6] truncate">
-                          {wh.name}
-                        </h3>
-                      </div>
-
-                      {wh.totalCapacityKg === null && (
-                        <div className="text-right shrink-0">
-                          <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2] block">
-                            {t.warehouses.storedLabel}
+                    {stockOverview && (
+                      <>
+                        <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
+                        <div>
+                          <span className="text-2xl font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8] block">
+                            {formatStockKg(stockOverview.totals.totalStockKg)}
                           </span>
-                          <span className="text-sm font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                            {formatStockKg(wh.totalStockKg)}
+                          <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                            {t.warehouses.totalStoredLabel}
                           </span>
                         </div>
-                      )}
-                    </div>
-
-                    <WarehouseStockDonut
-                      storedKg={wh.totalStockKg}
-                      totalCapacityKg={wh.totalCapacityKg}
-                      size="sm"
-                    />
+                      </>
+                    )}
+                    {stockOverview && stockOverview.totals.totalEmptyCapacityKg !== null && (
+                      <>
+                        <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
+                        <div>
+                          <span className="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B] block">
+                            {formatStockKg(stockOverview.totals.totalEmptyCapacityKg)}
+                          </span>
+                          <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                            {t.warehouses.totalEmptyLabel}
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
-                ))}
+                </div>
+
+                <Link
+                  to={ROUTES.OWNER.WAREHOUSES}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-sm shadow-xs transition-all shrink-0 group"
+                >
+                  <span>{t.workspace.manageWarehouses}</span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                </Link>
               </div>
-            </section>
+
+              {/* Warehouse-wise Stock & Capacity Cards */}
+              {stockOverview && stockOverview.warehouseSummary.length > 0 && (
+                <section className="space-y-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                      {t.warehouses.dashboardCapacityTitle}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                      {t.warehouses.dashboardCapacitySubtitle}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 items-start gap-4">
+                    {stockOverview.warehouseSummary.map((wh) => (
+                      <div
+                        key={wh.id}
+                        className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-4"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                              {wh.warehouseCode}
+                            </span>
+                            <h3 className="mt-1.5 text-base font-bold text-[#202B36] dark:text-[#F3F4F6] truncate">
+                              {wh.name}
+                            </h3>
+                          </div>
+
+                          {wh.totalCapacityKg === null && (
+                            <div className="text-right shrink-0">
+                              <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2] block">
+                                {t.warehouses.storedLabel}
+                              </span>
+                              <span className="text-sm font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                                {formatStockKg(wh.totalStockKg)}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        <WarehouseStockDonut
+                          storedKg={wh.totalStockKg}
+                          totalCapacityKg={wh.totalCapacityKg}
+                          size="sm"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
           )}
 
           {/* Scope Notice */}

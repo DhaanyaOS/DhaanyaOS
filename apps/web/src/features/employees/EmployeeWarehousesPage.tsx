@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -12,6 +12,7 @@ import {
   Warehouse as WarehouseIcon,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { PageHeader } from '../../components/PageHeader';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { WarehouseCardsSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
@@ -50,39 +51,49 @@ export const EmployeeWarehousesPage: React.FC = () => {
   const isLoading = isAccessLoading || (!hasLoadedData && !dataError && !accessError);
   const combinedError = accessError || dataError;
 
+  const headerIcon = useMemo(
+    () => <WarehouseIcon className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    []
+  );
+
+  const headerBadge = useMemo(
+    () =>
+      !isLoading && !combinedError ? (
+        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
+          {warehouses.length}
+        </span>
+      ) : null,
+    [combinedError, isLoading, warehouses.length]
+  );
+
+  const headerActions = useMemo(
+    () =>
+      !combinedError ? (
+        <button
+          type="button"
+          onClick={() => void loadWarehouses()}
+          disabled={isLoadingData || isAccessLoading}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-xs font-semibold text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors disabled:opacity-50"
+        >
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${isLoadingData || isAccessLoading ? 'animate-spin' : ''}`}
+          />
+          <span>{t.employeeHome.retryButton}</span>
+        </button>
+      ) : null,
+    [combinedError, isAccessLoading, isLoadingData, loadWarehouses, t.employeeHome.retryButton]
+  );
+
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role}>
       <div className="space-y-6">
-        {/* Constant Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] flex items-center gap-2.5">
-              <WarehouseIcon className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />
-              <span>{portal.myWarehousesTitle}</span>
-              {!isLoading && !combinedError && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
-                  {warehouses.length}
-                </span>
-              )}
-            </h1>
-            <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-              {portal.myWarehousesSubtitle}
-            </p>
-          </div>
-
-          {!isLoading && !combinedError && (
-            <button
-              type="button"
-              onClick={() => void loadWarehouses()}
-              disabled={isLoadingData}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-xs font-semibold text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingData ? 'animate-spin' : ''}`} />
-              <span>{t.employeeHome.retryButton}</span>
-            </button>
-          )}
-        </header>
+        <PageHeader
+          icon={headerIcon}
+          title={portal.myWarehousesTitle}
+          badge={headerBadge}
+          subtitle={portal.myWarehousesSubtitle}
+          actions={headerActions}
+        />
 
         {isLoading ? (
           <WarehouseCardsSkeleton count={2} />

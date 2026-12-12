@@ -14,7 +14,7 @@ export const SkeletonBox: React.FC<SkeletonBoxProps> = ({ className = '' }) => (
 /**
  * Shared donut + capacity summary skeleton matching WarehouseStockDonut layout.
  */
-const DonutSummarySkeleton: React.FC = () => (
+export const DonutSummarySkeleton: React.FC = () => (
   <div className="flex items-center gap-4 p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
     <div
       aria-hidden="true"
@@ -499,5 +499,59 @@ export const FormCardSkeleton: React.FC<{ label?: string }> = ({ label }) => (
     {label && (
       <p className="text-center text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">{label}</p>
     )}
+  </div>
+);
+
+/**
+ * Lower warehouse summary & capacity section skeleton for progressive loading on Owner Dashboard.
+ */
+export const WarehouseSummarySectionSkeleton: React.FC = () => (
+  <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading warehouse summary">
+    <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+      <div className="space-y-3 flex-1">
+        <div className="flex items-center gap-2.5">
+          <SkeletonBox className="h-9 w-9 rounded-lg shrink-0" />
+          <SkeletonBox className="h-5 w-44" />
+        </div>
+        <SkeletonBox className="h-4 w-64 max-w-full" />
+        <div className="flex items-center gap-6 pt-2">
+          <div className="space-y-1.5">
+            <SkeletonBox className="h-7 w-12" />
+            <SkeletonBox className="h-3 w-24" />
+          </div>
+          <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
+          <div className="space-y-1.5">
+            <SkeletonBox className="h-7 w-12" />
+            <SkeletonBox className="h-3 w-24" />
+          </div>
+        </div>
+      </div>
+      <SkeletonBox className="h-10 w-44 rounded-xl shrink-0" />
+    </div>
+
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {[0, 1].map((idx) => (
+        <div
+          key={idx}
+          className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-4"
+        >
+          <div className="space-y-1.5">
+            <SkeletonBox className="h-5 w-16 rounded-md" />
+            <SkeletonBox className="h-5 w-40" />
+          </div>
+          <DonutSummarySkeleton />
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+/**
+ * Compact inline chip skeleton for progressive loading of assigned commodities inside warehouse cards.
+ */
+export const ChipRowSkeleton: React.FC = () => (
+  <div className="flex flex-wrap gap-1.5" aria-hidden="true">
+    <SkeletonBox className="h-5 w-24 rounded-md" />
+    <SkeletonBox className="h-5 w-20 rounded-md" />
   </div>
 );

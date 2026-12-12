@@ -9,10 +9,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
-import { FloatingSelect } from '../../components/FloatingSelect';
+import { PageHeader } from '../../components/PageHeader';
+import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
 import { WithdrawSubmissionSummary } from './WithdrawSubmissionSummary';
+import { useAutoLoadMore } from '../../hooks/useAutoLoadMore';
 import {
   SubmissionDetailSkeleton,
   SubmissionListRowsSkeleton,
@@ -45,6 +47,75 @@ type TransactionTypeFilter = 'ALL' | 'INWARD' | 'OUTWARD';
 
 const PAGE_SIZE = 25;
 
+interface EmployeeSubmissionsFilterBarProps {
+  warehouseFilter: string;
+  onWarehouseFilterChange: (nextValue: string) => void;
+  warehouseOptions: FloatingSelectOption[];
+  typeFilter: TransactionTypeFilter;
+  onTypeFilterChange: (nextValue: TransactionTypeFilter) => void;
+  typeOptions: FloatingSelectOption[];
+  statusFilter: StockSubmissionStatusFilter;
+  onStatusFilterChange: (nextValue: StockSubmissionStatusFilter) => void;
+  statusOptions: FloatingSelectOption[];
+  warehouseLabel: string;
+  transactionTypeLabel: string;
+  statusFilterLabel: string;
+  total: number;
+  submissionCountLabel: string;
+}
+
+const EmployeeSubmissionsFilterBar = React.memo<EmployeeSubmissionsFilterBarProps>(
+  ({
+    warehouseFilter,
+    onWarehouseFilterChange,
+    warehouseOptions,
+    typeFilter,
+    onTypeFilterChange,
+    typeOptions,
+    statusFilter,
+    onStatusFilterChange,
+    statusOptions,
+    warehouseLabel,
+    transactionTypeLabel,
+    statusFilterLabel,
+    total,
+    submissionCountLabel,
+  }) => (
+    <div className="flex flex-wrap items-center gap-2.5 border-b border-[#E5E9EF] dark:border-[#374151] pb-4">
+      <FloatingSelect
+        ariaLabel={warehouseLabel}
+        value={warehouseFilter}
+        onChange={onWarehouseFilterChange}
+        options={warehouseOptions}
+        className="min-w-44"
+        triggerClassName="h-9 rounded-lg text-xs"
+      />
+
+      <FloatingSelect
+        ariaLabel={transactionTypeLabel}
+        value={typeFilter}
+        onChange={(nextValue) => onTypeFilterChange(nextValue as TransactionTypeFilter)}
+        options={typeOptions}
+        className="min-w-36"
+        triggerClassName="h-9 rounded-lg text-xs"
+      />
+
+      <FloatingSelect
+        ariaLabel={statusFilterLabel}
+        value={statusFilter}
+        onChange={(nextValue) => onStatusFilterChange(nextValue as StockSubmissionStatusFilter)}
+        options={statusOptions}
+        className="min-w-40"
+        triggerClassName="h-9 rounded-lg text-xs"
+      />
+
+      <span className="ml-auto text-xs font-semibold tabular-nums text-[#64748B] dark:text-[#AAB5C2]">
+        {total} {submissionCountLabel}
+      </span>
+    </div>
+  )
+);
+
 export const EmployeeSubmissionsPage: React.FC = () => {
   const { t } = useTranslation();
   const portal = t.employeePortal;
@@ -54,7 +125,6 @@ export const EmployeeSubmissionsPage: React.FC = () => {
 
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [commodities, setCommodities] = useState<BusinessCommodity[]>([]);
-  const [metaLoaded, setMetaLoaded] = useState(false);
   const [metaError, setMetaError] = useState<string | null>(null);
 
   const [warehouseFilter, setWarehouseFilter] = useState('ALL');
@@ -71,6 +141,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selectedId;
+  const listContainerRef = useRef<HTMLDivElement | null>(null);
   const [detail, setDetail] = useState<StockSubmissionDetail | null>(null);
   const [reviewHistory, setReviewHistory] = useState<StockSubmissionReviewHistory | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -90,8 +161,6 @@ export const EmployeeSubmissionsPage: React.FC = () => {
       setCommodities(commRes.commodities || []);
     } catch (err) {
       setMetaError(err instanceof Error ? err.message : copy.historyLoadError);
-    } finally {
-      setMetaLoaded(true);
     }
   }, [copy.historyLoadError]);
 
@@ -203,10 +272,15 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   const selectedSubmission =
     detail?.submission || submissions.find((s) => s.id === selectedId) || null;
   const hasMore = offset < total;
-  const isInitialLoading =
-    isAccessLoading ||
-    ((!metaLoaded || !submissionsLoaded) && !metaError && !listError && !accessError);
+  const isInitialLoading = isAccessLoading;
   const combinedError = accessError || metaError;
+
+  const autoLoadSentinelRef = useAutoLoadMore({
+    enabled: hasMore && !isInitialLoading,
+    isLoading: listLoading,
+    onLoadMore: () => void loadSubmissions(offset, true),
+    rootRef: listContainerRef,
+  });
 
   const selectedDetailTotalKg = useMemo(() => {
     if (!detail?.items) return 0;
@@ -408,34 +482,73 @@ export const EmployeeSubmissionsPage: React.FC = () => {
     </div>
   );
 
+  const warehouseOptions = useMemo<FloatingSelectOption[]>(
+    () => [
+      { value: 'ALL', label: portal.allWarehousesFilter },
+      ...warehouses.map((w) => ({
+        value: w.id,
+        label: `${w.warehouseCode} — ${w.name}`,
+      })),
+    ],
+    [portal.allWarehousesFilter, warehouses]
+  );
+
+  const typeOptions = useMemo<FloatingSelectOption[]>(
+    () => [
+      { value: 'ALL', label: portal.allTypesFilter },
+      { value: 'INWARD', label: copy.inwardOption },
+      { value: 'OUTWARD', label: copy.outwardOption },
+    ],
+    [copy.inwardOption, copy.outwardOption, portal.allTypesFilter]
+  );
+
+  const statusOptions = useMemo<FloatingSelectOption[]>(
+    () => [
+      { value: 'ALL', label: portal.allStatusesFilter },
+      { value: 'PENDING_APPROVAL', label: copy.statusLabels.PENDING_APPROVAL },
+      { value: 'APPROVED', label: copy.statusLabels.APPROVED },
+      { value: 'REJECTED', label: copy.statusLabels.REJECTED },
+      { value: 'WITHDRAWN', label: copy.statusLabels.WITHDRAWN },
+    ],
+    [
+      copy.statusLabels.APPROVED,
+      copy.statusLabels.PENDING_APPROVAL,
+      copy.statusLabels.REJECTED,
+      copy.statusLabels.WITHDRAWN,
+      portal.allStatusesFilter,
+    ]
+  );
+
+  const headerIcon = useMemo(
+    () => <ClipboardList className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    []
+  );
+
+  const headerActions = useMemo(
+    () =>
+      !combinedError ? (
+        <button
+          type="button"
+          disabled={listLoading || isInitialLoading}
+          onClick={() => void loadSubmissions(0, false)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-xs font-semibold text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${listLoading ? 'animate-spin' : ''}`} />
+          <span>{copy.refreshHistory}</span>
+        </button>
+      ) : null,
+    [combinedError, copy.refreshHistory, isInitialLoading, listLoading, loadSubmissions]
+  );
+
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role}>
       <div className="space-y-6">
-        {/* Constant Page Header */}
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] tracking-tight flex items-center gap-2.5">
-              <ClipboardList className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />
-              <span>{portal.mySubmissionsTitle}</span>
-            </h1>
-            <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-              {portal.mySubmissionsSubtitle}
-            </p>
-          </div>
-
-          {!isInitialLoading && !combinedError && (
-            <button
-              type="button"
-              disabled={listLoading}
-              onClick={() => void loadSubmissions(0, false)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-xs font-semibold text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${listLoading ? 'animate-spin' : ''}`} />
-              <span>{copy.refreshHistory}</span>
-            </button>
-          )}
-        </header>
+        <PageHeader
+          icon={headerIcon}
+          title={portal.mySubmissionsTitle}
+          subtitle={portal.mySubmissionsSubtitle}
+          actions={headerActions}
+        />
 
         {isInitialLoading ? (
           <SubmissionsMasterDetailSkeleton />
@@ -465,55 +578,22 @@ export const EmployeeSubmissionsPage: React.FC = () => {
         ) : (
           <>
 
-          {/* Filters */}
-          <div className="flex flex-wrap items-center gap-2.5 border-b border-[#E5E9EF] dark:border-[#374151] pb-4">
-            <FloatingSelect
-              ariaLabel={portal.warehouseLabel}
-              value={warehouseFilter}
-              onChange={setWarehouseFilter}
-              options={[
-                { value: 'ALL', label: portal.allWarehousesFilter },
-                ...warehouses.map((w) => ({
-                  value: w.id,
-                  label: `${w.warehouseCode} — ${w.name}`,
-                })),
-              ]}
-              className="min-w-44"
-              triggerClassName="h-9 rounded-lg text-xs"
-            />
-
-            <FloatingSelect
-              ariaLabel={copy.transactionTypeLabel}
-              value={typeFilter}
-              onChange={(nextValue) => setTypeFilter(nextValue as TransactionTypeFilter)}
-              options={[
-                { value: 'ALL', label: portal.allTypesFilter },
-                { value: 'INWARD', label: copy.inwardOption },
-                { value: 'OUTWARD', label: copy.outwardOption },
-              ]}
-              className="min-w-36"
-              triggerClassName="h-9 rounded-lg text-xs"
-            />
-
-            <FloatingSelect
-              ariaLabel={t.stockApprovals.statusFilter}
-              value={statusFilter}
-              onChange={(nextValue) => setStatusFilter(nextValue as StockSubmissionStatusFilter)}
-              options={[
-                { value: 'ALL', label: portal.allStatusesFilter },
-                { value: 'PENDING_APPROVAL', label: copy.statusLabels.PENDING_APPROVAL },
-                { value: 'APPROVED', label: copy.statusLabels.APPROVED },
-                { value: 'REJECTED', label: copy.statusLabels.REJECTED },
-                { value: 'WITHDRAWN', label: copy.statusLabels.WITHDRAWN },
-              ]}
-              className="min-w-40"
-              triggerClassName="h-9 rounded-lg text-xs"
-            />
-
-            <span className="ml-auto text-xs font-semibold tabular-nums text-[#64748B] dark:text-[#AAB5C2]">
-              {total} {portal.submissionCountLabel}
-            </span>
-          </div>
+          <EmployeeSubmissionsFilterBar
+            warehouseFilter={warehouseFilter}
+            onWarehouseFilterChange={setWarehouseFilter}
+            warehouseOptions={warehouseOptions}
+            typeFilter={typeFilter}
+            onTypeFilterChange={setTypeFilter}
+            typeOptions={typeOptions}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            statusOptions={statusOptions}
+            warehouseLabel={portal.warehouseLabel}
+            transactionTypeLabel={copy.transactionTypeLabel}
+            statusFilterLabel={t.stockApprovals.statusFilter}
+            total={total}
+            submissionCountLabel={portal.submissionCountLabel}
+          />
 
           {listError && (
             <p role="alert" className="text-sm text-red-700 dark:text-red-300">
@@ -546,8 +626,8 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                 </span>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                {listLoading && submissions.length === 0 ? (
+              <div ref={listContainerRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                {(listLoading || !submissionsLoaded) && submissions.length === 0 ? (
                   <SubmissionListRowsSkeleton count={4} />
                 ) : submissions.length === 0 ? (
                   <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
@@ -629,7 +709,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                 )}
 
                 {hasMore && (
-                  <div className="border-t border-[#E5E9EF] p-3 text-center dark:border-[#374151]">
+                  <div ref={autoLoadSentinelRef} className="border-t border-[#E5E9EF] p-3 text-center dark:border-[#374151]">
                     <button
                       type="button"
                       disabled={listLoading}

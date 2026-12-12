@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Warehouse as WarehouseIcon,
@@ -18,9 +18,14 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
 import { FloatingSelect } from '../../components/FloatingSelect';
-import { WarehouseCardsSkeleton } from '../../components/ShimmerSkeletons';
+import {
+  ChipRowSkeleton,
+  DonutSummarySkeleton,
+  WarehouseCardsSkeleton,
+} from '../../components/ShimmerSkeletons';
 import {
   CommodityMultiSelect,
   PreselectedInactiveCommodity,
@@ -92,6 +97,9 @@ export const WarehousesPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [isLoading, setIsLoading] = useState(true);
+  const [isStockLoading, setIsStockLoading] = useState(true);
+  const [isCommoditiesLoading, setIsCommoditiesLoading] = useState(false);
+  const loadRequestIdRef = useRef(0);
   const [business, setBusiness] = useState<BusinessData | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [stockByWarehouse, setStockByWarehouse] = useState<Record<string, number>>({});
@@ -131,9 +139,12 @@ export const WarehousesPage: React.FC = () => {
   const [commoditiesLoadError, setCommoditiesLoadError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
+    const requestId = ++loadRequestIdRef.current;
     try {
       setLoadError(null);
+      setIsStockLoading(true);
       const businessRes = await getCurrentBusiness();
+      if (loadRequestIdRef.current !== requestId) return;
       if (!businessRes?.hasBusiness || !businessRes.business) {
         navigate(ROUTES.ONBOARDING, { replace: true });
         return;
@@ -148,43 +159,62 @@ export const WarehousesPage: React.FC = () => {
 
       setUserRole(role);
 
-      const [warehouseRes, stockRes] = await Promise.all([
-        getWarehouses(),
-        getStockOverview().catch(() => null),
-      ]);
+      // Priority stage 1: start warehouse list & stock overview concurrently,
+      // but render warehouse cards as soon as getWarehouses() finishes.
+      const stockPromise = getStockOverview()
+        .catch(() => null)
+        .then((stockRes) => {
+          if (loadRequestIdRef.current !== requestId) return;
+          const nextStockMap: Record<string, number> = {};
+          for (const whStock of stockRes?.warehouseSummary || []) {
+            nextStockMap[whStock.id] = whStock.totalStockKg;
+          }
+          setStockByWarehouse(nextStockMap);
+          setIsStockLoading(false);
+        });
+
+      const warehouseRes = await getWarehouses();
+      if (loadRequestIdRef.current !== requestId) return;
+
       const loadedWarehouses = warehouseRes.warehouses || [];
       setWarehouses(loadedWarehouses);
       if (warehouseRes.role) {
         setUserRole(warehouseRes.role);
       }
+      setIsLoading(false);
 
-      const nextStockMap: Record<string, number> = {};
-      for (const whStock of stockRes?.warehouseSummary || []) {
-        nextStockMap[whStock.id] = whStock.totalStockKg;
-      }
-      setStockByWarehouse(nextStockMap);
-
+      // Priority stage 2: populate per-warehouse commodity tags progressively
       if (loadedWarehouses.length > 0) {
-        const commodityResults = await Promise.allSettled(
+        setIsCommoditiesLoading(true);
+        const commodityPromise = Promise.allSettled(
           loadedWarehouses.map((w) => getWarehouseCommodities(w.id))
-        );
-        const nextMap: Record<string, WarehouseCommodity[]> = {};
-        loadedWarehouses.forEach((w, idx) => {
-          const res = commodityResults[idx];
-          if (res && res.status === 'fulfilled') {
-            nextMap[w.id] = res.value.commodities || [];
-          } else {
-            nextMap[w.id] = [];
-          }
+        ).then((commodityResults) => {
+          if (loadRequestIdRef.current !== requestId) return;
+          const nextMap: Record<string, WarehouseCommodity[]> = {};
+          loadedWarehouses.forEach((w, idx) => {
+            const res = commodityResults[idx];
+            if (res && res.status === 'fulfilled') {
+              nextMap[w.id] = res.value.commodities || [];
+            } else {
+              nextMap[w.id] = [];
+            }
+          });
+          setCommoditiesByWarehouse(nextMap);
+          setIsCommoditiesLoading(false);
         });
-        setCommoditiesByWarehouse(nextMap);
+
+        await Promise.all([stockPromise, commodityPromise]);
       } else {
         setCommoditiesByWarehouse({});
+        setIsCommoditiesLoading(false);
+        await stockPromise;
       }
     } catch (err) {
+      if (loadRequestIdRef.current !== requestId) return;
       setLoadError(err instanceof Error ? err.message : t.auth.genericError);
-    } finally {
       setIsLoading(false);
+      setIsStockLoading(false);
+      setIsCommoditiesLoading(false);
     }
   }, [navigate, t.auth.genericError]);
 
@@ -271,7 +301,7 @@ export const WarehousesPage: React.FC = () => {
     [t.warehouses.loadCommoditiesError]
   );
 
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setValues({
       name: '',
       address: '',
@@ -290,15 +320,15 @@ export const WarehousesPage: React.FC = () => {
     setInitialAssignedCommodityIds([]);
     setSelectedCommodityIds([]);
     setCommoditiesLoadError(null);
-  };
+  }, []);
 
-  const openCreateForm = () => {
+  const openCreateForm = useCallback(() => {
     resetForm();
     setSuccessMessage(null);
     setPartialWarning(null);
     setShowForm(true);
     void loadFormCommodities();
-  };
+  }, [loadFormCommodities, resetForm]);
 
   const openEditForm = (warehouse: Warehouse) => {
     setSuccessMessage(null);
@@ -327,10 +357,10 @@ export const WarehousesPage: React.FC = () => {
     void loadFormCommodities(warehouse.id);
   };
 
-  const closeForm = () => {
+  const closeForm = useCallback(() => {
     resetForm();
     setShowForm(false);
-  };
+  }, [resetForm]);
 
   const refreshActiveCatalogue = useCallback(async (fallbackCommodity?: BusinessCommodity) => {
     try {
@@ -560,65 +590,82 @@ export const WarehousesPage: React.FC = () => {
   };
 
   const totalCount = warehouses.length;
-  const activeCount = warehouses.filter(
-    (w) => (w.status || '').toUpperCase() === 'ACTIVE'
-  ).length;
+  const activeCount = useMemo(
+    () => warehouses.filter((w) => (w.status || '').toUpperCase() === 'ACTIVE').length,
+    [warehouses]
+  );
+
+  const headerIcon = useMemo(
+    () => <WarehouseIcon className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    []
+  );
+
+  const headerActions = useMemo(
+    () => (
+      <div className="flex flex-wrap items-center gap-3">
+        {!isLoading && (
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-[#202B36] dark:text-[#F3F4F6]">
+              {t.warehouses.totalLabel}: {totalCount}
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+              {t.warehouses.activeLabel}: {activeCount}
+            </span>
+          </div>
+        )}
+
+        {canManageWarehouses && !loadError && (
+          <button
+            type="button"
+            onClick={() => {
+              if (showForm) {
+                closeForm();
+              } else {
+                openCreateForm();
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40"
+          >
+            {showForm ? (
+              <>
+                <X className="w-4 h-4" />
+                <span>{t.warehouses.cancelButton}</span>
+              </>
+            ) : (
+              <>
+                <Plus className="w-4 h-4" />
+                <span>{t.warehouses.addWarehouse}</span>
+              </>
+            )}
+          </button>
+        )}
+      </div>
+    ),
+    [
+      activeCount,
+      canManageWarehouses,
+      closeForm,
+      isLoading,
+      loadError,
+      openCreateForm,
+      showForm,
+      t.warehouses.activeLabel,
+      t.warehouses.addWarehouse,
+      t.warehouses.cancelButton,
+      t.warehouses.totalLabel,
+      totalCount,
+    ]
+  );
 
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role || userRole}>
       <div className="space-y-6">
-        {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] tracking-tight flex items-center gap-2.5">
-              <WarehouseIcon className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />
-              <span>{t.warehouses.pageTitle}</span>
-            </h1>
-            <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-              {t.warehouses.pageSubtitle}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {!isLoading && (
-              <div className="flex items-center gap-2 text-xs font-semibold">
-                <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-[#202B36] dark:text-[#F3F4F6]">
-                  {t.warehouses.totalLabel}: {totalCount}
-                </span>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
-                  {t.warehouses.activeLabel}: {activeCount}
-                </span>
-              </div>
-            )}
-
-            {canManageWarehouses && !isLoading && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (showForm) {
-                    closeForm();
-                  } else {
-                    openCreateForm();
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40"
-              >
-                {showForm ? (
-                  <>
-                    <X className="w-4 h-4" />
-                    <span>{t.warehouses.cancelButton}</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-4 h-4" />
-                    <span>{t.warehouses.addWarehouse}</span>
-                  </>
-                )}
-              </button>
-            )}
-          </div>
-        </div>
+        <PageHeader
+          icon={headerIcon}
+          title={t.warehouses.pageTitle}
+          subtitle={t.warehouses.pageSubtitle}
+          actions={headerActions}
+        />
 
         {/* Success Alert */}
         {successMessage && (
@@ -977,11 +1024,15 @@ export const WarehousesPage: React.FC = () => {
                     </span>
                   </div>
 
-                  <WarehouseStockDonut
-                    storedKg={stockByWarehouse[warehouse.id] || 0}
-                    totalCapacityKg={warehouse.totalCapacityKg}
-                    size="sm"
-                  />
+                  {isStockLoading ? (
+                    <DonutSummarySkeleton />
+                  ) : (
+                    <WarehouseStockDonut
+                      storedKg={stockByWarehouse[warehouse.id] || 0}
+                      totalCapacityKg={warehouse.totalCapacityKg}
+                      size="sm"
+                    />
+                  )}
 
                   {/* Location & Address */}
                   <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] space-y-2.5 text-xs text-[#64748B] dark:text-[#AAB5C2]">
@@ -1043,7 +1094,9 @@ export const WarehousesPage: React.FC = () => {
                             <span>{t.warehouses.assignedCommoditiesLabel}</span>
                           </span>
 
-                          {assignedCommodities.length > 0 ? (
+                          {isCommoditiesLoading && !(warehouse.id in commoditiesByWarehouse) ? (
+                            <ChipRowSkeleton />
+                          ) : assignedCommodities.length > 0 ? (
                             <div className="flex flex-wrap gap-1.5">
                               {visibleCommodities.map((comm) => (
                                 <span

@@ -3,7 +3,7 @@ import { PackageCheck, Factory, Warehouse } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { useTheme } from '../../contexts/ThemeContext';
 
-export const BrandingPanel: React.FC = () => {
+export const BrandingPanel: React.FC = React.memo(() => {
   const { t } = useTranslation();
   const { theme } = useTheme();
 
@@ -113,4 +113,4 @@ export const BrandingPanel: React.FC = () => {
       </div>
     </aside>
   );
-};
+});

@@ -2,7 +2,7 @@ import React from 'react';
 import { Sun, Moon } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 
-export const ThemeToggle: React.FC<{ className?: string }> = ({ className = '' }) => {
+export const ThemeToggle: React.FC<{ className?: string }> = React.memo(({ className = '' }) => {
   const { theme, setTheme } = useTheme();
 
   return (
@@ -54,5 +54,5 @@ export const ThemeToggle: React.FC<{ className?: string }> = ({ className = '' }
       </button>
     </div>
   );
-};
+});
 

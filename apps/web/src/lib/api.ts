@@ -1,4 +1,5 @@
 import { supabase, isInvalidAuthSessionError, clearLocalAuthSession } from './supabase';
+import { reportBackendStatus } from './backendStatus';
 
 export type BusinessType = 'DAL_MILL' | 'TRADING' | 'BOTH';
 export type BusinessLanguage = 'en' | 'hi' | 'mr';
@@ -151,15 +152,23 @@ export async function checkSystemHealth(signal?: AbortSignal): Promise<boolean> 
       cache: 'no-store',
       signal,
     });
-    if (!res.ok) return false;
+    if (!res.ok) {
+      reportBackendStatus('offline');
+      return false;
+    }
     const json = await res.json().catch(() => null);
-    return Boolean(json?.success);
-  } catch {
+    const healthy = Boolean(json?.success);
+    reportBackendStatus(healthy ? 'online' : 'offline');
+    return healthy;
+  } catch (err) {
+    if (!(err instanceof DOMException && err.name === 'AbortError')) {
+      reportBackendStatus('offline');
+    }
     return false;
   }
 }
 
-function performAuthFetch(
+async function performAuthFetch(
   url: string,
   options: RequestInit,
   token?: string
@@ -170,10 +179,23 @@ function performAuthFetch(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  return fetch(url, {
-    ...options,
-    headers,
-  });
+  try {
+    const res = await fetch(url, {
+      ...options,
+      headers,
+    });
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      reportBackendStatus('offline');
+    } else {
+      reportBackendStatus('online');
+    }
+    return res;
+  } catch (err) {
+    if (!options.signal?.aborted) {
+      reportBackendStatus('offline');
+    }
+    throw err;
+  }
 }
 
 /**

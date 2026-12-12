@@ -9,7 +9,8 @@ import {
   Warehouse as WarehouseIcon,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
-import { FloatingSelect } from '../../components/FloatingSelect';
+import { PageHeader } from '../../components/PageHeader';
+import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
 import { StockMovementPageSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
@@ -114,66 +115,91 @@ export const EmployeeStockMovementPage: React.FC = () => {
     }));
   }, [selectedWarehouse]);
 
-  const handleWarehouseChange = (nextWarehouseId: string) => {
-    setSelectedWarehouseId(nextWarehouseId);
-    setPendingEditId(null);
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.set('warehouseId', nextWarehouseId);
-    nextParams.delete('editSubmissionId');
-    setSearchParams(nextParams, { replace: true });
-  };
+  const handleWarehouseChange = useCallback(
+    (nextWarehouseId: string) => {
+      setSelectedWarehouseId(nextWarehouseId);
+      setPendingEditId(null);
+      setSearchParams(
+        (prevParams) => {
+          const nextParams = new URLSearchParams(prevParams);
+          nextParams.set('warehouseId', nextWarehouseId);
+          nextParams.delete('editSubmissionId');
+          return nextParams;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
 
   const handleEditStarted = useCallback(() => {
     setPendingEditId(null);
-    if (searchParams.has('editSubmissionId')) {
-      const nextParams = new URLSearchParams(searchParams);
-      nextParams.delete('editSubmissionId');
-      setSearchParams(nextParams, { replace: true });
-    }
-  }, [searchParams, setSearchParams]);
+    setSearchParams(
+      (prevParams) => {
+        if (!prevParams.has('editSubmissionId')) return prevParams;
+        const nextParams = new URLSearchParams(prevParams);
+        nextParams.delete('editSubmissionId');
+        return nextParams;
+      },
+      { replace: true }
+    );
+  }, [setSearchParams]);
 
   const isLoading = isAccessLoading || (!overview && !stockError && !accessError);
   const combinedError = accessError || stockError;
 
+  const warehouseOptions = useMemo<FloatingSelectOption[]>(
+    () =>
+      warehouses.map((wh) => ({
+        value: wh.id,
+        label: `${wh.warehouseCode} — ${wh.name}`,
+      })),
+    [warehouses]
+  );
+
+  const headerIcon = useMemo(
+    () => <ArrowLeftRight className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    []
+  );
+
+  const headerActions = useMemo(
+    () =>
+      !isLoading && !combinedError && warehouses.length > 0 && selectedWarehouse ? (
+        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] min-w-60">
+          <label htmlFor="stock-movement-warehouse" className="flex items-center gap-1.5">
+            <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+            <span>{portal.selectWarehouseLabel}</span>
+          </label>
+          <FloatingSelect
+            id="stock-movement-warehouse"
+            ariaLabel={portal.selectWarehouseLabel}
+            value={selectedWarehouse.id}
+            onChange={handleWarehouseChange}
+            options={warehouseOptions}
+            triggerClassName="h-10 font-semibold"
+          />
+        </div>
+      ) : null,
+    [
+      combinedError,
+      handleWarehouseChange,
+      isLoading,
+      portal.selectWarehouseLabel,
+      selectedWarehouse,
+      warehouseOptions,
+      warehouses.length,
+    ]
+  );
+
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role}>
       <div className="space-y-6">
-        {/* Constant Page Header + Warehouse Selector */}
-        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] tracking-tight flex items-center gap-2.5">
-              <ArrowLeftRight className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />
-              <span>{portal.stockMovementTitle}</span>
-            </h1>
-            <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-              {portal.stockMovementSubtitle}
-            </p>
-          </div>
-
-          {!isLoading && !combinedError && warehouses.length > 0 && selectedWarehouse && (
-            <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] min-w-60">
-              <label
-                htmlFor="stock-movement-warehouse"
-                className="flex items-center gap-1.5"
-              >
-                <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
-                <span>{portal.selectWarehouseLabel}</span>
-              </label>
-              <FloatingSelect
-                id="stock-movement-warehouse"
-                ariaLabel={portal.selectWarehouseLabel}
-                value={selectedWarehouse.id}
-                onChange={handleWarehouseChange}
-                options={warehouses.map((wh) => ({
-                  value: wh.id,
-                  label: `${wh.warehouseCode} — ${wh.name}`,
-                }))}
-                triggerClassName="h-10 font-semibold"
-              />
-            </div>
-          )}
-        </header>
+        <PageHeader
+          icon={headerIcon}
+          title={portal.stockMovementTitle}
+          subtitle={portal.stockMovementSubtitle}
+          actions={headerActions}
+        />
 
         {isLoading ? (
           <StockMovementPageSkeleton />

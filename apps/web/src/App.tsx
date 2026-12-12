@@ -1,5 +1,5 @@
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -18,6 +18,7 @@ import { EmployeeSubmissionsPage } from './features/employees/EmployeeSubmission
 import { StockApprovalsPage } from './features/stock/StockApprovalsPage';
 import { AcceptInvitationPage } from './features/invitations/AcceptInvitationPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { PersistentWorkspaceLayout } from './components/WorkspaceLayout';
 import { RoleHomeRedirect } from './components/RoleHomeRedirect';
 import { ROUTES } from './lib/routes';
 
@@ -28,11 +29,22 @@ const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
   return <>{children}</>;
 };
 
+const ScrollToTop: React.FC = () => {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname]);
+
+  return null;
+};
+
 export const App: React.FC = () => {
   return (
     <ThemeProvider>
       <AuthProvider>
         <LanguageProvider>
+          <ScrollToTop />
           <Routes>
             <Route
               path="/login"
@@ -52,52 +64,6 @@ export const App: React.FC = () => {
             />
             <Route path={ROUTES.ACCEPT_INVITATION} element={<AcceptInvitationPage />} />
 
-            {/* Employee routes: /employee/{page-name} */}
-            <Route
-              path={ROUTES.EMPLOYEE.ROOT}
-              element={<Navigate to={ROUTES.EMPLOYEE.DASHBOARD} replace />}
-            />
-            <Route
-              path={ROUTES.EMPLOYEE.DASHBOARD}
-              element={
-                <ProtectedRoute>
-                  <EmployeeLandingPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={ROUTES.EMPLOYEE.WAREHOUSES}
-              element={
-                <ProtectedRoute>
-                  <EmployeeWarehousesPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={ROUTES.EMPLOYEE.WAREHOUSE_DETAIL}
-              element={
-                <ProtectedRoute>
-                  <EmployeeWarehouseDashboardPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={ROUTES.EMPLOYEE.STOCK_MOVEMENT}
-              element={
-                <ProtectedRoute>
-                  <EmployeeStockMovementPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={ROUTES.EMPLOYEE.SUBMISSIONS}
-              element={
-                <ProtectedRoute>
-                  <EmployeeSubmissionsPage />
-                </ProtectedRoute>
-              }
-            />
-
             {/* Pre-role onboarding */}
             <Route
               path={ROUTES.ONBOARDING}
@@ -108,51 +74,42 @@ export const App: React.FC = () => {
               }
             />
 
-            {/* Owner routes: /owner/{page-name} */}
+            {/* Shared Persistent Workspace Shell (keeps navbar, sidebar, logo, theme/language/status mounted across route switches) */}
             <Route
-              path={ROUTES.OWNER.ROOT}
-              element={<Navigate to={ROUTES.OWNER.DASHBOARD} replace />}
-            />
-            <Route
-              path={ROUTES.OWNER.DASHBOARD}
               element={
                 <ProtectedRoute>
-                  <AuthenticatedPlaceholder />
+                  <PersistentWorkspaceLayout />
                 </ProtectedRoute>
               }
-            />
-            <Route
-              path={ROUTES.OWNER.WAREHOUSES}
-              element={
-                <ProtectedRoute>
-                  <WarehousesPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={ROUTES.OWNER.EMPLOYEES}
-              element={
-                <ProtectedRoute>
-                  <EmployeesPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={ROUTES.OWNER.COMMODITIES}
-              element={
-                <ProtectedRoute>
-                  <CommoditiesPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={ROUTES.OWNER.STOCK_APPROVALS}
-              element={
-                <ProtectedRoute>
-                  <StockApprovalsPage />
-                </ProtectedRoute>
-              }
-            />
+            >
+              {/* Employee routes: /employee/{page-name} */}
+              <Route
+                path={ROUTES.EMPLOYEE.ROOT}
+                element={<Navigate to={ROUTES.EMPLOYEE.DASHBOARD} replace />}
+              />
+              <Route path={ROUTES.EMPLOYEE.DASHBOARD} element={<EmployeeLandingPage />} />
+              <Route path={ROUTES.EMPLOYEE.WAREHOUSES} element={<EmployeeWarehousesPage />} />
+              <Route
+                path={ROUTES.EMPLOYEE.WAREHOUSE_DETAIL}
+                element={<EmployeeWarehouseDashboardPage />}
+              />
+              <Route
+                path={ROUTES.EMPLOYEE.STOCK_MOVEMENT}
+                element={<EmployeeStockMovementPage />}
+              />
+              <Route path={ROUTES.EMPLOYEE.SUBMISSIONS} element={<EmployeeSubmissionsPage />} />
+
+              {/* Owner routes: /owner/{page-name} */}
+              <Route
+                path={ROUTES.OWNER.ROOT}
+                element={<Navigate to={ROUTES.OWNER.DASHBOARD} replace />}
+              />
+              <Route path={ROUTES.OWNER.DASHBOARD} element={<AuthenticatedPlaceholder />} />
+              <Route path={ROUTES.OWNER.WAREHOUSES} element={<WarehousesPage />} />
+              <Route path={ROUTES.OWNER.EMPLOYEES} element={<EmployeesPage />} />
+              <Route path={ROUTES.OWNER.COMMODITIES} element={<CommoditiesPage />} />
+              <Route path={ROUTES.OWNER.STOCK_APPROVALS} element={<StockApprovalsPage />} />
+            </Route>
 
             {/* Legacy redirects for backwards compatibility */}
             <Route path="/employee-home" element={<Navigate to={ROUTES.EMPLOYEE.DASHBOARD} replace />} />

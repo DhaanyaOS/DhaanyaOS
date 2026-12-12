@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Users,
@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
 import {
   EmployeesPageSkeleton,
@@ -165,13 +166,13 @@ export const EmployeesPage: React.FC = () => {
     }));
   };
 
-  const openInviteDialog = () => {
+  const openInviteDialog = useCallback(() => {
     setValues({ fullName: '', phone: '' });
     setTouched({ fullName: false, phone: false });
     setErrors({});
     setSubmitError(null);
     setInviteDialogOpen(true);
-  };
+  }, []);
 
   const closeInviteDialog = () => {
     if (isSubmitting) return;
@@ -304,33 +305,35 @@ export const EmployeesPage: React.FC = () => {
     }
   };
 
+  const headerIcon = useMemo(
+    () => <Users className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    []
+  );
+
+  const headerActions = useMemo(
+    () =>
+      canInviteEmployees && !loadError ? (
+        <button
+          type="button"
+          onClick={openInviteDialog}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 shrink-0"
+        >
+          <UserPlus className="w-4 h-4" />
+          <span>{t.employees.addEmployee}</span>
+        </button>
+      ) : null,
+    [canInviteEmployees, loadError, openInviteDialog, t.employees.addEmployee]
+  );
+
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role}>
       <div className="space-y-6">
-        {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] tracking-tight flex items-center gap-2.5">
-              <Users className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />
-              <span>{t.employees.pageTitle}</span>
-            </h1>
-            <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-              {t.employees.pageSubtitle}
-            </p>
-          </div>
-
-          {canInviteEmployees && !isLoading && (
-            <button
-              type="button"
-              onClick={openInviteDialog}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 shrink-0"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>{t.employees.addEmployee}</span>
-            </button>
-          )}
-        </div>
+        <PageHeader
+          icon={headerIcon}
+          title={t.employees.pageTitle}
+          subtitle={t.employees.pageSubtitle}
+          actions={headerActions}
+        />
 
         {/* Assignment Success Alert */}
         {assignSuccessMessage && (

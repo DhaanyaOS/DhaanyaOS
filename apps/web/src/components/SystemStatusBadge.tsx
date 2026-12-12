@@ -1,30 +1,34 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { checkSystemHealth } from '../lib/api';
+import {
+  getLatestBackendStatus,
+  onBackendStatusChange,
+  reportBackendStatus,
+  BackendStatus,
+} from '../lib/backendStatus';
 import { useTranslation } from '../i18n/LanguageContext';
 
-type SystemStatus = 'online' | 'offline';
+type SystemStatus = BackendStatus;
 
 const ONLINE_POLL_INTERVAL_MS = 60_000;
 const OFFLINE_POLL_INTERVAL_MS = 15_000;
 const HEALTH_REQUEST_TIMEOUT_MS = 8_000;
 const INITIAL_OFFLINE_GRACE_MS = 1_200;
 
-// Persist last known status across route transitions so the header pill does not flicker.
-let cachedSystemStatus: SystemStatus | null = null;
-
 /**
  * Header pill showing whether the backend API is awake (System Online) or sleeping/unreachable (System Offline).
+ * Reacts immediately to live API fetch failures/recoveries as well as periodic /api/health checks.
  */
-export const SystemStatusBadge: React.FC = () => {
+export const SystemStatusBadge: React.FC = React.memo(() => {
   const { t } = useTranslation();
-  const [status, setStatus] = useState<SystemStatus>(() => cachedSystemStatus ?? 'online');
+  const [status, setStatus] = useState<SystemStatus>(() => getLatestBackendStatus() ?? 'online');
   const [isChecking, setIsChecking] = useState(false);
   const inFlightControllerRef = useRef<AbortController | null>(null);
 
   const runHealthCheck = useCallback(async () => {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      cachedSystemStatus = 'offline';
+      reportBackendStatus('offline');
       setStatus('offline');
       return;
     }
@@ -41,9 +45,9 @@ export const SystemStatusBadge: React.FC = () => {
 
     // If no prior check has completed yet and the backend is slow/sleeping, show System Offline promptly.
     const graceId =
-      cachedSystemStatus === null
+      getLatestBackendStatus() === null
         ? window.setTimeout(() => {
-            if (!controller.signal.aborted && cachedSystemStatus === null) {
+            if (!controller.signal.aborted && getLatestBackendStatus() === null) {
               setStatus('offline');
             }
           }, INITIAL_OFFLINE_GRACE_MS)
@@ -53,14 +57,14 @@ export const SystemStatusBadge: React.FC = () => {
       const isHealthy = await checkSystemHealth(controller.signal);
       if (controller.signal.aborted && !isHealthy) {
         if (inFlightControllerRef.current === controller) {
-          cachedSystemStatus = 'offline';
+          reportBackendStatus('offline');
           setStatus('offline');
         }
         return;
       }
 
       const nextStatus: SystemStatus = isHealthy ? 'online' : 'offline';
-      cachedSystemStatus = nextStatus;
+      reportBackendStatus(nextStatus);
       setStatus(nextStatus);
     } finally {
       window.clearTimeout(timeoutId);
@@ -84,15 +88,20 @@ export const SystemStatusBadge: React.FC = () => {
     };
 
     const handleBrowserOffline = () => {
-      cachedSystemStatus = 'offline';
+      reportBackendStatus('offline');
       setStatus('offline');
     };
+
+    const unsubscribeStatus = onBackendStatusChange((nextStatus) => {
+      setStatus(nextStatus);
+    });
 
     document.addEventListener('visibilitychange', handleVisibilityOrOnline);
     window.addEventListener('online', handleVisibilityOrOnline);
     window.addEventListener('offline', handleBrowserOffline);
 
     return () => {
+      unsubscribeStatus();
       document.removeEventListener('visibilitychange', handleVisibilityOrOnline);
       window.removeEventListener('online', handleVisibilityOrOnline);
       window.removeEventListener('offline', handleBrowserOffline);
@@ -146,4 +155,4 @@ export const SystemStatusBadge: React.FC = () => {
       )}
     </button>
   );
-};
+});
