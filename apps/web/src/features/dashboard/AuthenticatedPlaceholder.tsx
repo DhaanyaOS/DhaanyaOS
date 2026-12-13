@@ -175,23 +175,6 @@ export const AuthenticatedPlaceholder: React.FC = () => {
           {/* Business Identity Card */}
           <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200 space-y-6">
             <div>
-              <div className="flex flex-wrap items-center gap-2 mb-3">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800">
-                  <Crown className="w-3.5 h-3.5 text-[#F4B51B]" />
-                  <span>{business?.role || t.workspace.ownerBadge}</span>
-                </div>
-
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>{t.workspace.statusActive}</span>
-                </div>
-
-                <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-950/40 text-[#15548A] dark:text-[#38BDF8] border border-blue-200 dark:border-blue-900/50">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#258DB1]" />
-                  <span>Tenant Isolated</span>
-                </div>
-              </div>
-
               <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] tracking-tight flex items-center gap-3">
                 <Building2 className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8] shrink-0" />
                 <span>{business?.name}</span>
@@ -205,38 +188,6 @@ export const AuthenticatedPlaceholder: React.FC = () => {
               </p>
             </div>
 
-            {/* Core Business Metadata Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="p-4 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] mb-1.5">
-                  {getBusinessTypeIcon(business?.businessType)}
-                  <span>{t.workspace.businessType}</span>
-                </div>
-                <p className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                  {getBusinessTypeLabel(business?.businessType)}
-                </p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] mb-1.5">
-                  <Globe className="w-5 h-5 text-[#258DB1]" />
-                  <span>{t.workspace.defaultLanguage}</span>
-                </div>
-                <p className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                  {getLanguageLabel(business?.defaultLanguage)}
-                </p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] mb-1.5">
-                  <Crown className="w-5 h-5 text-[#F4B51B]" />
-                  <span>{t.workspace.role}</span>
-                </div>
-                <p className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                  {business?.role || 'OWNER'}
-                </p>
-              </div>
-            </div>
           </div>
 
           {isSummaryLoading ? (
