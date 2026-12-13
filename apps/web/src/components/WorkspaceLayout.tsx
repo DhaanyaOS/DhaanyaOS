@@ -398,15 +398,6 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
           <SystemStatusBadge />
           <LanguageSelector />
           <ThemeToggle />
-
-          {userDisplayName && (
-            <span
-              className="hidden xl:inline-block text-xs font-medium text-[#64748B] dark:text-[#AAB5C2] max-w-[160px] truncate pl-1"
-              title={userDisplayName}
-            >
-              {userDisplayName}
-            </span>
-          )}
         </div>
       </header>
 

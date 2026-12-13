@@ -4,7 +4,7 @@ import {
   StockTransactionSubmissionItem,
 } from '../../lib/api';
 import { useTranslation } from '../../i18n/LanguageContext';
-import { computeSubmissionItemKg, formatStockKg } from './useEmployeeWorkspace';
+import { computeSubmissionItemKg, formatStockTonnes } from './useEmployeeWorkspace';
 
 interface WithdrawSubmissionSummaryProps {
   submission: StockTransactionSubmission;
@@ -62,7 +62,7 @@ export const WithdrawSubmissionSummary: React.FC<WithdrawSubmissionSummaryProps>
           {resolvedItems.map((item) => {
             const name =
               commodityNames.get(item.commodity_id) || item.commodity_id.slice(0, 8);
-            const normalizedKg = formatStockKg(computeSubmissionItemKg(item));
+            const normalizedKg = formatStockTonnes(computeSubmissionItemKg(item));
             const qtyLabel =
               item.entered_unit === 'KG'
                 ? normalizedKg
@@ -71,7 +71,7 @@ export const WithdrawSubmissionSummary: React.FC<WithdrawSubmissionSummaryProps>
             return (
               <li
                 key={item.id}
-                className="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0 text-sm"
+                className="flex flex-wrap items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0 text-sm"
               >
                 <span className="font-bold text-[#202B36] dark:text-[#F3F4F6]">
                   {name}
@@ -79,6 +79,11 @@ export const WithdrawSubmissionSummary: React.FC<WithdrawSubmissionSummaryProps>
                 <span className="shrink-0 font-bold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
                   {qtyLabel}
                 </span>
+                {item.price_per_unit !== null && item.price_unit ? (
+                  <span className="shrink-0 text-xs font-semibold tabular-nums text-[#475569] dark:text-[#CBD5E1]">
+                    ₹{Number(item.price_per_unit).toFixed(4)} / {item.price_unit}
+                  </span>
+                ) : null}
               </li>
             );
           })}
@@ -91,7 +96,7 @@ export const WithdrawSubmissionSummary: React.FC<WithdrawSubmissionSummaryProps>
             {t.employeePortal.totalSubmittedKgLabel}
           </span>
           <span className="tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-            {formatStockKg(totalKg)}
+            {formatStockTonnes(totalKg)}
           </span>
         </div>
       )}

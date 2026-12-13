@@ -7,6 +7,7 @@ import {
   isOwnerOrAdminRole,
   resolveCallerActiveMembership,
 } from '../lib/membership.js';
+import { approveStockSubmissionBodySchema } from '../lib/stock-validation.js';
 
 export const stockSubmissionRouter = Router();
 
@@ -372,7 +373,7 @@ async function runReviewRpc(
   res: Response,
   rpcName: 'approve_stock_transaction_submission' | 'reject_stock_transaction_submission' | 'restore_stock_transaction_submission',
   action: string,
-  args: Record<string, string>
+  args: Record<string, unknown>
 ): Promise<void> {
   try {
     const context = await getRouteContext(req, res);
@@ -401,12 +402,27 @@ stockSubmissionRouter.post('/:id/approve', requireAuth, async (req: Request, res
     sendValidationError(res, 'Invalid submission ID.');
     return;
   }
+  const bodyResult = approveStockSubmissionBodySchema.safeParse(req.body ?? {});
+  if (!bodyResult.success) {
+    sendValidationError(res, bodyResult.error.issues[0]?.message || 'Invalid approval price overrides.');
+    return;
+  }
+  const priceOverrides = bodyResult.data.priceOverrides;
   await runReviewRpc(
     req,
     res,
     'approve_stock_transaction_submission',
     'approve',
-    { p_submission_id: idResult.data }
+    {
+      p_submission_id: idResult.data,
+      p_price_overrides: priceOverrides
+        ? priceOverrides.map((override) => ({
+          submission_item_id: override.submissionItemId,
+          price_per_unit: override.pricePerUnit,
+          price_unit: override.priceUnit,
+        }))
+        : null,
+    }
   );
 });
 

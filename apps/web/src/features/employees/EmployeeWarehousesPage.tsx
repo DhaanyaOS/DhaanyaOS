@@ -17,7 +17,7 @@ import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { WarehouseCardsSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { getStockOverview, WarehouseStockSummary } from '../../lib/api';
-import { formatStockKg, useEmployeeAccess } from './useEmployeeWorkspace';
+import { formatStockTonnes, useEmployeeAccess } from './useEmployeeWorkspace';
 
 export const EmployeeWarehousesPage: React.FC = () => {
   const { t } = useTranslation();
@@ -195,7 +195,7 @@ export const EmployeeWarehousesPage: React.FC = () => {
                             {portal.availableStockLabel}
                           </span>
                           <span className="text-sm font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                            {formatStockKg(wh.totalStockKg)}
+                            {formatStockTonnes(wh.totalStockKg)}
                           </span>
                         </div>
                       )}

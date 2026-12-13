@@ -22,6 +22,7 @@ import {
   StockSubmissionItemInput,
   StockTransactionSubmission,
   StockTransactionSubmissionItem,
+  StockPriceUnit,
   submitStockTransactionSubmission,
   withdrawStockTransactionSubmission,
 } from '../../lib/api';
@@ -45,6 +46,8 @@ type SubmissionLine = {
   quantity: string;
   unit: QuantityUnit;
   bagWeightKg: string;
+  pricePerUnit: string;
+  priceUnit: StockPriceUnit | '';
   sourceUnregisteredSubmissionId: string | null;
 };
 type EditingSubmission = { id: string; updatedAt: string };
@@ -87,8 +90,8 @@ function normalizeLineToMilliKg(line: SubmissionLine): number | null {
   return Math.round((quantityMilli * factorMilli) / 1000);
 }
 
-function formatMilliKg(value: number): string {
-  return (value / 1000).toFixed(3);
+function formatMilliTonnes(value: number): string {
+  return (value / 1_000_000).toFixed(3);
 }
 
 function createLine(commodityId = ''): SubmissionLine {
@@ -98,6 +101,8 @@ function createLine(commodityId = ''): SubmissionLine {
     quantity: '',
     unit: 'KG',
     bagWeightKg: '',
+    pricePerUnit: '',
+    priceUnit: '',
     sourceUnregisteredSubmissionId: null,
   };
 }
@@ -108,6 +113,8 @@ function mapLinesToInput(lines: SubmissionLine[]): StockSubmissionItemInput[] {
     enteredQuantity: line.quantity.trim(),
     enteredUnit: line.unit,
     bagWeightKg: line.unit === 'BAG' ? line.bagWeightKg.trim() : null,
+    pricePerUnit: line.pricePerUnit.trim() || null,
+    priceUnit: line.pricePerUnit.trim() ? line.priceUnit || null : null,
     sourceUnregisteredSubmissionId: line.sourceUnregisteredSubmissionId,
   }));
 }
@@ -148,6 +155,11 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
   const [transactionType, setTransactionType] = useState<TransactionType>('INWARD');
   const [transactionDate, setTransactionDate] = useState(localDateInputValue);
   const [referenceNumber, setReferenceNumber] = useState('');
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [senderName, setSenderName] = useState('');
+  const [senderCity, setSenderCity] = useState('');
+  const [receiverName, setReceiverName] = useState('');
+  const [receiverCity, setReceiverCity] = useState('');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<SubmissionLine[]>(() => [createLine()]);
   const [editing, setEditing] = useState<EditingSubmission | null>(null);
@@ -208,6 +220,11 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
       const bagWeight = decimalToMilli(line.bagWeightKg);
       if (bagWeight === null || bagWeight <= 0 || bagWeight > 10_000_000) return false;
     }
+    if (line.pricePerUnit.trim()) {
+      if (!/^[0-9]+(?:\.[0-9]{1,4})?$/.test(line.pricePerUnit.trim())
+        || Number(line.pricePerUnit) <= 0
+        || !line.priceUnit) return false;
+    }
     const normalized = normalizeLineToMilliKg(line);
     return normalized !== null && normalized > 0;
   });
@@ -220,6 +237,11 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
     setTransactionType('INWARD');
     setTransactionDate(localDateInputValue());
     setReferenceNumber('');
+    setVehicleNumber('');
+    setSenderName('');
+    setSenderCity('');
+    setReceiverName('');
+    setReceiverCity('');
     setNotes('');
     setLines([createLine(activeCommodities[0]?.commodityId || '')]);
     setPendingIdempotency(null);
@@ -237,6 +259,11 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
       setTransactionType(detail.submission.transaction_type);
       setTransactionDate(detail.submission.transaction_date);
       setReferenceNumber(detail.submission.reference_number || '');
+      setVehicleNumber(detail.submission.vehicle_number || '');
+      setSenderName(detail.submission.sender_name || '');
+      setSenderCity(detail.submission.sender_city || '');
+      setReceiverName(detail.submission.receiver_name || '');
+      setReceiverCity(detail.submission.receiver_city || '');
       setNotes(detail.submission.notes || '');
       setLines(detail.items.map((item) => ({
         key: crypto.randomUUID(),
@@ -244,6 +271,8 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
         quantity: String(item.entered_quantity),
         unit: item.entered_unit,
         bagWeightKg: item.bag_weight_kg === null ? '' : String(item.bag_weight_kg),
+        pricePerUnit: item.price_per_unit === null ? '' : String(item.price_per_unit),
+        priceUnit: item.price_unit || '',
         sourceUnregisteredSubmissionId: item.source_unregistered_submission_id,
       })));
       setEditing({ id: detail.submission.id, updatedAt: detail.submission.updated_at });
@@ -273,6 +302,11 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
       transactionType,
       transactionDate,
       referenceNumber: referenceNumber.trim() || null,
+      vehicleNumber: vehicleNumber.trim() || null,
+      senderName: transactionType === 'INWARD' ? senderName.trim() || null : null,
+      senderCity: transactionType === 'INWARD' ? senderCity.trim() || null : null,
+      receiverName: transactionType === 'OUTWARD' ? receiverName.trim() || null : null,
+      receiverCity: transactionType === 'OUTWARD' ? receiverCity.trim() || null : null,
       notes: notes.trim() || null,
       items: mapLinesToInput(lines),
     });
@@ -287,6 +321,11 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
           expectedUpdatedAt: editing.updatedAt,
           transactionDate,
           referenceNumber: referenceNumber.trim() || null,
+          vehicleNumber: vehicleNumber.trim() || null,
+          senderName: transactionType === 'INWARD' ? senderName.trim() || null : null,
+          senderCity: transactionType === 'INWARD' ? senderCity.trim() || null : null,
+          receiverName: transactionType === 'OUTWARD' ? receiverName.trim() || null : null,
+          receiverCity: transactionType === 'OUTWARD' ? receiverCity.trim() || null : null,
           notes: notes.trim() || null,
           items: mapLinesToInput(lines),
         });
@@ -299,6 +338,11 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
           transactionDate,
           idempotencyKey,
           referenceNumber: referenceNumber.trim() || null,
+          vehicleNumber: vehicleNumber.trim() || null,
+          senderName: transactionType === 'INWARD' ? senderName.trim() || null : null,
+          senderCity: transactionType === 'INWARD' ? senderCity.trim() || null : null,
+          receiverName: transactionType === 'OUTWARD' ? receiverName.trim() || null : null,
+          receiverCity: transactionType === 'OUTWARD' ? receiverCity.trim() || null : null,
           notes: notes.trim() || null,
           items: mapLinesToInput(lines),
         });
@@ -403,6 +447,57 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
               </label>
             </div>
 
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                {copy.vehicleNumberLabel}
+                <input
+                  value={vehicleNumber}
+                  onChange={(event) => setVehicleNumber(event.target.value)}
+                  placeholder={copy.vehicleNumberPlaceholder}
+                  className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none placeholder:text-[#94A3B8] focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                />
+              </label>
+              {transactionType === 'INWARD' ? (
+                <>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {copy.supplierNameLabel}
+                    <input
+                      value={senderName}
+                      onChange={(event) => setSenderName(event.target.value)}
+                      className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {copy.supplierCityLabel}
+                    <input
+                      value={senderCity}
+                      onChange={(event) => setSenderCity(event.target.value)}
+                      className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                    />
+                  </label>
+                </>
+              ) : (
+                <>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {copy.customerNameLabel}
+                    <input
+                      value={receiverName}
+                      onChange={(event) => setReceiverName(event.target.value)}
+                      className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {copy.customerCityLabel}
+                    <input
+                      value={receiverCity}
+                      onChange={(event) => setReceiverCity(event.target.value)}
+                      className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                    />
+                  </label>
+                </>
+              )}
+            </div>
+
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
@@ -425,7 +520,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                   const bagWeightMilli = decimalToMilli(line.bagWeightKg);
                   return (
                     <div key={line.key} className="grid grid-cols-1 items-end gap-3 py-4 sm:grid-cols-2 lg:grid-cols-12">
-                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-4">
+                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-3">
                         <label htmlFor={`commodity-${line.key}`}>{copy.commodityLabel}</label>
                         <FloatingSelect
                           id={`commodity-${line.key}`}
@@ -446,7 +541,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           triggerClassName="h-10 rounded-md dark:bg-[#182334]"
                         />
                       </div>
-                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">
                         {copy.quantityLabel}
                         <input
                           required
@@ -496,10 +591,39 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           {copy.notApplicable}
                         </div>
                       )}
+                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">
+                        {copy.pricePerUnitLabel}
+                        <input
+                          type="number"
+                          min="0.0001"
+                          step="0.0001"
+                          inputMode="decimal"
+                          value={line.pricePerUnit}
+                          onChange={(event) => updateLine(line.key, { pricePerUnit: event.target.value })}
+                          className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                        />
+                      </label>
+                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">
+                        <label htmlFor={`price-unit-${line.key}`}>{copy.priceUnitLabel}</label>
+                        <FloatingSelect
+                          id={`price-unit-${line.key}`}
+                          ariaLabel={copy.priceUnitLabel}
+                          value={line.priceUnit}
+                          placeholder={copy.selectPriceUnit}
+                          onChange={(nextValue) => updateLine(line.key, { priceUnit: nextValue as StockPriceUnit | '' })}
+                          options={[
+                            { value: 'KG', label: 'KG' },
+                            { value: 'QUINTAL', label: 'QUINTAL' },
+                            { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
+                            { value: 'BAG', label: 'BAG' },
+                          ]}
+                          triggerClassName="h-10 min-w-0 rounded-md dark:bg-[#182334]"
+                        />
+                      </div>
                       <div className="flex min-h-10 flex-col justify-center lg:col-span-1">
                         <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.normalizedKgLabel}</span>
                         <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                          {normalized === null ? '—' : `${formatMilliKg(normalized)} kg`}
+                          {normalized === null ? '—' : `${formatMilliTonnes(normalized)} T`}
                         </span>
                       </div>
                       <button
@@ -521,6 +645,9 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                       {normalized === 0 ? (
                         <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.normalizedQuantityError}</p>
                       ) : null}
+                      {line.pricePerUnit.trim() && (!/^[0-9]+(?:\.[0-9]{1,4})?$/.test(line.pricePerUnit.trim()) || Number(line.pricePerUnit) <= 0 || !line.priceUnit) ? (
+                        <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.priceError}</p>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -540,7 +667,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                 <div className="min-w-40 rounded-md bg-[#F7F8F7] px-3 py-2 text-right dark:bg-[#182334]">
                   <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalNormalizedKg}</p>
                   <p className="text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                    {linesAreValid ? `${formatMilliKg(totalMilliKg)} kg` : '—'}
+                    {linesAreValid ? `${formatMilliTonnes(totalMilliKg)} T` : '—'}
                   </p>
                 </div>
               </div>

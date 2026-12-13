@@ -1,14 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  CheckCircle2,
-  ShieldCheck,
   Building2,
-  Factory,
-  TrendingUp,
-  Layers,
-  Globe,
-  Crown,
   Sparkles,
   AlertTriangle,
   Warehouse as WarehouseIcon,
@@ -30,7 +23,7 @@ import {
   StockOverviewResponse,
   Warehouse,
 } from '../../lib/api';
-import { formatStockKg } from '../employees/useEmployeeWorkspace';
+import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 
 export const AuthenticatedPlaceholder: React.FC = () => {
@@ -119,36 +112,6 @@ export const AuthenticatedPlaceholder: React.FC = () => {
     };
   }, [navigate, user?.id]);
 
-  const getBusinessTypeIcon = (type?: string) => {
-    switch (type) {
-      case 'DAL_MILL':
-        return <Factory className="w-5 h-5 text-[#15548A] dark:text-[#38BDF8]" />;
-      case 'TRADING':
-        return <TrendingUp className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />;
-      case 'BOTH':
-      default:
-        return <Layers className="w-5 h-5 text-[#F4B51B]" />;
-    }
-  };
-
-  const getBusinessTypeLabel = (type?: string) => {
-    switch (type) {
-      case 'DAL_MILL':
-        return t.onboarding.types.dalMill;
-      case 'TRADING':
-        return t.onboarding.types.trading;
-      case 'BOTH':
-      default:
-        return t.onboarding.types.both;
-    }
-  };
-
-  const getLanguageLabel = (lang?: string) => {
-    if (lang === 'hi') return t.language.hi;
-    if (lang === 'mr') return t.language.mr;
-    return t.language.en;
-  };
-
   const totalWarehouses = warehouses.length;
   const activeWarehouses = warehouses.filter(
     (w) => (w.status || '').toUpperCase() === 'ACTIVE'
@@ -230,7 +193,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
                         <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
                         <div>
                           <span className="text-2xl font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8] block">
-                            {formatStockKg(stockOverview.totals.totalStockKg)}
+                            {formatStockTonnes(stockOverview.totals.totalStockKg)}
                           </span>
                           <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
                             {t.warehouses.totalStoredLabel}
@@ -243,7 +206,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
                         <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
                         <div>
                           <span className="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B] block">
-                            {formatStockKg(stockOverview.totals.totalEmptyCapacityKg)}
+                            {formatStockTonnes(stockOverview.totals.totalEmptyCapacityKg)}
                           </span>
                           <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
                             {t.warehouses.totalEmptyLabel}
@@ -297,7 +260,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
                                 {t.warehouses.storedLabel}
                               </span>
                               <span className="text-sm font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                                {formatStockKg(wh.totalStockKg)}
+                                {formatStockTonnes(wh.totalStockKg)}
                               </span>
                             </div>
                           )}

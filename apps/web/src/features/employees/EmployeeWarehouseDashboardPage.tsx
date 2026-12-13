@@ -22,7 +22,7 @@ import {
   getWarehouseStockDetail,
   WarehouseStockDetailResponse,
 } from '../../lib/api';
-import { formatStockKg, useEmployeeAccess } from './useEmployeeWorkspace';
+import { formatStockTonnes, useEmployeeAccess } from './useEmployeeWorkspace';
 
 export const EmployeeWarehouseDashboardPage: React.FC = () => {
   const { warehouseId } = useParams<{ warehouseId: string }>();
@@ -191,7 +191,7 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
                   {t.employeeWarehouse.metricTotalStock}
                 </span>
                 <p className="text-2xl font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                  {formatStockKg(detail.totals.totalStockKg)}
+                  {formatStockTonnes(detail.totals.totalStockKg)}
                 </p>
               </div>
 
@@ -201,7 +201,7 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
                     {portal.emptyCapacityLabel}
                   </span>
                   <p className="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B]">
-                    {formatStockKg(detail.totals.emptyCapacityKg)}
+                    {formatStockTonnes(detail.totals.emptyCapacityKg)}
                   </p>
                 </div>
               )}
@@ -221,7 +221,7 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
                   <span>{portal.postedInwardTotal}</span>
                 </span>
                 <p className="text-2xl font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">
-                  {formatStockKg(detail.totals.inwardTotalKg)}
+                  {formatStockTonnes(detail.totals.inwardTotalKg)}
                 </p>
               </div>
 
@@ -231,7 +231,7 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
                   <span>{portal.postedOutwardTotal}</span>
                 </span>
                 <p className="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-amber-300">
-                  {formatStockKg(detail.totals.outwardTotalKg)}
+                  {formatStockTonnes(detail.totals.outwardTotalKg)}
                 </p>
               </div>
             </section>
@@ -300,7 +300,7 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
                             </div>
                           </td>
                           <td className="py-3 pr-4 text-right font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                            {formatStockKg(comm.availableQuantityKg)}
+                            {formatStockTonnes(comm.availableQuantityKg)}
                           </td>
                           <td className="py-3 text-right text-xs text-[#64748B] dark:text-[#AAB5C2]">
                             {comm.updatedAt
@@ -366,6 +366,22 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
                           {t.stockApprovals.referenceNumber}: {tx.referenceNumber}
                         </p>
                       )}
+                      {tx.vehicleNumber && (
+                        <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                          {t.stockApprovals.vehicleNumber}: {tx.vehicleNumber}
+                        </p>
+                      )}
+                      {tx.transactionType === 'INWARD' && tx.senderName && (
+                        <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                          {t.stockApprovals.supplierName}: {tx.senderName}{tx.senderCity ? `, ${tx.senderCity}` : ''}
+                        </p>
+                      )}
+                      {tx.transactionType === 'OUTWARD' && tx.receiverName && (
+                        <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                          {t.stockApprovals.customerName}: {tx.receiverName}{tx.receiverCity ? `, ${tx.receiverCity}` : ''}
+                        </p>
+                      )}
+                      {tx.notes && <p className="whitespace-pre-wrap text-xs text-[#64748B] dark:text-[#AAB5C2]">{tx.notes}</p>}
 
                       {tx.entries.length > 0 && (
                         <div className="flex flex-wrap gap-2">
@@ -385,8 +401,13 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
                               </span>
                               <span className="font-bold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
                                 ({entry.signedQuantityKg >= 0 ? '+' : ''}
-                                {formatStockKg(entry.signedQuantityKg)})
+                                {formatStockTonnes(entry.signedQuantityKg)})
                               </span>
+                              {entry.pricePerUnit !== null && entry.priceUnit && (
+                                <span className="font-semibold tabular-nums text-[#475569] dark:text-[#CBD5E1]">
+                                  ₹{entry.pricePerUnit.toFixed(4)} / {entry.priceUnit}
+                                </span>
+                              )}
                             </span>
                           ))}
                         </div>

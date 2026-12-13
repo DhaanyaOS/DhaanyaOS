@@ -11,14 +11,14 @@ import {
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 
 /**
- * Formats a kilogram quantity consistently to 3 decimal places with locale grouping.
+ * Formats a kilogram quantity as tonnes to 3 decimal places with locale grouping.
  */
-export function formatStockKg(value: number): string {
+export function formatStockTonnes(value: number): string {
   const safe = Number.isFinite(value) ? value : 0;
-  return `${safe.toLocaleString(undefined, {
+  return `${(safe / 1000).toLocaleString(undefined, {
     minimumFractionDigits: 3,
     maximumFractionDigits: 3,
-  })} kg`;
+  })} T`;
 }
 
 /**

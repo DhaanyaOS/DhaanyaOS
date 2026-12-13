@@ -38,7 +38,7 @@ import {
 } from '../../lib/api';
 import {
   computeSubmissionItemKg,
-  formatStockKg,
+  formatStockTonnes,
   getSubmissionStatusClasses,
   useEmployeeAccess,
 } from './useEmployeeWorkspace';
@@ -344,6 +344,21 @@ export const EmployeeSubmissionsPage: React.FC = () => {
             </dd>
           </div>
           <div>
+            <dt className="text-[#64748B] dark:text-[#AAB5C2]">{t.stockApprovals.vehicleNumber}</dt>
+            <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.vehicle_number || t.stockApprovals.notProvided}</dd>
+          </div>
+          {selectedSubmission.transaction_type === 'INWARD' ? (
+            <>
+              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{t.stockApprovals.supplierName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.sender_name || t.stockApprovals.notProvided}</dd></div>
+              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{t.stockApprovals.supplierCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.sender_city || t.stockApprovals.notProvided}</dd></div>
+            </>
+          ) : (
+            <>
+              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{t.stockApprovals.customerName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.receiver_name || t.stockApprovals.notProvided}</dd></div>
+              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{t.stockApprovals.customerCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.receiver_city || t.stockApprovals.notProvided}</dd></div>
+            </>
+          )}
+          <div>
             <dt className="text-[#64748B] dark:text-[#AAB5C2]">
               {portal.submittedAtLabel}
             </dt>
@@ -356,14 +371,14 @@ export const EmployeeSubmissionsPage: React.FC = () => {
               {portal.totalSubmittedKgLabel}
             </dt>
             <dd className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-              {formatStockKg(selectedDetailTotalKg)}
+              {formatStockTonnes(selectedDetailTotalKg)}
             </dd>
           </div>
         </dl>
 
         {selectedSubmission.notes && (
           <p className="whitespace-pre-wrap rounded-lg bg-[#F7F8F7] dark:bg-[#182334] p-2.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
-            {selectedSubmission.notes}
+            <strong>{t.stockApprovals.notes}: </strong>{selectedSubmission.notes}
           </p>
         )}
 
@@ -389,6 +404,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                 <th className="py-2 pr-2">{t.stockApprovals.quantity}</th>
                 <th className="py-2 pr-2">{t.stockApprovals.unit}</th>
                 <th className="py-2 text-right">{t.stockApprovals.normalizedKg}</th>
+                <th className="py-2 pl-2">{t.stockApprovals.pricePerUnit}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
@@ -408,7 +424,12 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                       : ''}
                   </td>
                   <td className="py-2 text-right font-semibold tabular-nums">
-                    {formatStockKg(computeSubmissionItemKg(item))}
+                    {formatStockTonnes(computeSubmissionItemKg(item))}
+                  </td>
+                  <td className="py-2 pl-2 whitespace-nowrap tabular-nums">
+                    {item.price_per_unit !== null && item.price_unit
+                      ? `₹${Number(item.price_per_unit).toFixed(4)} / ${item.price_unit}`
+                      : t.stockApprovals.notProvided}
                   </td>
                 </tr>
               ))}
@@ -684,7 +705,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                               </span>
                               {items.length > 0 && (
                                 <span className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                                  {formatStockKg(totalKg)}
+                                  {formatStockTonnes(totalKg)}
                                 </span>
                               )}
                             </div>
@@ -699,6 +720,13 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                             {submission.reference_number && (
                               <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#AAB5C2] truncate">
                                 {t.stockApprovals.referenceNumber}: {submission.reference_number}
+                              </p>
+                            )}
+                            {(submission.vehicle_number || submission.transaction_type === 'INWARD' && submission.sender_name || submission.transaction_type === 'OUTWARD' && submission.receiver_name) && (
+                              <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#AAB5C2] truncate">
+                                {submission.vehicle_number ? `${t.stockApprovals.vehicleNumber}: ${submission.vehicle_number}` : ''}
+                                {submission.transaction_type === 'INWARD' && submission.sender_name ? ` · ${t.stockApprovals.supplierName}: ${submission.sender_name}` : ''}
+                                {submission.transaction_type === 'OUTWARD' && submission.receiver_name ? ` · ${t.stockApprovals.customerName}: ${submission.receiver_name}` : ''}
                               </p>
                             )}
                           </button>

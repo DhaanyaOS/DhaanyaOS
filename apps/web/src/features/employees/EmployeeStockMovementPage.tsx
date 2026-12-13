@@ -20,7 +20,7 @@ import {
   WarehouseCommodity,
 } from '../../lib/api';
 import { EmployeeStockEntry } from './EmployeeStockEntry';
-import { formatStockKg, useEmployeeAccess } from './useEmployeeWorkspace';
+import { formatStockTonnes, useEmployeeAccess } from './useEmployeeWorkspace';
 
 export const EmployeeStockMovementPage: React.FC = () => {
   const { t } = useTranslation();
@@ -253,7 +253,7 @@ export const EmployeeStockMovementPage: React.FC = () => {
                     <span>{portal.currentWarehouseStockTitle}</span>
                   </span>
                   <span className="text-xs font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                    {t.employeeWarehouse.metricTotalStock}: {formatStockKg(selectedWarehouse.totalStockKg)}
+                    {t.employeeWarehouse.metricTotalStock}: {formatStockTonnes(selectedWarehouse.totalStockKg)}
                   </span>
                 </div>
 
@@ -272,7 +272,7 @@ export const EmployeeStockMovementPage: React.FC = () => {
                           {comm.name}
                         </span>
                         <span className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                          {formatStockKg(comm.availableQuantityKg)}
+                          {formatStockTonnes(comm.availableQuantityKg)}
                         </span>
                       </div>
                     ))}

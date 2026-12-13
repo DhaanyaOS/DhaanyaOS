@@ -717,8 +717,17 @@ export type StockSubmissionStatus =
   | 'WITHDRAWN';
 
 export type StockSubmissionStatusFilter = StockSubmissionStatus | 'ALL';
+export type StockPriceUnit = 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
 
-export interface StockTransactionSubmission {
+export interface StockTransactionMetadata {
+  vehicle_number: string | null;
+  sender_name: string | null;
+  sender_city: string | null;
+  receiver_name: string | null;
+  receiver_city: string | null;
+}
+
+export interface StockTransactionSubmission extends StockTransactionMetadata {
   id: string;
   business_id: string;
   warehouse_id: string;
@@ -747,6 +756,8 @@ export interface StockTransactionSubmissionItem {
   entered_quantity: number;
   entered_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bag_weight_kg: number | null;
+  price_per_unit: number | string | null;
+  price_unit: StockPriceUnit | null;
   source_unregistered_submission_id: string | null;
   created_at: string;
 }
@@ -764,7 +775,7 @@ export interface StockTransactionReview {
   created_at: string;
 }
 
-export interface PostedStockTransaction {
+export interface PostedStockTransaction extends StockTransactionMetadata {
   id: string;
   business_id: string;
   warehouse_id: string;
@@ -774,12 +785,12 @@ export interface PostedStockTransaction {
   transaction_date: string;
   reference_number: string | null;
   notes: string | null;
-  idempotency_key: string;
-  request_payload_hash: string;
-  reverses_transaction_id: string | null;
-  transfer_id: string | null;
   created_by: string;
   created_at: string;
+  request_payload_hash: string;
+  idempotency_key: string;
+  reverses_transaction_id: string | null;
+  transfer_id: string | null;
 }
 
 export interface StockSubmissionPage {
@@ -817,6 +828,8 @@ export interface StockSubmissionItemInput {
   enteredQuantity: string;
   enteredUnit: StockTransactionSubmissionItem['entered_unit'];
   bagWeightKg?: string | null;
+  pricePerUnit?: string | null;
+  priceUnit?: StockPriceUnit | null;
   sourceUnregisteredSubmissionId?: string | null;
 }
 
@@ -834,6 +847,11 @@ export interface SubmitStockTransactionPayload {
   idempotencyKey: string;
   referenceNumber?: string | null;
   notes?: string | null;
+  vehicleNumber?: string | null;
+  senderName?: string | null;
+  senderCity?: string | null;
+  receiverName?: string | null;
+  receiverCity?: string | null;
   items: StockSubmissionItemInput[];
 }
 
@@ -842,7 +860,33 @@ export interface EditStockTransactionPayload {
   transactionDate: string;
   referenceNumber?: string | null;
   notes?: string | null;
+  vehicleNumber?: string | null;
+  senderName?: string | null;
+  senderCity?: string | null;
+  receiverName?: string | null;
+  receiverCity?: string | null;
   items: StockSubmissionItemInput[];
+}
+
+export interface DirectStockTransactionPayload {
+  warehouseId: string;
+  transactionType: 'INWARD' | 'OUTWARD';
+  transactionDate: string;
+  idempotencyKey: string;
+  referenceNumber?: string | null;
+  notes?: string | null;
+  vehicleNumber?: string | null;
+  senderName?: string | null;
+  senderCity?: string | null;
+  receiverName?: string | null;
+  receiverCity?: string | null;
+  items: StockSubmissionItemInput[];
+}
+
+export interface DirectStockTransactionResult {
+  idempotentReplay: boolean;
+  transaction: PostedStockTransaction;
+  entries: Array<Record<string, unknown>>;
 }
 
 async function readStockSubmissionResponse<T>(res: Response, fallbackMessage: string): Promise<T> {
@@ -907,9 +951,17 @@ export async function getStockSubmissionReviews(id: string): Promise<StockSubmis
 }
 
 /** Approve a pending stock submission (OWNER/ADMIN only). */
-export async function approveStockSubmission(id: string): Promise<StockSubmissionReviewResult> {
+export async function approveStockSubmission(
+  id: string,
+  priceOverrides: Array<{
+    submissionItemId: string;
+    pricePerUnit: string | null;
+    priceUnit: StockPriceUnit | null;
+  }>
+): Promise<StockSubmissionReviewResult> {
   const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}/approve`, {
     method: 'POST',
+    body: JSON.stringify({ priceOverrides }),
   });
   return readStockSubmissionResponse(res, 'Failed to approve stock submission');
 }
@@ -932,6 +984,17 @@ export async function restoreStockSubmission(id: string): Promise<StockSubmissio
     method: 'POST',
   });
   return readStockSubmissionResponse(res, 'Failed to restore stock submission');
+}
+
+/** Post stock immediately as an authenticated OWNER/ADMIN. */
+export async function postDirectStockTransaction(
+  payload: DirectStockTransactionPayload
+): Promise<DirectStockTransactionResult> {
+  const res = await fetchWithAuth('/api/stock/transactions', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return readStockSubmissionResponse(res, 'Failed to post stock transaction');
 }
 
 async function callEmployeeSubmissionRpc<T>(
@@ -965,11 +1028,18 @@ export async function submitStockTransactionSubmission(
         entered_quantity: item.enteredQuantity,
         entered_unit: item.enteredUnit,
         bag_weight_kg: item.enteredUnit === 'BAG' ? item.bagWeightKg : null,
+        price_per_unit: item.pricePerUnit || null,
+        price_unit: item.priceUnit || null,
         source_unregistered_submission_id: item.sourceUnregisteredSubmissionId || null,
       })),
       p_request_payload_hash: null,
       p_reference_number: payload.referenceNumber || null,
       p_notes: payload.notes || null,
+      p_vehicle_number: payload.vehicleNumber || null,
+      p_sender_name: payload.senderName || null,
+      p_sender_city: payload.senderCity || null,
+      p_receiver_name: payload.receiverName || null,
+      p_receiver_city: payload.receiverCity || null,
     },
     'Failed to submit stock transaction'
   );
@@ -991,11 +1061,18 @@ export async function editStockTransactionSubmission(
         entered_quantity: item.enteredQuantity,
         entered_unit: item.enteredUnit,
         bag_weight_kg: item.enteredUnit === 'BAG' ? item.bagWeightKg : null,
+        price_per_unit: item.pricePerUnit || null,
+        price_unit: item.priceUnit || null,
         source_unregistered_submission_id: item.sourceUnregisteredSubmissionId || null,
       })),
       p_request_payload_hash: null,
       p_reference_number: payload.referenceNumber || null,
       p_notes: payload.notes || null,
+      p_vehicle_number: payload.vehicleNumber || null,
+      p_sender_name: payload.senderName || null,
+      p_sender_city: payload.senderCity || null,
+      p_receiver_name: payload.receiverName || null,
+      p_receiver_city: payload.receiverCity || null,
     },
     'Failed to edit stock submission'
   );
@@ -1079,6 +1156,8 @@ export interface StockLedgerEntrySummary {
   enteredQuantity: number;
   enteredUnit: string;
   bagWeightKg: number | null;
+  pricePerUnit: number | null;
+  priceUnit: StockPriceUnit | null;
   quantityKg: number;
   signedQuantityKg: number;
 }
@@ -1091,6 +1170,11 @@ export interface StockLedgerTransactionSummary {
   transactionDate: string;
   referenceNumber: string | null;
   notes: string | null;
+  vehicleNumber: string | null;
+  senderName: string | null;
+  senderCity: string | null;
+  receiverName: string | null;
+  receiverCity: string | null;
   createdAt: string;
   entries: StockLedgerEntrySummary[];
 }

@@ -23,7 +23,7 @@ import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { EmployeeDashboardSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { getStockOverview, StockOverviewResponse } from '../../lib/api';
-import { formatStockKg, useEmployeeAccess } from './useEmployeeWorkspace';
+import { formatStockTonnes, useEmployeeAccess } from './useEmployeeWorkspace';
 
 export const EmployeeLandingPage: React.FC = () => {
   const { t } = useTranslation();
@@ -199,7 +199,7 @@ export const EmployeeLandingPage: React.FC = () => {
                       {portal.totalStockAcrossWarehouses}
                     </span>
                     <p className="text-2xl font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                      {formatStockKg(totalStockKg)}
+                      {formatStockTonnes(totalStockKg)}
                     </p>
                   </div>
 
@@ -209,11 +209,11 @@ export const EmployeeLandingPage: React.FC = () => {
                         {portal.emptyCapacityLabel}
                       </span>
                       <p className="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B]">
-                        {formatStockKg(totals.totalEmptyCapacityKg)}
+                        {formatStockTonnes(totals.totalEmptyCapacityKg)}
                       </p>
                       {totals.totalCapacityKg !== null && (
                         <p className="text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
-                          {portal.totalCapacityLabel}: {formatStockKg(totals.totalCapacityKg)}
+                          {portal.totalCapacityLabel}: {formatStockTonnes(totals.totalCapacityKg)}
                         </p>
                       )}
                     </div>
@@ -246,7 +246,7 @@ export const EmployeeLandingPage: React.FC = () => {
                         <span>{portal.postedInwardTotal}</span>
                       </span>
                       <span className="font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                        {formatStockKg(totals?.totalInwardKg ?? 0)}
+                        {formatStockTonnes(totals?.totalInwardKg ?? 0)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-xs pt-1 border-t border-[#E5E9EF] dark:border-[#374151]">
@@ -255,7 +255,7 @@ export const EmployeeLandingPage: React.FC = () => {
                         <span>{portal.postedOutwardTotal}</span>
                       </span>
                       <span className="font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                        {formatStockKg(totals?.totalOutwardKg ?? 0)}
+                        {formatStockTonnes(totals?.totalOutwardKg ?? 0)}
                       </span>
                     </div>
                   </div>
@@ -311,7 +311,7 @@ export const EmployeeLandingPage: React.FC = () => {
 
                             <div className="text-right">
                               <span className="text-sm sm:text-base font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                                {formatStockKg(commodity.totalQuantityKg)}
+                                {formatStockTonnes(commodity.totalQuantityKg)}
                               </span>
                               {totalStockKg > 0 && (
                                 <span className="ml-2 text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
@@ -342,7 +342,7 @@ export const EmployeeLandingPage: React.FC = () => {
                                   {whEntry.warehouseName}:
                                 </span>
                                 <span className="font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                                  {formatStockKg(whEntry.availableQuantityKg)}
+                                  {formatStockTonnes(whEntry.availableQuantityKg)}
                                 </span>
                               </Link>
                             ))}
@@ -402,7 +402,7 @@ export const EmployeeLandingPage: React.FC = () => {
 
                             <div className="text-right shrink-0">
                               <span className="text-base sm:text-lg font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8] block">
-                                {formatStockKg(wh.totalStockKg)}
+                                {formatStockTonnes(wh.totalStockKg)}
                               </span>
                               {totalStockKg > 0 && (
                                 <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
@@ -440,7 +440,7 @@ export const EmployeeLandingPage: React.FC = () => {
                                     {c.name}
                                   </span>
                                   <span className="font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6] shrink-0">
-                                    {formatStockKg(c.availableQuantityKg)}
+                                    {formatStockTonnes(c.availableQuantityKg)}
                                   </span>
                                 </div>
                               ))}

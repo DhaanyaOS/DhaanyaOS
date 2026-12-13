@@ -19,6 +19,8 @@ import {
 } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
+import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
+import { StockDirectEntryForm } from './StockDirectEntryForm';
 import {
   approveStockSubmission,
   getCommodities,
@@ -40,6 +42,7 @@ import {
   StockTransactionSubmission,
   BusinessCommodity,
   Warehouse,
+  StockPriceUnit,
 } from '../../lib/api';
 
 type ViewMode = 'queue' | 'history';
@@ -160,6 +163,40 @@ function statusClasses(status: StockSubmissionStatus): string {
   }
 }
 
+function getApprovedPriceChanges(review: StockTransactionReview): Array<{
+  commodityId: string;
+  before: string | null;
+  after: string | null;
+}> {
+  if (review.event_type !== 'APPROVED') return [];
+  const beforeItems = review.before_snapshot?.items;
+  const afterItems = review.after_snapshot?.items;
+  if (!Array.isArray(beforeItems) || !Array.isArray(afterItems)) return [];
+
+  const itemKey = (item: unknown): string | null =>
+    item && typeof item === 'object' && 'id' in item && typeof item.id === 'string'
+      ? item.id
+      : null;
+  const formatPrice = (item: unknown): string | null => {
+    if (!item || typeof item !== 'object' || !('price_per_unit' in item) || !('price_unit' in item)) return null;
+    const price = item.price_per_unit;
+    const unit = item.price_unit;
+    if ((typeof price !== 'string' && typeof price !== 'number') || typeof unit !== 'string') return null;
+    return `₹${Number(price).toFixed(4)} / ${unit}`;
+  };
+  const beforeById = new Map(beforeItems.map((item) => [itemKey(item), formatPrice(item)]));
+
+  return afterItems.flatMap((item) => {
+    if (!item || typeof item !== 'object' || !('commodity_id' in item) || typeof item.commodity_id !== 'string') return [];
+    const id = itemKey(item);
+    if (!id) return [];
+    const before = beforeById.get(id) ?? null;
+    const after = formatPrice(item);
+    if (before === after) return [];
+    return [{ commodityId: item.commodity_id, before, after }];
+  });
+}
+
 export const StockApprovalsPage: React.FC = () => {
   const { t } = useTranslation();
   const copy = t.stockApprovals;
@@ -195,6 +232,7 @@ export const StockApprovalsPage: React.FC = () => {
   const [rejectionReason, setRejectionReason] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [confirmedPrices, setConfirmedPrices] = useState<Record<string, { pricePerUnit: string; priceUnit: StockPriceUnit | '' }>>({});
 
   useEffect(() => {
     let mounted = true;
@@ -293,6 +331,13 @@ export const StockApprovalsPage: React.FC = () => {
         getStockSubmissionReviews(submissionId),
       ]);
       setDetail(submissionDetail);
+      setConfirmedPrices(Object.fromEntries(submissionDetail.items.map((item) => [
+        item.id,
+        {
+          pricePerUnit: item.price_per_unit === null ? '' : String(item.price_per_unit),
+          priceUnit: item.price_unit || '',
+        },
+      ])));
       setReviewHistory(history);
     } catch (error) {
       setDetail(null);
@@ -314,11 +359,32 @@ export const StockApprovalsPage: React.FC = () => {
       setActionError(copy.reasonRequired);
       return;
     }
+    if (nextAction === 'approve' && detail?.items.some((item) => {
+      const current = confirmedPrices[item.id] || { pricePerUnit: '', priceUnit: '' };
+      return current.pricePerUnit.trim() !== ''
+        && (!/^\d+(?:\.\d{1,4})?$/.test(current.pricePerUnit.trim())
+          || Number(current.pricePerUnit) <= 0
+          || !current.priceUnit);
+    })) {
+      setActionError(copy.priceError);
+      return;
+    }
     setAction(nextAction);
     setActionError(null);
     setActionSuccess(null);
     try {
-      if (nextAction === 'approve') await approveStockSubmission(selectedId);
+      if (nextAction === 'approve') {
+        const priceOverrides = (detail?.items || []).map((item) => {
+          const current = confirmedPrices[item.id] || { pricePerUnit: '', priceUnit: '' };
+          const pricePerUnit = current.pricePerUnit.trim();
+          return {
+            submissionItemId: item.id,
+            pricePerUnit: pricePerUnit || null,
+            priceUnit: pricePerUnit ? current.priceUnit || null : null,
+          };
+        });
+        await approveStockSubmission(selectedId, priceOverrides);
+      }
       if (nextAction === 'reject') await rejectStockSubmission(selectedId, rejectionReason.trim());
       if (nextAction === 'restore') await restoreStockSubmission(selectedId);
       setActionSuccess(nextAction === 'approve'
@@ -376,9 +442,21 @@ export const StockApprovalsPage: React.FC = () => {
           <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.employee}</dt><dd className="break-all font-semibold text-[#202B36] dark:text-[#F3F4F6]">{employeeNames.get(selectedSubmission.submitted_by) || selectedSubmission.submitted_by}</dd></div>
           <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.warehouse}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{warehouseNames.get(selectedSubmission.warehouse_id) || selectedSubmission.warehouse_id}</dd></div>
           <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.referenceNumber}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.reference_number || copy.notProvided}</dd></div>
+          <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.vehicleNumber}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.vehicle_number || copy.notProvided}</dd></div>
+          {selectedSubmission.transaction_type === 'INWARD' ? (
+            <>
+              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.supplierName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.sender_name || copy.notProvided}</dd></div>
+              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.supplierCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.sender_city || copy.notProvided}</dd></div>
+            </>
+          ) : (
+            <>
+              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.customerName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.receiver_name || copy.notProvided}</dd></div>
+              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.customerCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.receiver_city || copy.notProvided}</dd></div>
+            </>
+          )}
           <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.submittedAt}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{new Date(selectedSubmission.submitted_at).toLocaleString()}</dd></div>
         </dl>
-        {selectedSubmission.notes && <p className="whitespace-pre-wrap text-xs text-[#475569] dark:text-[#CBD5E1]">{selectedSubmission.notes}</p>}
+        {selectedSubmission.notes && <p className="whitespace-pre-wrap text-xs text-[#475569] dark:text-[#CBD5E1]"><strong>{copy.notes}:</strong> {selectedSubmission.notes}</p>}
         {selectedSubmission.rejection_reason && <p className="rounded-md bg-red-50 p-2 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-200"><strong>{copy.rejectionReason}:</strong> {selectedSubmission.rejection_reason}</p>}
       </div>
 
@@ -386,7 +464,7 @@ export const StockApprovalsPage: React.FC = () => {
         <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">{copy.commodityLines}</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#AAB5C2]"><tr><th className="py-2 pr-2">{copy.commodity}</th><th className="py-2 pr-2">{copy.quantity}</th><th className="py-2 pr-2">{copy.unit}</th><th className="py-2 text-right">{copy.normalizedKg}</th></tr></thead>
+            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#AAB5C2]"><tr><th className="py-2 pr-2">{copy.commodity}</th><th className="py-2 pr-2">{copy.quantity}</th><th className="py-2 pr-2">{copy.unit}</th><th className="py-2 pr-2 text-right">{copy.normalizedKg}</th><th className="py-2">{copy.pricePerUnit}</th></tr></thead>
             <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
               {detail.items.map((item) => {
                 const quantity = Number(item.entered_quantity);
@@ -395,12 +473,63 @@ export const StockApprovalsPage: React.FC = () => {
                     : item.entered_unit === 'METRIC_TONNE' ? 1000
                       : Number(item.bag_weight_kg || 0);
                 const normalized = Math.round(quantity * factor * 1000) / 1000;
+                const price = confirmedPrices[item.id] || {
+                  pricePerUnit: item.price_per_unit === null ? '' : String(item.price_per_unit),
+                  priceUnit: item.price_unit || '',
+                };
                 return (
                   <tr key={item.id}>
                     <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#F3F4F6]">{commodities.find((commodity) => commodity.id === item.commodity_id)?.name || item.commodity_id.slice(0, 8)}</td>
                     <td className="py-2 pr-2 tabular-nums">{quantity}</td>
                     <td className="py-2 pr-2">{item.entered_unit}{item.entered_unit === 'BAG' ? ` (${item.bag_weight_kg} kg)` : ''}</td>
-                    <td className="py-2 text-right tabular-nums">{normalized.toFixed(3)} kg</td>
+                    <td className="py-2 text-right tabular-nums">{formatStockTonnes(normalized)}</td>
+                    <td className="py-2 pl-2">
+                      {selectedSubmission.status === 'PENDING_APPROVAL' ? (
+                        <div className="flex min-w-44 flex-col gap-1">
+                          <div className="flex gap-1">
+                            <input
+                              aria-label={`${copy.pricePerUnit} ${commodities.find((commodity) => commodity.id === item.commodity_id)?.name || ''}`}
+                              type="number"
+                              min="0.0001"
+                              step="0.0001"
+                              inputMode="decimal"
+                              value={price.pricePerUnit}
+                              onChange={(event) => setConfirmedPrices((current) => ({
+                                ...current,
+                                [item.id]: { ...price, pricePerUnit: event.target.value },
+                              }))}
+                              className="h-8 w-24 rounded border border-[#D7DEE7] bg-white px-2 text-xs text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                            />
+                            <FloatingSelect
+                              ariaLabel={`${copy.priceUnit} ${commodities.find((commodity) => commodity.id === item.commodity_id)?.name || ''}`}
+                              value={price.priceUnit}
+                              placeholder={copy.selectPriceUnit}
+                              onChange={(value) => setConfirmedPrices((current) => ({
+                                ...current,
+                                [item.id]: { ...price, priceUnit: value as StockPriceUnit | '' },
+                              }))}
+                              options={[
+                                { value: 'KG', label: 'KG' },
+                                { value: 'QUINTAL', label: 'QUINTAL' },
+                                { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
+                                { value: 'BAG', label: 'BAG' },
+                              ]}
+                              triggerClassName="h-8 min-w-28 rounded text-[10px] dark:bg-[#182334]"
+                            />
+                          </div>
+                          {price.pricePerUnit.trim() ? (
+                            <span className="text-[10px] font-semibold text-[#15548A] dark:text-[#7DD3FC]">
+                              ₹{price.pricePerUnit} / {price.priceUnit || copy.selectPriceUnit}
+                            </span>
+                          ) : <span className="text-[10px] text-[#64748B] dark:text-[#AAB5C2]">{copy.notProvided}</span>}
+                          {price.pricePerUnit.trim() && (!/^\d+(?:\.\d{1,4})?$/.test(price.pricePerUnit.trim()) || Number(price.pricePerUnit) <= 0 || !price.priceUnit) ? (
+                            <span className="text-[10px] text-red-700 dark:text-red-300">{copy.priceError}</span>
+                          ) : null}
+                        </div>
+                      ) : item.price_per_unit !== null && item.price_unit ? (
+                        <span className="whitespace-nowrap tabular-nums">₹{Number(item.price_per_unit).toFixed(4)} / {item.price_unit}</span>
+                      ) : <span className="text-[#64748B] dark:text-[#AAB5C2]">{copy.notProvided}</span>}
+                    </td>
                   </tr>
                 );
               })}
@@ -452,6 +581,11 @@ export const StockApprovalsPage: React.FC = () => {
               <li key={review.id} className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#258DB1]/40 pl-3 text-xs">
                 <span className="font-semibold text-[#334155] dark:text-[#CBD5E1]">{copy.reviewEventLabels[review.event_type]}</span>
                 <time className="text-[#64748B] dark:text-[#AAB5C2]">{new Date(review.created_at).toLocaleString()}</time>
+                {getApprovedPriceChanges(review).map((change) => (
+                  <p key={`${review.id}-${change.commodityId}`} className="w-full text-[#475569] dark:text-[#CBD5E1]">
+                    {copy.priceChanges}: {commodities.find((commodity) => commodity.id === change.commodityId)?.name || change.commodityId.slice(0, 8)} — {change.before || copy.notProvided} → {change.after || copy.notProvided}
+                  </p>
+                ))}
               </li>
             ))}
           </ol>
@@ -627,6 +761,7 @@ export const StockApprovalsPage: React.FC = () => {
             >
               {submissionDetailContent}
             </FloatingDetailModal>
+            <StockDirectEntryForm warehouses={warehouses} commodities={commodities} />
           </>
         )}
       </div>

@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/auth.js';
 import { createUserSupabaseClient } from '../lib/supabase.js';
@@ -8,10 +9,101 @@ import {
   isOwnerOrAdminRole,
   resolveCallerActiveMembership,
 } from '../lib/membership.js';
+import { directStockTransactionBodySchema } from '../lib/stock-validation.js';
 
 export const stockRouter = Router();
 
 const uuidSchema = z.string().uuid('Invalid warehouse ID.');
+
+stockRouter.post('/transactions', requireAuth, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const context = await getRouteContext(req, res);
+    if (!context) return;
+    if (!isOwnerOrAdminRole(context.membership.role)) {
+      res.status(403).json({
+        success: false,
+        error: { message: 'Only OWNER and ADMIN members can post stock transactions directly.', code: 'FORBIDDEN' },
+      });
+      return;
+    }
+
+    const parsed = directStockTransactionBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: { message: parsed.error.issues[0]?.message || 'Invalid stock transaction.', code: 'VALIDATION_ERROR' },
+      });
+      return;
+    }
+
+    const payload = parsed.data;
+    const items = payload.items.map((item) => ({
+      commodity_id: item.commodityId,
+      entered_quantity: item.enteredQuantity,
+      entered_unit: item.enteredUnit,
+      bag_weight_kg: item.enteredUnit === 'BAG' ? item.bagWeightKg : null,
+      price_per_unit: item.pricePerUnit ?? null,
+      price_unit: item.priceUnit ?? null,
+      source_unregistered_submission_id: item.sourceUnregisteredSubmissionId ?? null,
+    }));
+    const canonicalPayload = {
+      business_id: context.membership.businessId,
+      warehouse_id: payload.warehouseId,
+      transaction_type: payload.transactionType,
+      transaction_date: payload.transactionDate,
+      reference_number: payload.referenceNumber || null,
+      notes: payload.notes || null,
+      items,
+      vehicle_number: payload.vehicleNumber || null,
+      sender_name: payload.senderName || null,
+      sender_city: payload.senderCity || null,
+      receiver_name: payload.receiverName || null,
+      receiver_city: payload.receiverCity || null,
+    };
+    const requestPayloadHash = createHash('sha256')
+      .update(JSON.stringify(canonicalPayload), 'utf8')
+      .digest('hex');
+    const userClient = createUserSupabaseClient(context.token);
+    const { data, error } = await userClient.rpc('post_stock_transaction', {
+      p_business_id: context.membership.businessId,
+      p_warehouse_id: payload.warehouseId,
+      p_transaction_type: payload.transactionType,
+      p_transaction_date: payload.transactionDate,
+      p_reference_number: payload.referenceNumber || null,
+      p_notes: payload.notes || null,
+      p_idempotency_key: payload.idempotencyKey,
+      p_request_payload_hash: requestPayloadHash,
+      p_items: items,
+      p_vehicle_number: payload.vehicleNumber || null,
+      p_sender_name: payload.senderName || null,
+      p_sender_city: payload.senderCity || null,
+      p_receiver_name: payload.receiverName || null,
+      p_receiver_city: payload.receiverCity || null,
+    });
+
+    if (error) {
+      const code = error.code || 'STOCK_POST_FAILED';
+      const status = code === 'P0002' ? 404
+        : code === '42501' ? 403
+          : ['P0409', 'P0422', '23505'].includes(code) ? 409
+            : code === '22023' ? 400
+              : code === 'PGRST202' ? 503 : 500;
+      res.status(status).json({
+        success: false,
+        error: { message: error.message || 'Failed to post stock transaction.', code },
+      });
+      return;
+    }
+
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    console.error('[Stock Route] Unexpected error posting stock transaction:', err);
+    res.status(500).json({
+      success: false,
+      error: { message: 'Internal server error posting stock transaction.', code: 'INTERNAL_ERROR' },
+    });
+  }
+});
 
 interface WarehouseDbRow {
   id: string;
@@ -53,6 +145,11 @@ interface StockTransactionDbRow {
   transaction_date: string;
   reference_number: string | null;
   notes: string | null;
+  vehicle_number: string | null;
+  sender_name: string | null;
+  sender_city: string | null;
+  receiver_name: string | null;
+  receiver_city: string | null;
   created_at: string;
 }
 
@@ -66,6 +163,8 @@ interface StockLedgerEntryDbRow {
   entered_quantity: number | string;
   entered_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bag_weight_kg: number | string | null;
+  price_per_unit: number | string | null;
+  price_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG' | null;
   quantity_kg: number | string;
   signed_quantity_kg: number | string;
   created_at: string;
@@ -556,7 +655,7 @@ stockRouter.get(
           .eq('warehouse_id', warehouseId),
         userClient
           .from('stock_transactions')
-          .select('id, warehouse_id, document_number, transaction_type, status, transaction_date, reference_number, notes, created_at')
+          .select('id, warehouse_id, document_number, transaction_type, status, transaction_date, reference_number, notes, vehicle_number, sender_name, sender_city, receiver_name, receiver_city, created_at')
           .eq('business_id', membership.businessId)
           .eq('warehouse_id', warehouseId)
           .order('transaction_date', { ascending: false })
@@ -564,7 +663,7 @@ stockRouter.get(
           .limit(20),
         userClient
           .from('stock_ledger_entries')
-          .select('id, transaction_id, warehouse_id, commodity_id, entry_type, direction, entered_quantity, entered_unit, bag_weight_kg, quantity_kg, signed_quantity_kg, created_at')
+          .select('id, transaction_id, warehouse_id, commodity_id, entry_type, direction, entered_quantity, entered_unit, bag_weight_kg, price_per_unit, price_unit, quantity_kg, signed_quantity_kg, created_at')
           .eq('business_id', membership.businessId)
           .eq('warehouse_id', warehouseId)
           .order('created_at', { ascending: false }),
@@ -646,6 +745,8 @@ stockRouter.get(
           enteredQuantity: number;
           enteredUnit: string;
           bagWeightKg: number | null;
+          pricePerUnit: number | null;
+          priceUnit: string | null;
           quantityKg: number;
           signedQuantityKg: number;
         }>
@@ -670,6 +771,8 @@ stockRouter.get(
           enteredQuantity: toKgNumber(entry.entered_quantity),
           enteredUnit: entry.entered_unit,
           bagWeightKg: entry.bag_weight_kg !== null ? toKgNumber(entry.bag_weight_kg) : null,
+          pricePerUnit: entry.price_per_unit !== null ? Number(entry.price_per_unit) : null,
+          priceUnit: entry.price_unit,
           quantityKg: qtyKg,
           signedQuantityKg: toKgNumber(entry.signed_quantity_kg),
         });
@@ -684,6 +787,11 @@ stockRouter.get(
         transactionDate: tx.transaction_date,
         referenceNumber: tx.reference_number,
         notes: tx.notes,
+        vehicleNumber: tx.vehicle_number,
+        senderName: tx.sender_name,
+        senderCity: tx.sender_city,
+        receiverName: tx.receiver_name,
+        receiverCity: tx.receiver_city,
         createdAt: tx.created_at,
         entries: entriesByTx.get(tx.id) || [],
       }));

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from '../i18n/LanguageContext';
-import { formatStockKg } from '../features/employees/useEmployeeWorkspace';
+import { formatStockTonnes } from '../features/employees/useEmployeeWorkspace';
 
 interface WarehouseStockDonutProps {
   storedKg: number;
@@ -91,7 +91,7 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
             <span>{t.warehouses.storedLabel}</span>
           </span>
           <span className="font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6] truncate">
-            {formatStockKg(safeStored)}
+            {formatStockTonnes(safeStored)}
           </span>
         </div>
 
@@ -101,7 +101,7 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
             <span>{t.warehouses.emptyLabel}</span>
           </span>
           <span className="font-bold tabular-nums text-amber-700 dark:text-[#F4B51B] truncate">
-            {formatStockKg(emptyKg)}
+            {formatStockTonnes(emptyKg)}
           </span>
         </div>
 
@@ -110,7 +110,7 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
             {t.warehouses.totalCapacityLabel}
           </span>
           <span className="text-[11px] font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6] truncate">
-            {formatStockKg(totalCapacityKg)}
+            {formatStockTonnes(totalCapacityKg)}
           </span>
         </div>
       </div>
