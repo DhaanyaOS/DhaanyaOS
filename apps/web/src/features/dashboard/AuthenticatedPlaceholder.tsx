@@ -25,6 +25,7 @@ import {
 } from '../../lib/api';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
+import { consumeOwnerDashboardNotice } from '../../lib/ownerDashboardNotice';
 
 export const AuthenticatedPlaceholder: React.FC = () => {
   const { user } = useAuth();
@@ -36,6 +37,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
   const [business, setBusiness] = useState<BusinessData | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [stockOverview, setStockOverview] = useState<StockOverviewResponse | null>(null);
+  const [showSetupNotice, setShowSetupNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warehouseSummaryError, setWarehouseSummaryError] = useState<string | null>(null);
   const [stockOverviewError, setStockOverviewError] = useState<string | null>(null);
@@ -47,6 +49,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
     setBusiness(null);
     setWarehouses([]);
     setStockOverview(null);
+    setShowSetupNotice(false);
     setError(null);
     setWarehouseSummaryError(null);
     setStockOverviewError(null);
@@ -73,6 +76,10 @@ export const AuthenticatedPlaceholder: React.FC = () => {
           setIsLoading(false);
           setIsSummaryLoading(false);
           return;
+        }
+
+        if (role === 'OWNER') {
+          setShowSetupNotice(consumeOwnerDashboardNotice(user.id));
         }
 
         // Priority stage 1: show the top Business Identity Card immediately
@@ -257,16 +264,17 @@ export const AuthenticatedPlaceholder: React.FC = () => {
             </>
           )}
 
-          {/* Scope Notice */}
-          <div className="p-4 rounded-xl bg-blue-50/70 dark:bg-sky-950/30 border border-blue-100 dark:border-sky-900/40 text-xs text-[#15548A] dark:text-sky-300 flex items-start gap-3">
-            <Sparkles className="w-5 h-5 text-[#258DB1] shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-bold text-sm text-[#15548A] dark:text-[#38BDF8]">
-                {t.workspace.setupComplete}
-              </p>
-              <p className="leading-relaxed">{t.workspace.setupNotice}</p>
+          {showSetupNotice && (
+            <div className="p-4 rounded-xl bg-blue-50/70 dark:bg-sky-950/30 border border-blue-100 dark:border-sky-900/40 text-xs text-[#15548A] dark:text-sky-300 flex items-start gap-3">
+              <Sparkles className="w-5 h-5 text-[#258DB1] shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold text-sm text-[#15548A] dark:text-[#38BDF8]">
+                  {t.workspace.setupComplete}
+                </p>
+                <p className="leading-relaxed">{t.workspace.setupNotice}</p>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </WorkspaceLayout>

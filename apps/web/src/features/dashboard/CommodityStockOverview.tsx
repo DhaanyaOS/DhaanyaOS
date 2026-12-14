@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Boxes, MapPin, Package } from 'lucide-react';
+import { Boxes, Package } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { CommodityStockSummary } from '../../lib/api';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
@@ -31,7 +31,7 @@ export const CommodityStockOverview: React.FC<CommodityStockOverviewProps> = ({ 
   const maxWarehouseQuantityKg = warehouseDistribution[0]?.availableQuantityKg || 0;
 
   return (
-    <section className="space-y-5 rounded-2xl border border-[#E5E9EF] bg-white p-5 shadow-xs dark:border-[#374151] dark:bg-[#1F2937] sm:p-7">
+    <section className="space-y-5 rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-7">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
@@ -67,7 +67,7 @@ export const CommodityStockOverview: React.FC<CommodityStockOverviewProps> = ({ 
         </div>
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
-          <section className="min-w-0 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] p-4 dark:border-[#374151] dark:bg-[#182334] sm:p-5">
+          <section className="min-w-0 rounded-xl border border-[#D7DEE7] bg-[#F7F8F7] p-4 dark:border-[#4B5563] dark:bg-[#182334] sm:p-5">
             <header className="mb-4">
               <h3 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
                 {t.workspace.commodityQuantityChartTitle}
@@ -76,37 +76,31 @@ export const CommodityStockOverview: React.FC<CommodityStockOverviewProps> = ({ 
                 {t.workspace.commodityQuantityChartHint}
               </p>
             </header>
-            <ul className="max-h-[15rem] space-y-1 overflow-y-auto pr-1">
+            <ul className="dashboard-scrollbar max-h-[13.75rem] space-y-1 overflow-y-auto pr-1">
               {stockedCommodities.map((commodity) => {
                 const isSelected = commodity.commodityId === selectedCommodity?.commodityId;
                 const barWidth = (commodity.totalQuantityKg / maxCommodityQuantityKg) * 100;
-                const stockShare = totalQuantityKg > 0
-                  ? (commodity.totalQuantityKg / totalQuantityKg) * 100
-                  : 0;
 
                 return (
                   <li key={commodity.commodityId}>
                     <button
                       type="button"
                       aria-pressed={isSelected}
-                      aria-label={`${commodity.name}: ${formatStockTonnes(commodity.totalQuantityKg)}, ${stockShare}%`}
+                      aria-label={`${commodity.name}: ${formatStockTonnes(commodity.totalQuantityKg)}`}
                       onClick={() => setSelectedCommodityId(commodity.commodityId)}
                       className={`w-full rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#258DB1] ${
                         isSelected
-                          ? 'border-[#15548A]/30 bg-white shadow-xs dark:border-[#38BDF8]/40 dark:bg-[#1F2937]'
-                          : 'border-transparent hover:border-[#D7DEE7] hover:bg-white dark:hover:border-[#374151] dark:hover:bg-[#1F2937]'
+                          ? 'border-[#15548A]/45 bg-white shadow-sm ring-1 ring-[#15548A]/10 dark:border-[#38BDF8]/50 dark:bg-[#1F2937] dark:ring-[#38BDF8]/10'
+                          : 'border-[#E5E9EF] hover:border-[#D7DEE7] hover:bg-white dark:border-[#374151] dark:hover:border-[#4B5563] dark:hover:bg-[#1F2937]'
                       }`}
                     >
                       <span className="flex items-center justify-between gap-3">
-                        <span className="min-w-0 truncate text-sm font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                        <span className="min-w-0 truncate text-base font-semibold text-[#202B36] dark:text-[#F3F4F6]">
                           {commodity.name}
                         </span>
                         <span className="shrink-0 text-right">
-                          <span className="block text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                          <span className="block text-xl leading-7 font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
                             {formatStockTonnes(commodity.totalQuantityKg)}
-                          </span>
-                          <span className="block text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
-                            {stockShare.toFixed(1)}% {t.workspace.stockShareLabel}
                           </span>
                         </span>
                       </span>
@@ -127,21 +121,19 @@ export const CommodityStockOverview: React.FC<CommodityStockOverviewProps> = ({ 
 
           <section
             aria-live="polite"
-            className="min-w-0 rounded-xl border border-[#E5E9EF] bg-white p-4 dark:border-[#374151] dark:bg-[#1F2937] sm:p-5"
+            className="min-w-0 rounded-xl border border-[#D7DEE7] bg-white p-4 dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-5"
           >
             {selectedCommodity && (
               <>
                 <header className="border-b border-[#E5E9EF] pb-4 dark:border-[#374151]">
-                  <div className="flex items-start gap-2">
-                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#258DB1]" />
-                    <div className="min-w-0">
-                      <h3 className="break-words text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                        {selectedCommodity.name}
-                      </h3>
-                      <p className="mt-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
-                        {t.workspace.warehouseDistributionTitle}
-                      </p>
-                    </div>
+                  <div className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-2">
+                    <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#258DB1]" />
+                    <h3 className="break-words text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                      {selectedCommodity.name}
+                    </h3>
+                    <p className="col-span-2 mt-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                      {t.workspace.warehouseDistributionTitle}
+                    </p>
                   </div>
                   <p className="mt-3 text-2xl font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
                     {formatStockTonnes(selectedCommodity.totalQuantityKg)}
@@ -156,7 +148,7 @@ export const CommodityStockOverview: React.FC<CommodityStockOverviewProps> = ({ 
                     {t.workspace.noWarehouseDistribution}
                   </p>
                 ) : (
-                  <ul className="mt-4 max-h-[22rem] space-y-4 overflow-y-auto pr-1">
+                  <ul className="dashboard-scrollbar mt-4 max-h-[22rem] space-y-4 overflow-y-auto pr-1 lg:max-h-[8.75rem]">
                     {warehouseDistribution.map((warehouse) => {
                       const share = (warehouse.availableQuantityKg / selectedCommodity.totalQuantityKg) * 100;
                       const barWidth = (warehouse.availableQuantityKg / maxWarehouseQuantityKg) * 100;

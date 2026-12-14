@@ -26,9 +26,10 @@ import {
   createBusiness,
 } from '../../lib/api';
 import { getRoleHomeRoute } from '../../lib/routes';
+import { markOwnerDashboardNoticePending } from '../../lib/ownerDashboardNotice';
 
 export const OnboardingPage: React.FC = () => {
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const { t, language, refreshLanguagePreference } = useTranslation();
   const navigate = useNavigate();
 
@@ -125,6 +126,10 @@ export const OnboardingPage: React.FC = () => {
         businessType,
         defaultLanguage,
       });
+
+      if (user?.id) {
+        markOwnerDashboardNoticePending(user.id);
+      }
 
       await refreshLanguagePreference();
 
