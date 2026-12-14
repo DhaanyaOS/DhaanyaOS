@@ -16,6 +16,7 @@ import { EmployeeWarehouseDashboardPage } from './features/employees/EmployeeWar
 import { EmployeeStockMovementPage } from './features/employees/EmployeeStockMovementPage';
 import { EmployeeSubmissionsPage } from './features/employees/EmployeeSubmissionsPage';
 import { StockApprovalsPage } from './features/stock/StockApprovalsPage';
+import { OwnerStockMovementPage } from './features/stock/OwnerStockMovementPage';
 import { AcceptInvitationPage } from './features/invitations/AcceptInvitationPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PersistentWorkspaceLayout } from './components/WorkspaceLayout';
@@ -109,6 +110,7 @@ export const App: React.FC = () => {
               <Route path={ROUTES.OWNER.EMPLOYEES} element={<EmployeesPage />} />
               <Route path={ROUTES.OWNER.COMMODITIES} element={<CommoditiesPage />} />
               <Route path={ROUTES.OWNER.STOCK_APPROVALS} element={<StockApprovalsPage />} />
+              <Route path={ROUTES.OWNER.STOCK_MOVEMENT} element={<OwnerStockMovementPage />} />
             </Route>
 
             {/* Legacy redirects for backwards compatibility */}

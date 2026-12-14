@@ -90,6 +90,7 @@ export interface TranslationSchema {
     navEmployees: string;
     navCommodities: string;
     navStockApprovals: string;
+    navStockMovement: string;
     navEmployeeDashboard: string;
     navEmployeeWarehouses: string;
     navEmployeeStockMovement: string;

@@ -13,6 +13,7 @@ export const ROUTES = {
     EMPLOYEES: '/owner/employees',
     COMMODITIES: '/owner/commodities',
     STOCK_APPROVALS: '/owner/stock-approvals',
+    STOCK_MOVEMENT: '/owner/stock-movement',
   },
   EMPLOYEE: {
     ROOT: '/employee',

@@ -20,7 +20,6 @@ import {
 import { useTranslation } from '../../i18n/LanguageContext';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
-import { StockDirectEntryForm } from './StockDirectEntryForm';
 import {
   approveStockSubmission,
   getCommodities,
@@ -761,7 +760,6 @@ export const StockApprovalsPage: React.FC = () => {
             >
               {submissionDetailContent}
             </FloatingDetailModal>
-            <StockDirectEntryForm warehouses={warehouses} commodities={commodities} />
           </>
         )}
       </div>

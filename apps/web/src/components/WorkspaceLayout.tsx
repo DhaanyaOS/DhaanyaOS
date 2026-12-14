@@ -302,6 +302,12 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                 icon: ClipboardCheck,
                 isActive: location.pathname.startsWith(ROUTES.OWNER.STOCK_APPROVALS),
               },
+              {
+                to: ROUTES.OWNER.STOCK_MOVEMENT,
+                label: t.workspace.navStockMovement,
+                icon: ArrowLeftRight,
+                isActive: location.pathname.startsWith(ROUTES.OWNER.STOCK_MOVEMENT),
+              },
             ]
           : [],
     [isEmployee, isEmployeeRoute, isOwnerOrAdmin, location.pathname, t.workspace]
