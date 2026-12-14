@@ -503,10 +503,10 @@ export const FormCardSkeleton: React.FC<{ label?: string }> = ({ label }) => (
 );
 
 /**
- * Lower warehouse summary & capacity section skeleton for progressive loading on Owner Dashboard.
+ * Progressive loading state for the owner dashboard's warehouse and commodity stock overview.
  */
-export const WarehouseSummarySectionSkeleton: React.FC = () => (
-  <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading warehouse summary">
+export const DashboardStockOverviewSkeleton: React.FC = () => (
+  <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading stock overview">
     <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-6">
       <div className="space-y-3 flex-1">
         <div className="flex items-center gap-2.5">
@@ -529,19 +529,28 @@ export const WarehouseSummarySectionSkeleton: React.FC = () => (
       <SkeletonBox className="h-10 w-44 rounded-xl shrink-0" />
     </div>
 
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      {[0, 1].map((idx) => (
-        <div
-          key={idx}
-          className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-4"
-        >
-          <div className="space-y-1.5">
-            <SkeletonBox className="h-5 w-16 rounded-md" />
-            <SkeletonBox className="h-5 w-40" />
+    <div className="rounded-2xl border border-[#E5E9EF] bg-white p-5 shadow-xs dark:border-[#374151] dark:bg-[#1F2937] sm:p-7">
+      <div className="mb-5 space-y-2">
+        <SkeletonBox className="h-6 w-64 max-w-full" />
+        <SkeletonBox className="h-4 w-96 max-w-full" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {[0, 1].map((panel) => (
+          <div key={panel} className="space-y-4 rounded-xl border border-[#E5E9EF] p-4 dark:border-[#374151] sm:p-5">
+            <SkeletonBox className="h-5 w-52 max-w-full" />
+            <SkeletonBox className="h-4 w-72 max-w-full" />
+            {[0, 1, 2, 3].map((row) => (
+              <div key={row} className="space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <SkeletonBox className="h-4 w-32 max-w-[60%]" />
+                  <SkeletonBox className="h-4 w-20" />
+                </div>
+                <SkeletonBox className="h-2 w-full rounded-full" />
+              </div>
+            ))}
           </div>
-          <DonutSummarySkeleton />
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   </div>
 );

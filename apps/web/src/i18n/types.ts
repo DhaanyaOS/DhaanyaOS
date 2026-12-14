@@ -100,6 +100,17 @@ export interface TranslationSchema {
     manageWarehouses: string;
     warehouseSummaryTitle: string;
     warehouseSummaryDesc: string;
+    warehouseSummaryError: string;
+    commodityStockTitle: string;
+    commodityStockDescription: string;
+    commodityQuantityChartTitle: string;
+    commodityQuantityChartHint: string;
+    warehouseDistributionTitle: string;
+    totalAvailableQuantity: string;
+    stockShareLabel: string;
+    noCommoditiesInStock: string;
+    noWarehouseDistribution: string;
+    stockOverviewError: string;
     collapseSidebar: string;
     expandSidebar: string;
     openMenu: string;
@@ -195,8 +206,6 @@ export interface TranslationSchema {
     storedLabel: string;
     emptyLabel: string;
     totalCapacityLabel: string;
-    dashboardCapacityTitle: string;
-    dashboardCapacitySubtitle: string;
     totalStoredLabel: string;
     totalEmptyLabel: string;
   };

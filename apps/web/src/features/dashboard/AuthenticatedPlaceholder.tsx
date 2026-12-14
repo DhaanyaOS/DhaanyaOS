@@ -10,10 +10,10 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
-import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
+import { CommodityStockOverview } from './CommodityStockOverview';
 import {
+  DashboardStockOverviewSkeleton,
   OwnerDashboardSkeleton,
-  WarehouseSummarySectionSkeleton,
 } from '../../components/ShimmerSkeletons';
 import {
   getCurrentBusiness,
@@ -37,6 +37,8 @@ export const AuthenticatedPlaceholder: React.FC = () => {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [stockOverview, setStockOverview] = useState<StockOverviewResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [warehouseSummaryError, setWarehouseSummaryError] = useState<string | null>(null);
+  const [stockOverviewError, setStockOverviewError] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -46,6 +48,8 @@ export const AuthenticatedPlaceholder: React.FC = () => {
     setWarehouses([]);
     setStockOverview(null);
     setError(null);
+    setWarehouseSummaryError(null);
+    setStockOverviewError(null);
 
     async function loadBusinessData() {
       if (!user?.id) return;
@@ -75,22 +79,34 @@ export const AuthenticatedPlaceholder: React.FC = () => {
         setBusiness(result.business);
         setIsLoading(false);
 
-        // Priority stage 2: populate lower Warehouse Summary & Stock Capacity cards
-        try {
-          const [warehouseRes, overviewRes] = await Promise.all([
-            getWarehouses(),
-            getStockOverview().catch(() => null),
-          ]);
-          if (isMounted) {
-            setWarehouses(warehouseRes.warehouses || []);
-            setStockOverview(overviewRes);
+        // Priority stage 2: load warehouse counts and commodity stock for the overview.
+        const [warehouseResult, overviewResult] = await Promise.allSettled([
+          getWarehouses(),
+          getStockOverview(),
+        ]);
+        if (isMounted) {
+          if (warehouseResult.status === 'fulfilled') {
+            setWarehouses(warehouseResult.value.warehouses || []);
+          } else {
+            console.warn('[Workspace] Could not load warehouse summary:', warehouseResult.reason);
+            setWarehouseSummaryError(
+              warehouseResult.reason instanceof Error
+                ? warehouseResult.reason.message
+                : t.workspace.warehouseSummaryError
+            );
           }
-        } catch (whErr) {
-          console.warn('[Workspace] Could not load warehouse summary:', whErr);
-        } finally {
-          if (isMounted) {
-            setIsSummaryLoading(false);
+
+          if (overviewResult.status === 'fulfilled') {
+            setStockOverview(overviewResult.value);
+          } else {
+            console.error('[Workspace] Could not load stock overview:', overviewResult.reason);
+            setStockOverviewError(
+              overviewResult.reason instanceof Error
+                ? overviewResult.reason.message
+                : t.workspace.stockOverviewError
+            );
           }
+          setIsSummaryLoading(false);
         }
       } catch (err) {
         if (!isMounted) return;
@@ -154,7 +170,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
           </div>
 
           {isSummaryLoading ? (
-            <WarehouseSummarySectionSkeleton />
+            <DashboardStockOverviewSkeleton />
           ) : (
             <>
               {/* Warehouses Summary Card */}
@@ -226,56 +242,18 @@ export const AuthenticatedPlaceholder: React.FC = () => {
                 </Link>
               </div>
 
-              {/* Warehouse-wise Stock & Capacity Cards */}
-              {stockOverview && stockOverview.warehouseSummary.length > 0 && (
-                <section className="space-y-4">
-                  <div>
-                    <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                      {t.warehouses.dashboardCapacityTitle}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                      {t.warehouses.dashboardCapacitySubtitle}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 items-start gap-4">
-                    {stockOverview.warehouseSummary.map((wh) => (
-                      <div
-                        key={wh.id}
-                        className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-4"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
-                              {wh.warehouseCode}
-                            </span>
-                            <h3 className="mt-1.5 text-base font-bold text-[#202B36] dark:text-[#F3F4F6] truncate">
-                              {wh.name}
-                            </h3>
-                          </div>
-
-                          {wh.totalCapacityKg === null && (
-                            <div className="text-right shrink-0">
-                              <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2] block">
-                                {t.warehouses.storedLabel}
-                              </span>
-                              <span className="text-sm font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                                {formatStockTonnes(wh.totalStockKg)}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        <WarehouseStockDonut
-                          storedKg={wh.totalStockKg}
-                          totalCapacityKg={wh.totalCapacityKg}
-                          size="sm"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </section>
+              {warehouseSummaryError && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
+                  {t.workspace.warehouseSummaryError} {warehouseSummaryError}
+                </p>
               )}
+              {stockOverview ? (
+                <CommodityStockOverview commodities={stockOverview.commoditySummary} />
+              ) : stockOverviewError ? (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
+                  {t.workspace.stockOverviewError} {stockOverviewError}
+                </p>
+              ) : null}
             </>
           )}
 
