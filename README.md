@@ -160,6 +160,7 @@ DhaanyaOS/
 - **Node.js** (v20+ LTS recommended; `@types/node` `^22.13.10` configured) & **npm** (with workspace support)
 - An active **Supabase** project (URL, `anon` key, and `service_role` key)
 - *(Optional)* **Cloudflare Tunnel (`cloudflared`)** if testing mobile/remote devices via `npm run dev:tunnel`
+  - On Windows, install it with `winget install --id Cloudflare.cloudflared --exact`. Restart the terminal or VS Code after installation so the updated PATH is loaded.
 
 ### 1. Clone the Repository & Install Dependencies
 ```bash
@@ -201,6 +202,7 @@ npm run dev:web
 ```bash
 npm run dev:tunnel
 ```
+Start `npm run dev:web` first. The tunnel creates a temporary public URL; no Cloudflare account is required.
 
 ### 5. Build for Production
 Verify both workspaces compile cleanly before deploying:

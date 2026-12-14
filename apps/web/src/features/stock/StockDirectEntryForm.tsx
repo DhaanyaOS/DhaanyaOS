@@ -12,6 +12,10 @@ import {
   Warehouse,
   WarehouseCommodity,
 } from '../../lib/api';
+import {
+  calculateStockEntryLineTotalPrice,
+  calculateStockEntryTotalPrice,
+} from './stock-entry-totals';
 
 type DirectLine = {
   key: string;
@@ -28,7 +32,7 @@ function createLine(commodityId = ''): DirectLine {
     key: crypto.randomUUID(),
     commodityId,
     quantity: '',
-    unit: 'KG',
+    unit: 'BAG',
     bagWeightKg: '',
     pricePerUnit: '',
     priceUnit: '',
@@ -59,9 +63,10 @@ function toItemInput(line: DirectLine): StockSubmissionItemInput {
 interface StockDirectEntryFormProps {
   warehouses: Warehouse[];
   commodities: BusinessCommodity[];
+  onSubmitted?: () => void;
 }
 
-export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ warehouses, commodities }) => {
+export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ warehouses, commodities, onSubmitted }) => {
   const { t } = useTranslation();
   const copy = t.stockApprovals;
   const activeWarehouses = useMemo(() => warehouses.filter((warehouse) => warehouse.status.toUpperCase() === 'ACTIVE'), [warehouses]);
@@ -120,6 +125,28 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
     if (line.pricePerUnit.trim() && (!isPositiveDecimal(line.pricePerUnit, 4) || !line.priceUnit)) return false;
     return true;
   });
+  const quantityLinesValid = lines.every((line) => (
+    isPositiveDecimal(line.quantity, 3)
+    && Number(line.quantity) <= 1_000_000
+    && (line.unit !== 'BAG' || (isPositiveDecimal(line.bagWeightKg, 3) && Number(line.bagWeightKg) <= 10_000))
+  ));
+  const totalQuantityKg = quantityLinesValid
+    ? lines.reduce((total, line) => {
+      const quantity = Number(line.quantity);
+      const quantityKg = line.unit === 'BAG'
+        ? quantity * Number(line.bagWeightKg)
+        : quantity * { KG: 1, QUINTAL: 100, METRIC_TONNE: 1000 }[line.unit];
+      return total + quantityKg;
+    }, 0)
+    : null;
+  const totalPrice = calculateStockEntryTotalPrice(lines.map((line) => ({
+    enteredQuantity: line.quantity,
+    enteredUnit: line.unit,
+    bagWeightKg: line.unit === 'BAG' ? line.bagWeightKg : null,
+    pricePerUnit: line.pricePerUnit || null,
+    priceUnit: line.priceUnit || null,
+    commodityId: line.commodityId,
+  })));
 
   const updateLine = (key: string, patch: Partial<DirectLine>) => {
     setLines((current) => current.map((line) => line.key === key ? { ...line, ...patch } : line));
@@ -169,6 +196,7 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
       const result = await postDirectStockTransaction({ ...payload, idempotencyKey: key });
       setMessage({ kind: 'success', text: `${copy.directEntrySuccess} ${result.transaction.document_number}` });
       reset();
+      onSubmitted?.();
     } catch (error) {
       setMessage({ kind: 'error', text: error instanceof Error ? error.message : copy.directEntryError });
     } finally {
@@ -251,11 +279,24 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
           </button>
         </div>
         <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
-          {lines.map((line, index) => (
-            <div key={line.key} className="grid grid-cols-1 items-end gap-3 py-3 sm:grid-cols-2 lg:grid-cols-12">
+          {lines.map((line, index) => {
+            const quantityIsValid = isPositiveDecimal(line.quantity, 3)
+              && Number(line.quantity) <= 1_000_000
+              && (line.unit !== 'BAG'
+                || (isPositiveDecimal(line.bagWeightKg, 3) && Number(line.bagWeightKg) <= 10_000));
+            const quantity = Number(line.quantity);
+            const lineTotalQuantityKg = quantityIsValid
+              ? line.unit === 'BAG'
+                ? quantity * Number(line.bagWeightKg)
+                : quantity * { KG: 1, QUINTAL: 100, METRIC_TONNE: 1000 }[line.unit]
+              : null;
+            const lineTotalPrice = calculateStockEntryLineTotalPrice(toItemInput(line));
+            return (
+            <div key={line.key} className="space-y-2 py-3">
+            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-12">
               <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-3">{copy.commodity}<FloatingSelect ariaLabel={copy.commodity} required value={line.commodityId} placeholder={copy.selectCommodity} onChange={(value) => updateLine(line.key, { commodityId: value })} options={selectableCommodities.map((item) => ({ value: item.commodityId, label: activeCommodities.get(item.commodityId) || item.name }))} triggerClassName="h-10 rounded-md dark:bg-[#182334]" /></label>
               <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">{copy.quantityLabel}<input type="number" min="0.001" max="1000000" step="0.001" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.unit}<FloatingSelect ariaLabel={copy.unit} value={line.unit} onChange={(value) => updateLine(line.key, { unit: value as DirectLine['unit'] })} options={['KG', 'QUINTAL', 'METRIC_TONNE', 'BAG'].map((value) => ({ value, label: value }))} triggerClassName="h-10 rounded-md dark:bg-[#182334]" /></label>
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.unit}<FloatingSelect ariaLabel={copy.unit} value={line.unit} onChange={(value) => updateLine(line.key, { unit: value as DirectLine['unit'] })} options={[{ value: 'BAG', label: 'BAG' }, { value: 'METRIC_TONNE', label: 'TONNE' }, { value: 'QUINTAL', label: 'QUINTAL' }, { value: 'KG', label: 'KG' }]} triggerClassName="h-10 rounded-md dark:bg-[#182334]" /></label>
               {line.unit === 'BAG' ? (
                 <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.bagWeightLabel}<input type="number" min="0.001" max="10000" step="0.001" value={line.bagWeightKg} onChange={(event) => updateLine(line.key, { bagWeightKg: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
               ) : <div className="hidden lg:block lg:col-span-2" />}
@@ -264,7 +305,37 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
               <button type="button" disabled={lines.length === 1} onClick={() => setLines((current) => current.filter((candidate) => candidate.key !== line.key))} aria-label={`${copy.removeLine} ${index + 1}`} className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#64748B] hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-950/40 lg:col-span-1"><Trash2 className="h-4 w-4" /></button>
               {line.pricePerUnit.trim() && (!isPositiveDecimal(line.pricePerUnit, 4) || !line.priceUnit) ? <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.priceError}</p> : null}
             </div>
-          ))}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
+                <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalQuantity}</p>
+                <p className="mt-1 text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                  {lineTotalQuantityKg === null ? '—' : `${(lineTotalQuantityKg / 1000).toFixed(3)} T`}
+                </p>
+              </div>
+              <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
+                <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalPrice}</p>
+                <p className="mt-1 text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                  {lineTotalPrice === null ? '—' : `₹${lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                </p>
+              </div>
+            </div>
+            </div>
+          );
+          })}
+        </div>
+        <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#374151] sm:grid-cols-2">
+          <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
+            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalQuantity}</p>
+            <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+              {totalQuantityKg === null ? '—' : `${(totalQuantityKg / 1000).toFixed(3)} T`}
+            </p>
+          </div>
+          <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
+            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalPrice}</p>
+            <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+              {totalPrice === null ? '—' : `₹${totalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            </p>
+          </div>
         </div>
         <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">{copy.notesLabel}<textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} className="resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
         <button type="submit" disabled={!warehouseId || !linesValid || submitting || assignmentLoading || Boolean(assignmentError)} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#15548A] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#258DB1]">

@@ -1179,6 +1179,16 @@ export interface StockLedgerTransactionSummary {
   entries: StockLedgerEntrySummary[];
 }
 
+export interface OwnerStockTransaction extends StockLedgerTransactionSummary {
+  warehouseId: string;
+  warehouseName: string;
+}
+
+export interface OwnerStockTransactionPage {
+  transactions: OwnerStockTransaction[];
+  pagination: { limit: number; offset: number; total: number };
+}
+
 export interface WarehouseStockDetailResponse {
   warehouse: {
     id: string;
@@ -1202,6 +1212,18 @@ export interface WarehouseStockDetailResponse {
   };
   commodities: WarehouseStockCommodityBalance[];
   recentTransactions: StockLedgerTransactionSummary[];
+}
+
+/** Fetch recent posted stock transactions across the active business (OWNER/ADMIN only). */
+export async function getOwnerStockTransactions(
+  limit = 20,
+  offset = 0
+): Promise<OwnerStockTransactionPage> {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const res = await fetchWithAuth(`/api/stock/transactions?${params.toString()}`, {
+    method: 'GET',
+  });
+  return readStockSubmissionResponse(res, 'Failed to load stock transactions');
 }
 
 /** Fetch aggregated stock overview across accessible active warehouses. */

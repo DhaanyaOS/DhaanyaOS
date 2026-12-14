@@ -105,6 +105,157 @@ stockRouter.post('/transactions', requireAuth, async (req: Request, res: Respons
   }
 });
 
+stockRouter.get('/transactions', requireAuth, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const context = await getRouteContext(req, res);
+    if (!context) return;
+    if (!isOwnerOrAdminRole(context.membership.role)) {
+      res.status(403).json({
+        success: false,
+        error: { message: 'Only OWNER and ADMIN members can view all stock transactions.', code: 'FORBIDDEN' },
+      });
+      return;
+    }
+
+    const limit = Number(req.query.limit ?? 20);
+    const offset = Number(req.query.offset ?? 0);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(offset) || offset < 0) {
+      res.status(400).json({
+        success: false,
+        error: { message: 'Invalid stock transaction pagination.', code: 'VALIDATION_ERROR' },
+      });
+      return;
+    }
+
+    const userClient = createUserSupabaseClient(context.token);
+    const { data: transactionRows, error: transactionError, count } = await userClient
+      .from('stock_transactions')
+      .select('id, warehouse_id, document_number, transaction_type, status, transaction_date, reference_number, notes, vehicle_number, sender_name, sender_city, receiver_name, receiver_city, created_at', { count: 'exact' })
+      .eq('business_id', context.membership.businessId)
+      .order('transaction_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (transactionError) {
+      res.status(transactionError.code === '42501' ? 403 : 500).json({
+        success: false,
+        error: { message: transactionError.message || 'Failed to load stock transactions.', code: transactionError.code || 'STOCK_TRANSACTIONS_FAILED' },
+      });
+      return;
+    }
+
+    const transactions = (transactionRows || []) as StockTransactionDbRow[];
+    const transactionIds = transactions.map((transaction) => transaction.id);
+    const warehouseIds = [...new Set(transactions.map((transaction) => transaction.warehouse_id))];
+    const [warehouseResult, entryResult] = transactionIds.length > 0
+      ? await Promise.all([
+        userClient
+          .from('warehouses')
+          .select('id, name')
+          .eq('business_id', context.membership.businessId)
+          .in('id', warehouseIds),
+        userClient
+          .from('stock_ledger_entries')
+          .select('id, transaction_id, commodity_id, entry_type, entered_quantity, entered_unit, bag_weight_kg, price_per_unit, price_unit, quantity_kg, signed_quantity_kg')
+          .eq('business_id', context.membership.businessId)
+          .in('transaction_id', transactionIds)
+          .order('created_at', { ascending: true }),
+      ])
+      : [{ data: [], error: null }, { data: [], error: null }];
+
+    if (warehouseResult.error || entryResult.error) {
+      const firstError = warehouseResult.error || entryResult.error;
+      res.status(firstError?.code === '42501' ? 403 : 500).json({
+        success: false,
+        error: { message: firstError?.message || 'Failed to load stock transaction details.', code: firstError?.code || 'STOCK_TRANSACTIONS_FAILED' },
+      });
+      return;
+    }
+
+    const entries = (entryResult.data || []) as Array<{
+      id: string;
+      transaction_id: string;
+      commodity_id: string;
+      entry_type: string;
+      entered_quantity: number | string;
+      entered_unit: string;
+      bag_weight_kg: number | string | null;
+      price_per_unit: number | string | null;
+      price_unit: string | null;
+      quantity_kg: number | string;
+      signed_quantity_kg: number | string;
+    }>;
+    const commodityIds = [...new Set(entries.map((entry) => entry.commodity_id))];
+    const { data: commodityRows, error: commodityError } = commodityIds.length > 0
+      ? await userClient
+        .from('business_commodities')
+        .select('id, name')
+        .eq('business_id', context.membership.businessId)
+        .in('id', commodityIds)
+      : { data: [], error: null };
+
+    if (commodityError) {
+      res.status(commodityError.code === '42501' ? 403 : 500).json({
+        success: false,
+        error: { message: commodityError.message || 'Failed to load stock transaction commodities.', code: commodityError.code || 'STOCK_TRANSACTIONS_FAILED' },
+      });
+      return;
+    }
+
+    const warehouseNames = new Map((warehouseResult.data || []).map((warehouse) => [warehouse.id, warehouse.name]));
+    const commodityNames = new Map((commodityRows || []).map((commodity) => [commodity.id, commodity.name]));
+    const entriesByTransaction = new Map<string, typeof entries>();
+    for (const entry of entries) {
+      const transactionEntries = entriesByTransaction.get(entry.transaction_id) || [];
+      transactionEntries.push(entry);
+      entriesByTransaction.set(entry.transaction_id, transactionEntries);
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        transactions: transactions.map((transaction) => ({
+          id: transaction.id,
+          warehouseId: transaction.warehouse_id,
+          warehouseName: warehouseNames.get(transaction.warehouse_id) || 'Warehouse',
+          documentNumber: transaction.document_number,
+          transactionType: transaction.transaction_type,
+          status: transaction.status,
+          transactionDate: transaction.transaction_date,
+          referenceNumber: transaction.reference_number,
+          notes: transaction.notes,
+          vehicleNumber: transaction.vehicle_number,
+          senderName: transaction.sender_name,
+          senderCity: transaction.sender_city,
+          receiverName: transaction.receiver_name,
+          receiverCity: transaction.receiver_city,
+          createdAt: transaction.created_at,
+          entries: (entriesByTransaction.get(transaction.id) || []).map((entry) => ({
+            id: entry.id,
+            commodityId: entry.commodity_id,
+            commodityName: commodityNames.get(entry.commodity_id) || 'Commodity',
+            entryType: entry.entry_type,
+            enteredQuantity: Number(entry.entered_quantity),
+            enteredUnit: entry.entered_unit,
+            bagWeightKg: entry.bag_weight_kg === null ? null : Number(entry.bag_weight_kg),
+            pricePerUnit: entry.price_per_unit === null ? null : Number(entry.price_per_unit),
+            priceUnit: entry.price_unit,
+            quantityKg: toKgNumber(entry.quantity_kg),
+            signedQuantityKg: toKgNumber(entry.signed_quantity_kg),
+          })),
+        })),
+        pagination: { limit, offset, total: count || 0 },
+      },
+    });
+  } catch (err) {
+    console.error('[Stock Route] Unexpected error loading stock transactions:', err);
+    res.status(500).json({
+      success: false,
+      error: { message: 'Internal server error loading stock transactions.', code: 'INTERNAL_ERROR' },
+    });
+  }
+});
+
 interface WarehouseDbRow {
   id: string;
   business_id: string;

@@ -27,6 +27,10 @@ import {
   withdrawStockTransactionSubmission,
 } from '../../lib/api';
 import { WarehouseCommodity } from '../../lib/api';
+import {
+  calculateStockEntryLineTotalPrice,
+  calculateStockEntryTotalPrice,
+} from '../stock/stock-entry-totals';
 
 interface EmployeeStockEntryProps {
   businessId: string;
@@ -99,7 +103,7 @@ function createLine(commodityId = ''): SubmissionLine {
     key: crypto.randomUUID(),
     commodityId,
     quantity: '',
-    unit: 'KG',
+    unit: 'BAG',
     bagWeightKg: '',
     pricePerUnit: '',
     priceUnit: '',
@@ -107,8 +111,8 @@ function createLine(commodityId = ''): SubmissionLine {
   };
 }
 
-function mapLinesToInput(lines: SubmissionLine[]): StockSubmissionItemInput[] {
-  return lines.map((line) => ({
+function mapLineToInput(line: SubmissionLine): StockSubmissionItemInput {
+  return {
     commodityId: line.commodityId,
     enteredQuantity: line.quantity.trim(),
     enteredUnit: line.unit,
@@ -116,7 +120,11 @@ function mapLinesToInput(lines: SubmissionLine[]): StockSubmissionItemInput[] {
     pricePerUnit: line.pricePerUnit.trim() || null,
     priceUnit: line.pricePerUnit.trim() ? line.priceUnit || null : null,
     sourceUnregisteredSubmissionId: line.sourceUnregisteredSubmissionId,
-  }));
+  };
+}
+
+function mapLinesToInput(lines: SubmissionLine[]): StockSubmissionItemInput[] {
+  return lines.map(mapLineToInput);
 }
 
 function statusClasses(status: StockTransactionSubmission['status']): string {
@@ -212,6 +220,11 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
   });
 
   const totalMilliKg = lines.reduce((total, line) => total + (normalizeLineToMilliKg(line) || 0), 0);
+  const totalPrice = calculateStockEntryTotalPrice(mapLinesToInput(lines));
+  const quantitiesAreValid = lines.every((line) => {
+    const normalized = normalizeLineToMilliKg(line);
+    return normalized !== null && normalized > 0;
+  });
   const linesAreValid = lines.length > 0 && lines.every((line) => {
     const quantity = decimalToMilli(line.quantity);
     if (!line.commodityId || !activeCommodities.some((commodity) => commodity.commodityId === line.commodityId)) return false;
@@ -518,9 +531,26 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                   const normalized = normalizeLineToMilliKg(line);
                   const quantityMilli = decimalToMilli(line.quantity);
                   const bagWeightMilli = decimalToMilli(line.bagWeightKg);
+                  const lineTotalPrice = calculateStockEntryLineTotalPrice(mapLineToInput(line));
                   return (
-                    <div key={line.key} className="grid grid-cols-1 items-end gap-3 py-4 sm:grid-cols-2 lg:grid-cols-12">
-                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-3">
+                    <article key={line.key} className="space-y-3 rounded-xl border border-[#E5E9EF] p-3 dark:border-[#374151] sm:p-4">
+                      <header className="flex items-center justify-between gap-3">
+                        <h4 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                          {copy.commodityLabel} {index + 1}
+                        </h4>
+                        <button
+                          type="button"
+                          disabled={lines.length === 1 || Boolean(operation)}
+                          onClick={() => setLines((current) => current.filter((candidate) => candidate.key !== line.key))}
+                          aria-label={`${copy.removeLineButton} ${index + 1}`}
+                          title={copy.removeLineButton}
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[#64748B] hover:bg-red-50 hover:text-red-700 disabled:opacity-40 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </header>
+                      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
                         <label htmlFor={`commodity-${line.key}`}>{copy.commodityLabel}</label>
                         <FloatingSelect
                           id={`commodity-${line.key}`}
@@ -541,7 +571,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           triggerClassName="h-10 rounded-md dark:bg-[#182334]"
                         />
                       </div>
-                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">
+                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                         {copy.quantityLabel}
                         <input
                           required
@@ -555,7 +585,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
                         />
                       </label>
-                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                         <label htmlFor={`unit-${line.key}`}>{copy.unitLabel}</label>
                         <FloatingSelect
                           id={`unit-${line.key}`}
@@ -563,16 +593,16 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           value={line.unit}
                           onChange={(nextValue) => updateLine(line.key, { unit: nextValue as QuantityUnit })}
                           options={[
-                            { value: 'KG', label: 'KG' },
-                            { value: 'QUINTAL', label: 'QUINTAL' },
-                            { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
                             { value: 'BAG', label: 'BAG' },
+                            { value: 'METRIC_TONNE', label: 'TONNE' },
+                            { value: 'QUINTAL', label: 'QUINTAL' },
+                            { value: 'KG', label: 'KG' },
                           ]}
                           triggerClassName="h-10 rounded-md dark:bg-[#182334]"
                         />
                       </div>
                       {line.unit === 'BAG' ? (
-                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                           {copy.bagWeightLabel}
                           <input
                             required
@@ -587,11 +617,14 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           />
                         </label>
                       ) : (
-                        <div className="flex min-h-10 items-center text-xs text-[#64748B] dark:text-[#AAB5C2] lg:col-span-2">
-                          {copy.notApplicable}
+                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                          <span>{copy.bagWeightLabel}</span>
+                          <span className="flex h-10 items-center text-xs font-normal text-[#64748B] dark:text-[#AAB5C2]">{copy.notApplicable}</span>
                         </div>
                       )}
-                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">
+                      </div>
+                      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-8">
+                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
                         {copy.pricePerUnitLabel}
                         <input
                           type="number"
@@ -603,7 +636,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
                         />
                       </label>
-                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">
+                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
                         <label htmlFor={`price-unit-${line.key}`}>{copy.priceUnitLabel}</label>
                         <FloatingSelect
                           id={`price-unit-${line.key}`}
@@ -620,41 +653,40 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           triggerClassName="h-10 min-w-0 rounded-md dark:bg-[#182334]"
                         />
                       </div>
-                      <div className="flex min-h-10 flex-col justify-center lg:col-span-1">
-                        <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.normalizedKgLabel}</span>
+                      <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334] lg:col-span-2">
+                        <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalQuantity}</span>
                         <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
                           {normalized === null ? '—' : `${formatMilliTonnes(normalized)} T`}
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        disabled={lines.length === 1 || Boolean(operation)}
-                        onClick={() => setLines((current) => current.filter((candidate) => candidate.key !== line.key))}
-                        aria-label={`${copy.removeLineButton} ${index + 1}`}
-                        title={copy.removeLineButton}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#64748B] hover:bg-red-50 hover:text-red-700 disabled:opacity-40 dark:hover:bg-red-950/40 dark:hover:text-red-300 lg:col-span-1"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334] lg:col-span-2">
+                        <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalPrice}</span>
+                        <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                          {lineTotalPrice === null
+                            ? '—'
+                            : `₹${lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                        </span>
+                      </div>
+                      </div>
                       {line.quantity && (quantityMilli === null || quantityMilli <= 0 || quantityMilli > 1_000_000_000) ? (
-                        <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.quantityError}</p>
+                        <p className="text-xs text-red-700 dark:text-red-300">{copy.quantityError}</p>
                       ) : null}
                       {line.unit === 'BAG' && line.bagWeightKg && (bagWeightMilli === null || bagWeightMilli <= 0 || bagWeightMilli > 10_000_000) ? (
-                        <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.bagWeightError}</p>
+                        <p className="text-xs text-red-700 dark:text-red-300">{copy.bagWeightError}</p>
                       ) : null}
                       {normalized === 0 ? (
-                        <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.normalizedQuantityError}</p>
+                        <p className="text-xs text-red-700 dark:text-red-300">{copy.normalizedQuantityError}</p>
                       ) : null}
                       {line.pricePerUnit.trim() && (!/^[0-9]+(?:\.[0-9]{1,4})?$/.test(line.pricePerUnit.trim()) || Number(line.pricePerUnit) <= 0 || !line.priceUnit) ? (
-                        <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.priceError}</p>
+                        <p className="text-xs text-red-700 dark:text-red-300">{copy.priceError}</p>
                       ) : null}
-                    </div>
+                    </article>
                   );
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E9EF] pt-3 dark:border-[#374151]">
-                <label className="flex flex-1 flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] sm:max-w-xl">
+              <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-3 dark:border-[#374151] sm:grid-cols-2 lg:grid-cols-4">
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] sm:col-span-2 lg:col-span-2">
                   {copy.notesLabel}
                   <textarea
                     rows={2}
@@ -664,10 +696,16 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                     className="min-h-16 resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] outline-none placeholder:text-[#94A3B8] focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
                   />
                 </label>
-                <div className="min-w-40 rounded-md bg-[#F7F8F7] px-3 py-2 text-right dark:bg-[#182334]">
+                <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
                   <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalNormalizedKg}</p>
                   <p className="text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                    {linesAreValid ? `${formatMilliTonnes(totalMilliKg)} T` : '—'}
+                    {quantitiesAreValid ? `${formatMilliTonnes(totalMilliKg)} T` : '—'}
+                  </p>
+                </div>
+                <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
+                  <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalPrice}</p>
+                  <p className="text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                    {totalPrice === null ? '—' : `₹${totalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                   </p>
                 </div>
               </div>
