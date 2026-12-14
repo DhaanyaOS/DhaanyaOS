@@ -38,6 +38,8 @@ export interface Warehouse {
   createdAt: string;
   updatedAt: string;
   assignedEmployees?: AssignedEmployeeSummary[];
+  assignedEmployeeCount?: number;
+  assignedCommodityCount?: number;
 }
 
 export interface WarehousePayload {
@@ -1214,6 +1216,57 @@ export interface WarehouseStockDetailResponse {
   recentTransactions: StockLedgerTransactionSummary[];
 }
 
+export interface WarehouseHistoryFilters {
+  commodityId?: string;
+  employeeId?: string;
+  fromDate?: string;
+  toDate?: string;
+  supplier?: string;
+  customer?: string;
+  direction?: 'INWARD' | 'OUTWARD';
+}
+
+export interface WarehouseHistoryEntry {
+  id: string;
+  commodityId: string;
+  commodityName: string;
+  entryType: 'OPENING' | 'INWARD' | 'OUTWARD' | 'REVERSAL';
+  direction: 1 | -1;
+  enteredQuantity: number;
+  enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
+  bagWeightKg: number | null;
+  quantityKg: number;
+}
+
+export interface WarehouseHistoryTransaction {
+  id: string;
+  documentNumber: string;
+  transactionType: 'OPENING' | 'INWARD' | 'OUTWARD' | 'REVERSAL';
+  status: 'POSTED' | 'REVERSED';
+  transactionDate: string;
+  referenceNumber: string | null;
+  vehicleNumber: string | null;
+  supplierName: string | null;
+  customerName: string | null;
+  createdAt: string;
+  actorUserId: string;
+  actorRole: 'EMPLOYEE' | 'OWNER_ADMIN';
+  actorName: string;
+  reversalOfDocumentNumber: string | null;
+  entries: WarehouseHistoryEntry[];
+}
+
+export interface WarehouseHistoryPage {
+  transactions: WarehouseHistoryTransaction[];
+  pagination: { limit: number; offset: number; total: number };
+}
+
+export interface WarehouseHistoryActor {
+  actorUserId: string;
+  actorRole: 'EMPLOYEE' | 'OWNER_ADMIN';
+  actorName: string;
+}
+
 /** Fetch recent posted stock transactions across the active business (OWNER/ADMIN only). */
 export async function getOwnerStockTransactions(
   limit = 20,
@@ -1245,5 +1298,58 @@ export async function getWarehouseStockDetail(
     }
   );
   return readStockSubmissionResponse(res, 'Failed to load warehouse stock details');
+}
+
+/** Fetch a transaction-paginated warehouse history page using combined server-side filters. */
+export async function getWarehouseStockHistory(
+  warehouseId: string,
+  filters: WarehouseHistoryFilters = {},
+  offset = 0
+): Promise<WarehouseHistoryPage> {
+  const params = new URLSearchParams({ offset: String(offset) });
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+  const res = await fetchWithAuth(
+    `/api/stock/warehouses/${encodeURIComponent(warehouseId)}/history?${params.toString()}`,
+    { method: 'GET' }
+  );
+  return readStockSubmissionResponse(res, 'Failed to load warehouse transaction history');
+}
+
+/** Fetch historical transaction actors for the warehouse employee/creator filter. */
+export async function getWarehouseHistoryActors(
+  warehouseId: string
+): Promise<WarehouseHistoryActor[]> {
+  const res = await fetchWithAuth(
+    `/api/stock/warehouses/${encodeURIComponent(warehouseId)}/history/employees`,
+    { method: 'GET' }
+  );
+  const data = await readStockSubmissionResponse<{ employees: WarehouseHistoryActor[] }>(
+    res,
+    'Failed to load warehouse history employees'
+  );
+  return data.employees;
+}
+
+/** Export every transaction matching the same server-side filters, independent of UI pagination. */
+export async function exportWarehouseStockHistory(
+  warehouseId: string,
+  filters: WarehouseHistoryFilters,
+  format: 'xlsx' | 'pdf'
+): Promise<Blob> {
+  const params = new URLSearchParams({ format });
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+  const res = await fetchWithAuth(
+    `/api/stock/warehouses/${encodeURIComponent(warehouseId)}/history/export?${params.toString()}`,
+    { method: 'GET' }
+  );
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error(json?.error?.message || `Failed to export transaction history: HTTP ${res.status}`);
+  }
+  return res.blob();
 }
 

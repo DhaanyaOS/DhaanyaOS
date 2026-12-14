@@ -10,6 +10,7 @@ export const ROUTES = {
     ROOT: '/owner',
     DASHBOARD: '/owner/dashboard',
     WAREHOUSES: '/owner/warehouses',
+    WAREHOUSE_DETAIL: '/owner/warehouses/:warehouseId',
     EMPLOYEES: '/owner/employees',
     COMMODITIES: '/owner/commodities',
     STOCK_APPROVALS: '/owner/stock-approvals',

@@ -240,6 +240,34 @@ warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promi
 
     const warehouseRows = (data || []) as WarehouseRow[];
     const warehouseIds = warehouseRows.map((w) => w.id);
+    const commoditiesByWarehouse = new Map<string, Set<string>>();
+
+    if (isOwnerOrAdmin && warehouseIds.length > 0) {
+      const { data: commodityAssignments, error: commodityAssignmentsError } = await userClient
+        .from('warehouse_commodities')
+        .select('warehouse_id, commodity_id')
+        .eq('business_id', membership.businessId)
+        .in('warehouse_id', warehouseIds);
+
+      if (commodityAssignmentsError) {
+        console.error('[Warehouse Route] Error listing warehouse commodity counts:', commodityAssignmentsError);
+        res.status(commodityAssignmentsError.code === '42501' ? 403 : 500).json({
+          success: false,
+          error: {
+            message: commodityAssignmentsError.message || 'Failed to fetch warehouse commodity counts.',
+            code: commodityAssignmentsError.code || 'FETCH_WAREHOUSE_COMMODITY_COUNTS_FAILED',
+          },
+        });
+        return;
+      }
+
+      for (const assignment of commodityAssignments || []) {
+        if (!assignment.warehouse_id || !assignment.commodity_id) continue;
+        const commodityIds = commoditiesByWarehouse.get(assignment.warehouse_id) || new Set<string>();
+        commodityIds.add(assignment.commodity_id);
+        commoditiesByWarehouse.set(assignment.warehouse_id, commodityIds);
+      }
+    }
 
     // Enrich warehouses with assigned active employees (for OWNER/ADMIN visibility)
     const employeesByWarehouse = new Map<
@@ -248,9 +276,20 @@ warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promi
     >();
 
     if (isOwnerOrAdmin && warehouseIds.length > 0) {
-      const { data: allAssignRows } = await userClient.rpc(
+      const { data: allAssignRows, error: allAssignError } = await userClient.rpc(
         'get_business_warehouse_assignments'
       );
+      if (allAssignError) {
+        console.error('[Warehouse Route] Error listing assigned warehouse employees:', allAssignError);
+        res.status(allAssignError.code === '42501' ? 403 : 500).json({
+          success: false,
+          error: {
+            message: allAssignError.message || 'Failed to fetch warehouse employee counts.',
+            code: allAssignError.code || 'FETCH_WAREHOUSE_EMPLOYEE_COUNTS_FAILED',
+          },
+        });
+        return;
+      }
 
       const warehouseIdSet = new Set(warehouseIds);
       const assignRows = ((allAssignRows || []) as Array<{
@@ -267,39 +306,52 @@ warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promi
       );
 
       if (assignedUserIds.length > 0) {
-        const [{ data: empMemberships }, { data: profiles }, { data: acceptedInvites }] =
-          await Promise.all([
-            userClient
-              .from('business_memberships')
-              .select('user_id, employee_code, role, status')
-              .eq('business_id', membership.businessId)
-              .eq('role', 'EMPLOYEE')
-              .eq('status', 'ACTIVE')
-              .in('user_id', assignedUserIds),
-            userClient
-              .from('user_profiles')
-              .select('id, full_name')
-              .in('id', assignedUserIds),
-            userClient
-              .from('business_invitations')
-              .select('accepted_by, full_name')
-              .eq('business_id', membership.businessId)
-              .eq('status', 'ACCEPTED')
-              .in('accepted_by', assignedUserIds),
-          ]);
+        const [membershipResult, profileResult, inviteResult] = await Promise.all([
+          userClient
+            .from('business_memberships')
+            .select('user_id, employee_code, role, status')
+            .eq('business_id', membership.businessId)
+            .eq('role', 'EMPLOYEE')
+            .eq('status', 'ACTIVE')
+            .in('user_id', assignedUserIds),
+          userClient
+            .from('user_profiles')
+            .select('id, full_name')
+            .in('id', assignedUserIds),
+          userClient
+            .from('business_invitations')
+            .select('accepted_by, full_name')
+            .eq('business_id', membership.businessId)
+            .eq('status', 'ACCEPTED')
+            .in('accepted_by', assignedUserIds),
+        ]);
+        const employeeLookupError =
+          membershipResult.error || profileResult.error || inviteResult.error;
+        if (employeeLookupError) {
+          console.error('[Warehouse Route] Error resolving warehouse employee counts:', employeeLookupError);
+          res.status(employeeLookupError.code === '42501' ? 403 : 500).json({
+            success: false,
+            error: {
+              message:
+                employeeLookupError.message || 'Failed to resolve warehouse employee details.',
+              code: employeeLookupError.code || 'FETCH_WAREHOUSE_EMPLOYEE_COUNTS_FAILED',
+            },
+          });
+          return;
+        }
 
         const activeEmpMap = new Map<string, string | null>();
-        for (const m of empMemberships || []) {
+        for (const m of membershipResult.data || []) {
           activeEmpMap.set(m.user_id, m.employee_code || null);
         }
 
         const nameMap = new Map<string, string>();
-        for (const inv of acceptedInvites || []) {
+        for (const inv of inviteResult.data || []) {
           if (inv.accepted_by && inv.full_name?.trim()) {
             nameMap.set(inv.accepted_by, inv.full_name.trim());
           }
         }
-        for (const p of profiles || []) {
+        for (const p of profileResult.data || []) {
           if (p.id && p.full_name?.trim()) {
             nameMap.set(p.id, p.full_name.trim());
           }
@@ -327,10 +379,17 @@ warehouseRouter.get('/', requireAuth, async (req: Request, res: Response): Promi
       }
     }
 
-    const warehouses = warehouseRows.map((row) => ({
-      ...mapWarehouse(row),
-      assignedEmployees: employeesByWarehouse.get(row.id) || [],
-    }));
+    const warehouses = warehouseRows.map((row) => {
+      const assignedEmployees = employeesByWarehouse.get(row.id) || [];
+      return {
+        ...mapWarehouse(row),
+        assignedEmployees,
+        assignedEmployeeCount: isOwnerOrAdmin ? assignedEmployees.length : undefined,
+        assignedCommodityCount: isOwnerOrAdmin
+          ? commoditiesByWarehouse.get(row.id)?.size || 0
+          : undefined,
+      };
+    });
 
     res.status(200).json({
       success: true,
@@ -464,10 +523,103 @@ warehouseRouter.get('/:id', requireAuth, async (req: Request, res: Response): Pr
       }
     }
 
+    let assignedEmployees: Array<{
+      userId: string;
+      fullName: string;
+      employeeCode: string | null;
+    }> = [];
+    if (isOwnerOrAdmin) {
+      const { data: assignmentRows, error: assignmentError } = await userClient.rpc(
+        'get_business_warehouse_assignments'
+      );
+      if (assignmentError) {
+        console.error('[Warehouse Route] Error loading warehouse employees:', assignmentError);
+        res.status(assignmentError.code === '42501' ? 403 : 500).json({
+          success: false,
+          error: {
+            message: assignmentError.message || 'Failed to load assigned employees.',
+            code: assignmentError.code || 'FETCH_WAREHOUSE_EMPLOYEES_FAILED',
+          },
+        });
+        return;
+      }
+
+      const assignedUserIds = Array.from(
+        new Set(
+          ((assignmentRows || []) as Array<{ warehouse_id: string; user_id: string }>)
+            .filter((assignment) => assignment.warehouse_id === warehouseId)
+            .map((assignment) => assignment.user_id)
+            .filter((id): id is string => Boolean(id))
+        )
+      );
+
+      if (assignedUserIds.length > 0) {
+        const [membershipResult, profileResult, inviteResult] = await Promise.all([
+          userClient
+            .from('business_memberships')
+            .select('user_id, employee_code')
+            .eq('business_id', membership.businessId)
+            .eq('role', 'EMPLOYEE')
+            .eq('status', 'ACTIVE')
+            .in('user_id', assignedUserIds),
+          userClient.from('user_profiles').select('id, full_name').in('id', assignedUserIds),
+          userClient
+            .from('business_invitations')
+            .select('accepted_by, full_name')
+            .eq('business_id', membership.businessId)
+            .eq('status', 'ACCEPTED')
+            .in('accepted_by', assignedUserIds),
+        ]);
+        const lookupError =
+          membershipResult.error || profileResult.error || inviteResult.error;
+        if (lookupError) {
+          console.error('[Warehouse Route] Error resolving warehouse employee names:', lookupError);
+          res.status(lookupError.code === '42501' ? 403 : 500).json({
+            success: false,
+            error: {
+              message: lookupError.message || 'Failed to resolve assigned employee details.',
+              code: lookupError.code || 'FETCH_WAREHOUSE_EMPLOYEES_FAILED',
+            },
+          });
+          return;
+        }
+
+        const activeEmployees = new Map(
+          (membershipResult.data || []).map((row) => [row.user_id, row.employee_code || null])
+        );
+        const employeeNames = new Map<string, string>();
+        for (const invite of inviteResult.data || []) {
+          if (invite.accepted_by && invite.full_name?.trim()) {
+            employeeNames.set(invite.accepted_by, invite.full_name.trim());
+          }
+        }
+        for (const profile of profileResult.data || []) {
+          if (profile.id && profile.full_name?.trim()) {
+            employeeNames.set(profile.id, profile.full_name.trim());
+          }
+        }
+
+        assignedEmployees = assignedUserIds
+          .filter((id) => activeEmployees.has(id))
+          .map((id) => {
+            const employeeCode = activeEmployees.get(id) || null;
+            return {
+              userId: id,
+              fullName: employeeNames.get(id) || employeeCode || 'Employee',
+              employeeCode,
+            };
+          });
+      }
+    }
+
     res.status(200).json({
       success: true,
       data: {
-        warehouse: mapWarehouse(warehouseRow as WarehouseRow),
+        warehouse: {
+          ...mapWarehouse(warehouseRow as WarehouseRow),
+          assignedEmployees,
+          assignedEmployeeCount: assignedEmployees.length,
+        },
         role: membership.role,
       },
     });

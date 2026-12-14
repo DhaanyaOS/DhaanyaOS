@@ -157,6 +157,7 @@ export interface TranslationSchema {
     permissionDenied: string;
     onlyOwnerAdminNote: string;
     editWarehouse: string;
+    viewDetails: string;
     editFormTitle: string;
     editFormSubtitle: string;
     saveChanges: string;
@@ -432,6 +433,32 @@ export interface TranslationSchema {
     totalSubmittedKgLabel: string;
     emptyCapacityLabel: string;
     totalCapacityLabel: string;
+  };
+  warehouseHistory: {
+    title: string;
+    description: string;
+    commodityFilter: string;
+    employeeFilter: string;
+    supplierFilter: string;
+    customerFilter: string;
+    fromDate: string;
+    toDate: string;
+    allCommodities: string;
+    allEmployees: string;
+    allDirections: string;
+    clearFilters: string;
+    resultsSummary: string;
+    noResults: string;
+    openingTransaction: string;
+    reversedOriginal: string;
+    reversalTransaction: string;
+    postedStatus: string;
+    reversedStatus: string;
+    ownerAdminRole: string;
+    employeeRole: string;
+    exportExcel: string;
+    exportPdf: string;
+    exportError: string;
   };
   stockApprovals: {
     eyebrow: string;

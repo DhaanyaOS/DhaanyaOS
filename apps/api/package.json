@@ -11,19 +11,21 @@
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
     "express": "^5.0.1",
     "helmet": "^8.0.0",
-    "@supabase/supabase-js": "^2.49.1",
+    "pdfmake": "^0.2.23",
     "zod": "^3.24.2"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/node": "^22.13.10",
+    "@types/pdfmake": "^0.2.13",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3"
   }
 }
-

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Warehouse as WarehouseIcon,
   Plus,
@@ -22,8 +22,6 @@ import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
 import { FloatingSelect } from '../../components/FloatingSelect';
 import {
-  ChipRowSkeleton,
-  DonutSummarySkeleton,
   WarehouseCardsSkeleton,
 } from '../../components/ShimmerSkeletons';
 import {
@@ -31,12 +29,10 @@ import {
   PreselectedInactiveCommodity,
   InlineCreateCommodityResult,
 } from '../../components/CommodityMultiSelect';
-import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
   getCurrentBusiness,
   getWarehouses,
-  getStockOverview,
   createWarehouse,
   updateWarehouse,
   getCommodities,
@@ -47,7 +43,6 @@ import {
   BusinessData,
   Warehouse,
   BusinessCommodity,
-  WarehouseCommodity,
 } from '../../lib/api';
 
 type CapacityUnit = 'KG' | 'QUINTAL' | 'METRIC_TONNE';
@@ -97,15 +92,9 @@ export const WarehousesPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [isLoading, setIsLoading] = useState(true);
-  const [isStockLoading, setIsStockLoading] = useState(true);
-  const [isCommoditiesLoading, setIsCommoditiesLoading] = useState(false);
   const loadRequestIdRef = useRef(0);
   const [business, setBusiness] = useState<BusinessData | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [stockByWarehouse, setStockByWarehouse] = useState<Record<string, number>>({});
-  const [commoditiesByWarehouse, setCommoditiesByWarehouse] = useState<
-    Record<string, WarehouseCommodity[]>
-  >({});
   const [userRole, setUserRole] = useState<string>('OWNER');
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -142,7 +131,6 @@ export const WarehousesPage: React.FC = () => {
     const requestId = ++loadRequestIdRef.current;
     try {
       setLoadError(null);
-      setIsStockLoading(true);
       const businessRes = await getCurrentBusiness();
       if (loadRequestIdRef.current !== requestId) return;
       if (!businessRes?.hasBusiness || !businessRes.business) {
@@ -159,20 +147,6 @@ export const WarehousesPage: React.FC = () => {
 
       setUserRole(role);
 
-      // Priority stage 1: start warehouse list & stock overview concurrently,
-      // but render warehouse cards as soon as getWarehouses() finishes.
-      const stockPromise = getStockOverview()
-        .catch(() => null)
-        .then((stockRes) => {
-          if (loadRequestIdRef.current !== requestId) return;
-          const nextStockMap: Record<string, number> = {};
-          for (const whStock of stockRes?.warehouseSummary || []) {
-            nextStockMap[whStock.id] = whStock.totalStockKg;
-          }
-          setStockByWarehouse(nextStockMap);
-          setIsStockLoading(false);
-        });
-
       const warehouseRes = await getWarehouses();
       if (loadRequestIdRef.current !== requestId) return;
 
@@ -182,39 +156,10 @@ export const WarehousesPage: React.FC = () => {
         setUserRole(warehouseRes.role);
       }
       setIsLoading(false);
-
-      // Priority stage 2: populate per-warehouse commodity tags progressively
-      if (loadedWarehouses.length > 0) {
-        setIsCommoditiesLoading(true);
-        const commodityPromise = Promise.allSettled(
-          loadedWarehouses.map((w) => getWarehouseCommodities(w.id))
-        ).then((commodityResults) => {
-          if (loadRequestIdRef.current !== requestId) return;
-          const nextMap: Record<string, WarehouseCommodity[]> = {};
-          loadedWarehouses.forEach((w, idx) => {
-            const res = commodityResults[idx];
-            if (res && res.status === 'fulfilled') {
-              nextMap[w.id] = res.value.commodities || [];
-            } else {
-              nextMap[w.id] = [];
-            }
-          });
-          setCommoditiesByWarehouse(nextMap);
-          setIsCommoditiesLoading(false);
-        });
-
-        await Promise.all([stockPromise, commodityPromise]);
-      } else {
-        setCommoditiesByWarehouse({});
-        setIsCommoditiesLoading(false);
-        await stockPromise;
-      }
     } catch (err) {
       if (loadRequestIdRef.current !== requestId) return;
       setLoadError(err instanceof Error ? err.message : t.auth.genericError);
       setIsLoading(false);
-      setIsStockLoading(false);
-      setIsCommoditiesLoading(false);
     }
   }, [navigate, t.auth.genericError]);
 
@@ -381,10 +326,6 @@ export const WarehousesPage: React.FC = () => {
       const assignedRes = await getWarehouseCommodities(warehouseId);
       const assignedList = assignedRes.commodities || [];
       setInitialAssignedCommodityIds(assignedList.map((c) => c.commodityId));
-      setCommoditiesByWarehouse((prev) => ({
-        ...prev,
-        [warehouseId]: assignedList,
-      }));
     } catch {
       // Keep existing state if backend refresh fails
     }
@@ -957,174 +898,88 @@ export const WarehousesPage: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 items-start gap-4">
+          <div className="space-y-4">
             {warehouses.map((warehouse) => {
-              const isActive = (warehouse.status || '').toUpperCase() === 'ACTIVE';
               const locationParts = [warehouse.city, warehouse.state].filter(Boolean);
               const locationText =
                 locationParts.length > 0 ? locationParts.join(', ') : t.warehouses.noLocation;
+              const assignedEmployeeCount =
+                warehouse.assignedEmployeeCount ?? warehouse.assignedEmployees?.length ?? 0;
+              const assignedCommodityCount = warehouse.assignedCommodityCount ?? 0;
 
               return (
-                <div
+                <article
                   key={warehouse.id}
-                  className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col gap-4 transition-colors duration-200"
+                  className="group relative overflow-hidden rounded-2xl border border-[#D7DEE7] bg-white shadow-xs transition-all hover:border-[#15548A]/45 hover:shadow-sm dark:border-[#4B5563] dark:bg-[#1F2937] dark:hover:border-[#38BDF8]/45"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
-                          <Hash className="w-3 h-3" />
-                          <span>{warehouse.warehouseCode}</span>
-                        </span>
-
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                            isActive
-                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              isActive ? 'bg-emerald-500' : 'bg-slate-400'
-                            }`}
-                          />
-                          <span>
-                            {isActive
-                              ? t.warehouses.statusActive
-                              : warehouse.status || t.warehouses.statusInactive}
-                          </span>
+                  <Link
+                    to={`${ROUTES.OWNER.WAREHOUSES}/${encodeURIComponent(warehouse.id)}`}
+                    aria-label={`${t.warehouses.viewDetails} ${warehouse.name}`}
+                    className="grid min-w-0 gap-4 p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#258DB1] sm:p-5 md:grid-cols-[minmax(0,1fr)_minmax(15rem,0.8fr)_auto] md:items-center md:gap-6 md:p-6"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2 pr-20 sm:pr-24 md:pr-28">
+                        <h3 className="min-w-0 truncate text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                          {warehouse.name}
+                        </h3>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E5E9EF] bg-[#F7F8F7] px-2 py-1 text-[11px] font-mono font-bold text-[#15548A] dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8]">
+                          <Hash className="h-3 w-3" />
+                          {warehouse.warehouseCode}
                         </span>
                       </div>
-
-                      <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] truncate pt-0.5">
-                        {warehouse.name}
-                      </h3>
+                      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-amber-200/70 bg-amber-50/70 px-2.5 py-1 text-xs font-medium text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
+                          <Package className="h-3.5 w-3.5 shrink-0 text-[#F4B51B]" />
+                          <span className="truncate">
+                            {warehouse.storageFocus || t.warehouses.generalStorage}
+                          </span>
+                        </span>
+                        <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#258DB1]" />
+                          <span className="truncate">{locationText}</span>
+                        </span>
+                      </div>
                     </div>
 
-                    {canManageWarehouses && (
-                      <button
-                        type="button"
-                        onClick={() => openEditForm(warehouse)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8] hover:text-[#15548A] dark:hover:text-[#38BDF8] transition-colors shrink-0"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                        <span>{t.warehouses.editWarehouse}</span>
-                      </button>
-                    )}
-                  </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2.5 dark:border-[#374151] dark:bg-[#182334]">
+                        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          <Users className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]" />
+                          <span className="truncate">{t.warehouses.assignedEmployeesLabel}</span>
+                        </span>
+                        <span className="shrink-0 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                          {assignedEmployeeCount}
+                        </span>
+                      </div>
+                      <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2.5 dark:border-[#374151] dark:bg-[#182334]">
+                        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          <Package className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]" />
+                          <span className="truncate">{t.warehouses.assignedCommoditiesLabel}</span>
+                        </span>
+                        <span className="shrink-0 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                          {assignedCommodityCount}
+                        </span>
+                      </div>
+                    </div>
 
-                  {/* Storage Focus Tag */}
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-amber-900 dark:text-amber-200 font-medium">
-                      <Package className="w-3.5 h-3.5 text-[#F4B51B]" />
-                      <span>
-                        {warehouse.storageFocus || t.warehouses.generalStorage}
-                      </span>
+                    <span className="inline-flex items-center justify-end gap-2 text-xs font-bold text-[#15548A] transition-colors group-hover:text-[#258DB1] dark:text-[#38BDF8] dark:group-hover:text-sky-300 md:justify-self-end">
+                      <span>{t.warehouses.viewDetails}</span>
+                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                     </span>
-                  </div>
+                  </Link>
 
-                  {isStockLoading ? (
-                    <DonutSummarySkeleton />
-                  ) : (
-                    <WarehouseStockDonut
-                      storedKg={stockByWarehouse[warehouse.id] || 0}
-                      totalCapacityKg={warehouse.totalCapacityKg}
-                      size="sm"
-                    />
+                  {canManageWarehouses && (
+                    <button
+                      type="button"
+                      onClick={() => openEditForm(warehouse)}
+                      aria-label={`${t.warehouses.editWarehouse} ${warehouse.name}`}
+                      className="absolute right-4 top-4 z-10 inline-flex items-center gap-1.5 rounded-lg border border-[#E5E9EF] bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-[#202B36] shadow-xs transition-colors hover:border-[#15548A] hover:text-[#15548A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#258DB1] dark:border-[#374151] dark:bg-[#1F2937]/95 dark:text-[#F3F4F6] dark:hover:border-[#38BDF8] dark:hover:text-[#38BDF8]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">{t.warehouses.editWarehouse}</span>
+                    </button>
                   )}
-
-                  {/* Location & Address */}
-                  <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] space-y-2.5 text-xs text-[#64748B] dark:text-[#AAB5C2]">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
-                        <span className="font-medium text-[#202B36] dark:text-[#F3F4F6]">
-                          {locationText}
-                        </span>
-                      </div>
-                      {warehouse.address && (
-                        <p className="pl-5.5 text-[11px] leading-relaxed break-words">
-                          {warehouse.address}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Assigned Employees */}
-                    <div className="pt-2.5 border-t border-[#E5E9EF]/70 dark:border-[#374151]/70 space-y-1.5">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
-                        <span>{t.warehouses.assignedEmployeesLabel}</span>
-                      </span>
-
-                      {warehouse.assignedEmployees && warehouse.assignedEmployees.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5">
-                          {warehouse.assignedEmployees.map((emp) => (
-                            <span
-                              key={emp.userId}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-semibold text-[#202B36] dark:text-[#F3F4F6]"
-                            >
-                              <span>{emp.fullName}</span>
-                              {emp.employeeCode && (
-                                <span className="font-mono text-[#15548A] dark:text-[#38BDF8]">
-                                  ({emp.employeeCode})
-                                </span>
-                              )}
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-[11px] italic text-[#64748B] dark:text-[#AAB5C2]">
-                          {t.warehouses.noEmployeesAssigned}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Assigned Commodities */}
-                    {(() => {
-                      const assignedCommodities = commoditiesByWarehouse[warehouse.id] || [];
-                      const visibleLimit = 3;
-                      const visibleCommodities = assignedCommodities.slice(0, visibleLimit);
-                      const extraCount = assignedCommodities.length - visibleLimit;
-
-                      return (
-                        <div className="pt-2.5 border-t border-[#E5E9EF]/70 dark:border-[#374151]/70 space-y-1.5">
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
-                            <Package className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
-                            <span>{t.warehouses.assignedCommoditiesLabel}</span>
-                          </span>
-
-                          {isCommoditiesLoading && !(warehouse.id in commoditiesByWarehouse) ? (
-                            <ChipRowSkeleton />
-                          ) : assignedCommodities.length > 0 ? (
-                            <div className="flex flex-wrap gap-1.5">
-                              {visibleCommodities.map((comm) => (
-                                <span
-                                  key={comm.commodityId}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-semibold text-[#202B36] dark:text-[#F3F4F6]"
-                                >
-                                  <span>{comm.name}</span>
-                                </span>
-                              ))}
-                              {extraCount > 0 && (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#15548A]/10 dark:bg-[#38BDF8]/15 text-[11px] font-bold text-[#15548A] dark:text-[#38BDF8]">
-                                  {t.warehouses.moreCommodities.replace(
-                                    '{count}',
-                                    String(extraCount)
-                                  )}
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <p className="text-[11px] italic text-[#64748B] dark:text-[#AAB5C2]">
-                              {t.warehouses.noCommoditiesAssigned}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </div>
+                </article>
               );
             })}
           </div>

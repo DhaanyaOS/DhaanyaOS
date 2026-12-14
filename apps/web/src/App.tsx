@@ -8,6 +8,7 @@ import { RegisterPage } from './features/auth/RegisterPage';
 import { AuthenticatedPlaceholder } from './features/dashboard/AuthenticatedPlaceholder';
 import { OnboardingPage } from './features/onboarding/OnboardingPage';
 import { WarehousesPage } from './features/warehouses/WarehousesPage';
+import { OwnerWarehouseDetailsPage } from './features/warehouses/OwnerWarehouseDetailsPage';
 import { EmployeesPage } from './features/employees/EmployeesPage';
 import { CommoditiesPage } from './features/commodities/CommoditiesPage';
 import { EmployeeLandingPage } from './features/employees/EmployeeLandingPage';
@@ -107,6 +108,10 @@ export const App: React.FC = () => {
               />
               <Route path={ROUTES.OWNER.DASHBOARD} element={<AuthenticatedPlaceholder />} />
               <Route path={ROUTES.OWNER.WAREHOUSES} element={<WarehousesPage />} />
+              <Route
+                path={ROUTES.OWNER.WAREHOUSE_DETAIL}
+                element={<OwnerWarehouseDetailsPage />}
+              />
               <Route path={ROUTES.OWNER.EMPLOYEES} element={<EmployeesPage />} />
               <Route path={ROUTES.OWNER.COMMODITIES} element={<CommoditiesPage />} />
               <Route path={ROUTES.OWNER.STOCK_APPROVALS} element={<StockApprovalsPage />} />
