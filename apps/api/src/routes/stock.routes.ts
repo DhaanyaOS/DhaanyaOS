@@ -375,8 +375,9 @@ async function getRouteContext(
 
 /**
  * GET /api/stock/overview
- * Returns stock overview aggregated across all accessible ACTIVE warehouses
- * (commodity-wise and warehouse-wise stock representations).
+ * Returns stock overview aggregated across accessible warehouses
+ * (commodity-wise and warehouse-wise stock representations). Owners/admins may
+ * opt in to including inactive warehouses for management views.
  */
 stockRouter.get('/overview', requireAuth, async (req: Request, res: Response): Promise<void> => {
   try {
@@ -386,6 +387,7 @@ stockRouter.get('/overview', requireAuth, async (req: Request, res: Response): P
     const { token, userId, membership } = context;
     const userClient = createUserSupabaseClient(token);
     const isOwnerOrAdmin = isOwnerOrAdminRole(membership.role);
+    const includeInactive = req.query.includeInactive === 'true' && isOwnerOrAdmin;
 
     let assignedIds: string[] | null = null;
     if (!isOwnerOrAdmin) {
@@ -435,8 +437,11 @@ stockRouter.get('/overview', requireAuth, async (req: Request, res: Response): P
       .from('warehouses')
       .select('id, business_id, warehouse_code, name, address, city, state, storage_focus, total_capacity_kg, status')
       .eq('business_id', membership.businessId)
-      .eq('status', 'ACTIVE')
       .order('created_at', { ascending: false });
+
+    if (!includeInactive) {
+      whQuery = whQuery.eq('status', 'ACTIVE');
+    }
 
     if (assignedIds !== null) {
       whQuery = whQuery.in('id', assignedIds);

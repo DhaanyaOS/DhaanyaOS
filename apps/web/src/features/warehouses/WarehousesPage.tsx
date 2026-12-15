@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Warehouse as WarehouseIcon,
   Plus,
@@ -33,6 +33,7 @@ import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
   getCurrentBusiness,
   getWarehouses,
+  getStockOverview,
   createWarehouse,
   updateWarehouse,
   getCommodities,
@@ -43,7 +44,9 @@ import {
   BusinessData,
   Warehouse,
   BusinessCommodity,
+  StockOverviewResponse,
 } from '../../lib/api';
+import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
 
 type CapacityUnit = 'KG' | 'QUINTAL' | 'METRIC_TONNE';
 
@@ -89,12 +92,15 @@ interface WarehouseFormErrors {
 
 export const WarehousesPage: React.FC = () => {
   const { t } = useTranslation();
+  const location = useLocation();
   const navigate = useNavigate();
 
   const [isLoading, setIsLoading] = useState(true);
   const loadRequestIdRef = useRef(0);
   const [business, setBusiness] = useState<BusinessData | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [stockOverview, setStockOverview] = useState<StockOverviewResponse | null>(null);
+  const [stockOverviewError, setStockOverviewError] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<string>('OWNER');
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -147,13 +153,29 @@ export const WarehousesPage: React.FC = () => {
 
       setUserRole(role);
 
-      const warehouseRes = await getWarehouses();
+      const [warehouseResult, stockResult] = await Promise.allSettled([
+        getWarehouses(),
+        getStockOverview({ includeInactive: true }),
+      ]);
       if (loadRequestIdRef.current !== requestId) return;
+      if (warehouseResult.status === 'rejected') {
+        throw warehouseResult.reason;
+      }
 
+      const warehouseRes = warehouseResult.value;
       const loadedWarehouses = warehouseRes.warehouses || [];
       setWarehouses(loadedWarehouses);
       if (warehouseRes.role) {
         setUserRole(warehouseRes.role);
+      }
+      if (stockResult.status === 'fulfilled') {
+        setStockOverview(stockResult.value);
+        setStockOverviewError(null);
+      } else {
+        setStockOverview(null);
+        setStockOverviewError(
+          stockResult.reason instanceof Error ? stockResult.reason.message : t.auth.genericError
+        );
       }
       setIsLoading(false);
     } catch (err) {
@@ -275,7 +297,7 @@ export const WarehousesPage: React.FC = () => {
     void loadFormCommodities();
   }, [loadFormCommodities, resetForm]);
 
-  const openEditForm = (warehouse: Warehouse) => {
+  const openEditForm = useCallback((warehouse: Warehouse) => {
     setSuccessMessage(null);
     setPartialWarning(null);
     setFormError(null);
@@ -300,7 +322,18 @@ export const WarehousesPage: React.FC = () => {
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     void loadFormCommodities(warehouse.id);
-  };
+  }, [loadFormCommodities]);
+
+  useEffect(() => {
+    const requestedWarehouseId = location.state?.editWarehouseId;
+    if (isLoading || typeof requestedWarehouseId !== 'string') return;
+
+    const requestedWarehouse = warehouses.find((warehouse) => warehouse.id === requestedWarehouseId);
+    if (requestedWarehouse) {
+      openEditForm(requestedWarehouse);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [isLoading, location.pathname, location.state, navigate, openEditForm, warehouses]);
 
   const closeForm = useCallback(() => {
     resetForm();
@@ -535,6 +568,10 @@ export const WarehousesPage: React.FC = () => {
     () => warehouses.filter((w) => (w.status || '').toUpperCase() === 'ACTIVE').length,
     [warehouses]
   );
+  const stockByWarehouseId = useMemo(
+    () => new Map((stockOverview?.warehouseSummary || []).map((warehouse) => [warehouse.id, warehouse])),
+    [stockOverview]
+  );
 
   const headerIcon = useMemo(
     () => <WarehouseIcon className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
@@ -658,6 +695,18 @@ export const WarehousesPage: React.FC = () => {
           >
             <AlertTriangle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
             <span>{loadError}</span>
+          </div>
+        )}
+
+        {stockOverviewError && !isLoading && (
+          <div
+            className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs sm:text-sm text-amber-800 dark:text-amber-200 flex items-start gap-3"
+            role="alert"
+          >
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <span>
+              {t.warehouses.stockOverviewError} {stockOverviewError}
+            </span>
           </div>
         )}
 
@@ -872,7 +921,7 @@ export const WarehousesPage: React.FC = () => {
 
         {/* Warehouse List / Loading / Empty State */}
         {isLoading ? (
-          <WarehouseCardsSkeleton count={4} />
+          <WarehouseCardsSkeleton count={4} columns="single" />
         ) : warehouses.length === 0 ? (
           <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#258DB1]/20 flex items-center justify-center text-[#15548A] dark:text-[#38BDF8]">
@@ -906,77 +955,152 @@ export const WarehousesPage: React.FC = () => {
               const assignedEmployeeCount =
                 warehouse.assignedEmployeeCount ?? warehouse.assignedEmployees?.length ?? 0;
               const assignedCommodityCount = warehouse.assignedCommodityCount ?? 0;
+              const isActive = (warehouse.status || '').toUpperCase() === 'ACTIVE';
+              const stockSummary = stockByWarehouseId.get(warehouse.id);
+              const stockedCommodities = (stockSummary?.commodities || [])
+                .filter((commodity) => commodity.availableQuantityKg > 0)
+                .sort(
+                  (a, b) =>
+                    b.availableQuantityKg - a.availableQuantityKg || a.name.localeCompare(b.name)
+                );
+              const maxQuantityKg = stockedCommodities[0]?.availableQuantityKg || 0;
 
               return (
                 <article
                   key={warehouse.id}
-                  className="group relative overflow-hidden rounded-2xl border border-[#D7DEE7] bg-white shadow-xs transition-all hover:border-[#15548A]/45 hover:shadow-sm dark:border-[#4B5563] dark:bg-[#1F2937] dark:hover:border-[#38BDF8]/45"
+                  className="group relative h-full overflow-hidden rounded-2xl border border-[#D7DEE7] bg-white shadow-xs transition-[border-color,box-shadow] duration-200 hover:border-[#15548A]/45 hover:shadow-sm dark:border-[#4B5563] dark:bg-[#1F2937] dark:hover:border-[#38BDF8]/45"
                 >
                   <Link
                     to={`${ROUTES.OWNER.WAREHOUSES}/${encodeURIComponent(warehouse.id)}`}
-                    aria-label={`${t.warehouses.viewDetails} ${warehouse.name}`}
-                    className="grid min-w-0 gap-4 p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#258DB1] sm:p-5 md:grid-cols-[minmax(0,1fr)_minmax(15rem,0.8fr)_auto] md:items-center md:gap-6 md:p-6"
+                    aria-label={`${t.warehouses.viewDetails}: ${warehouse.name}`}
+                    className="flex h-full min-w-0 cursor-pointer flex-col gap-4 p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#258DB1] sm:p-5"
                   >
-                    <div className="min-w-0">
-                      <div className="flex min-w-0 flex-wrap items-center gap-2 pr-20 sm:pr-24 md:pr-28">
-                        <h3 className="min-w-0 truncate text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                          {warehouse.name}
-                        </h3>
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E5E9EF] bg-[#F7F8F7] px-2 py-1 text-[11px] font-mono font-bold text-[#15548A] dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8]">
-                          <Hash className="h-3 w-3" />
-                          {warehouse.warehouseCode}
-                        </span>
-                      </div>
-                      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
-                        <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-amber-200/70 bg-amber-50/70 px-2.5 py-1 text-xs font-medium text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
-                          <Package className="h-3.5 w-3.5 shrink-0 text-[#F4B51B]" />
-                          <span className="truncate">
-                            {warehouse.storageFocus || t.warehouses.generalStorage}
+                    <div className="flex min-w-0 items-start justify-between gap-2 pr-12">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <h3 className="min-w-0 break-words text-base font-bold text-[#202B36] transition-colors group-hover:text-[#15548A] dark:text-[#F3F4F6] dark:group-hover:text-[#38BDF8] sm:text-lg">
+                            {warehouse.name}
+                          </h3>
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E5E9EF] bg-[#F7F8F7] px-2 py-1 text-[11px] font-mono font-bold text-[#15548A] dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8]">
+                            <Hash className="h-3 w-3" />
+                            {warehouse.warehouseCode}
                           </span>
-                        </span>
-                        <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
-                          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#258DB1]" />
-                          <span className="truncate">{locationText}</span>
-                        </span>
+                        </div>
+                        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+                          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#258DB1]" />
+                            <span className="break-words">{locationText}</span>
+                          </span>
+                          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                            <Package className="h-3.5 w-3.5 shrink-0 text-[#258DB1]" />
+                            <span className="break-words">
+                              {warehouse.storageFocus || t.warehouses.generalStorage}
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+                      <span
+                        className={`mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-bold ${
+                          isActive
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                            : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            isActive ? 'bg-emerald-500' : 'bg-slate-400'
+                          }`}
+                        />
+                        {isActive ? t.warehouses.statusActive : t.warehouses.statusInactive}
+                      </span>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-[minmax(0,1.85fr)_minmax(13rem,1fr)] md:items-start">
+                      <section
+                        aria-label={t.warehouses.stockDistributionLabel}
+                        className="hidden min-w-0 rounded-xl border border-[#E5E9EF] bg-[#FAFBFC] px-3 py-3 dark:border-[#374151] dark:bg-[#182334]/70 md:block"
+                      >
+                        <h4 className="mb-3 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          {t.warehouses.stockDistributionLabel}
+                        </h4>
+                        {stockOverviewError || !stockSummary ? (
+                          <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                            {t.warehouses.stockOverviewError}
+                          </p>
+                        ) : stockedCommodities.length === 0 ? (
+                          <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                            {t.warehouses.noCurrentStock}
+                          </p>
+                        ) : (
+                          <div className="space-y-3">
+                            {stockedCommodities.map((commodity) => (
+                              <div key={commodity.commodityId} className="min-w-0">
+                                <div className="mb-1 flex min-w-0 items-baseline justify-between gap-3 text-xs">
+                                  <span className="min-w-0 break-words font-medium text-[#202B36] dark:text-[#F3F4F6]">
+                                    {commodity.name}
+                                  </span>
+                                  <span className="shrink-0 font-semibold tabular-nums text-[#64748B] dark:text-[#AAB5C2]">
+                                    {formatStockTonnes(commodity.availableQuantityKg)}
+                                  </span>
+                                </div>
+                                <div
+                                  className="h-1.5 overflow-hidden rounded-full bg-[#E5E9EF] dark:bg-[#374151]"
+                                  role="presentation"
+                                >
+                                  <div
+                                    className="h-full rounded-full bg-[#258DB1] transition-[width] duration-300 ease-out motion-reduce:transition-none dark:bg-[#38BDF8]"
+                                    style={{
+                                      width: `${(commodity.availableQuantityKg / maxQuantityKg) * 100}%`,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </section>
+
+                      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-1">
+                        <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2.5 dark:border-[#374151] dark:bg-[#182334]">
+                          <span className="flex min-w-0 items-center gap-2 text-[11px] font-semibold leading-4 text-[#64748B] dark:text-[#AAB5C2] sm:text-xs">
+                            <Users className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]" />
+                            <span>{t.warehouses.assignedEmployeesLabel}</span>
+                          </span>
+                          <span className="shrink-0 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                            {assignedEmployeeCount}
+                          </span>
+                        </div>
+                        <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2.5 dark:border-[#374151] dark:bg-[#182334]">
+                          <span className="flex min-w-0 items-center gap-2 text-[11px] font-semibold leading-4 text-[#64748B] dark:text-[#AAB5C2] sm:text-xs">
+                            <Package className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]" />
+                            <span>{t.warehouses.assignedCommoditiesLabel}</span>
+                          </span>
+                          <span className="shrink-0 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                            {assignedCommodityCount}
+                          </span>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2.5 dark:border-[#374151] dark:bg-[#182334]">
-                        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                          <Users className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]" />
-                          <span className="truncate">{t.warehouses.assignedEmployeesLabel}</span>
-                        </span>
-                        <span className="shrink-0 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                          {assignedEmployeeCount}
-                        </span>
-                      </div>
-                      <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2.5 dark:border-[#374151] dark:bg-[#182334]">
-                        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                          <Package className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]" />
-                          <span className="truncate">{t.warehouses.assignedCommoditiesLabel}</span>
-                        </span>
-                        <span className="shrink-0 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                          {assignedCommodityCount}
-                        </span>
-                      </div>
-                    </div>
-
-                    <span className="inline-flex items-center justify-end gap-2 text-xs font-bold text-[#15548A] transition-colors group-hover:text-[#258DB1] dark:text-[#38BDF8] dark:group-hover:text-sky-300 md:justify-self-end">
+                    <span className="inline-flex items-center gap-2 border-t border-[#E5E9EF]/80 pt-3 text-xs font-bold text-[#15548A] transition-colors group-hover:text-[#258DB1] dark:border-[#374151]/80 dark:text-[#38BDF8] dark:group-hover:text-sky-300">
                       <span>{t.warehouses.viewDetails}</span>
-                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
                     </span>
                   </Link>
 
                   {canManageWarehouses && (
                     <button
                       type="button"
-                      onClick={() => openEditForm(warehouse)}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openEditForm(warehouse);
+                      }}
                       aria-label={`${t.warehouses.editWarehouse} ${warehouse.name}`}
-                      className="absolute right-4 top-4 z-10 inline-flex items-center gap-1.5 rounded-lg border border-[#E5E9EF] bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-[#202B36] shadow-xs transition-colors hover:border-[#15548A] hover:text-[#15548A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#258DB1] dark:border-[#374151] dark:bg-[#1F2937]/95 dark:text-[#F3F4F6] dark:hover:border-[#38BDF8] dark:hover:text-[#38BDF8]"
+                      title={t.warehouses.editWarehouse}
+                      className="absolute right-3 top-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#E5E9EF] bg-white/95 text-[#202B36] shadow-xs transition-colors hover:border-[#15548A] hover:text-[#15548A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#258DB1] dark:border-[#374151] dark:bg-[#1F2937]/95 dark:text-[#F3F4F6] dark:hover:border-[#38BDF8] dark:hover:text-[#38BDF8]"
                     >
                       <Pencil className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">{t.warehouses.editWarehouse}</span>
                     </button>
                   )}
                 </article>

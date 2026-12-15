@@ -1279,9 +1279,12 @@ export async function getOwnerStockTransactions(
   return readStockSubmissionResponse(res, 'Failed to load stock transactions');
 }
 
-/** Fetch aggregated stock overview across accessible active warehouses. */
-export async function getStockOverview(): Promise<StockOverviewResponse> {
-  const res = await fetchWithAuth('/api/stock/overview', {
+/** Fetch aggregated stock overview across accessible warehouses. */
+export async function getStockOverview(
+  options: { includeInactive?: boolean } = {}
+): Promise<StockOverviewResponse> {
+  const query = options.includeInactive ? '?includeInactive=true' : '';
+  const res = await fetchWithAuth(`/api/stock/overview${query}`, {
     method: 'GET',
   });
   return readStockSubmissionResponse(res, 'Failed to load stock overview');

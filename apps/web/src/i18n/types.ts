@@ -158,6 +158,9 @@ export interface TranslationSchema {
     onlyOwnerAdminNote: string;
     editWarehouse: string;
     viewDetails: string;
+    stockDistributionLabel: string;
+    noCurrentStock: string;
+    stockOverviewError: string;
     editFormTitle: string;
     editFormSubtitle: string;
     saveChanges: string;
@@ -437,12 +440,14 @@ export interface TranslationSchema {
   warehouseHistory: {
     title: string;
     description: string;
+    activeFilters: string;
     commodityFilter: string;
     employeeFilter: string;
     supplierFilter: string;
     customerFilter: string;
     fromDate: string;
     toDate: string;
+    dateRange: string;
     allCommodities: string;
     allEmployees: string;
     allDirections: string;

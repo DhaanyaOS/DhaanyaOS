@@ -5,7 +5,8 @@ import { formatStockTonnes } from '../features/employees/useEmployeeWorkspace';
 interface WarehouseStockDonutProps {
   storedKg: number;
   totalCapacityKg: number | null | undefined;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
+  showStatistics?: boolean;
 }
 
 /**
@@ -17,6 +18,7 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
   storedKg,
   totalCapacityKg,
   size = 'md',
+  showStatistics = true,
 }) => {
   const { t } = useTranslation();
 
@@ -31,14 +33,20 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
   const roundedPct = Math.round(rawPct * 10) / 10;
   const displayPct = Number.isInteger(roundedPct) ? `${roundedPct}%` : `${roundedPct.toFixed(1)}%`;
 
-  const svgSize = size === 'sm' ? 88 : 104;
-  const strokeWidth = size === 'sm' ? 11 : 12;
+  const svgSize = size === 'sm' ? 88 : size === 'lg' ? 144 : 104;
+  const strokeWidth = size === 'sm' ? 11 : size === 'lg' ? 14 : 12;
   const radius = 40;
   const circumference = 2 * Math.PI * radius;
   const storedLength = (clampedPct / 100) * circumference;
 
   return (
-    <div className="p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] flex items-center gap-4">
+    <div
+      className={
+        showStatistics
+          ? 'p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] flex items-center gap-4'
+          : 'flex items-center justify-center'
+      }
+    >
       <div className="relative shrink-0 flex items-center justify-center" style={{ width: svgSize, height: svgSize }}>
         <svg
           width={svgSize}
@@ -77,6 +85,8 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
           <span
             className={`${
               size === 'sm' ? 'text-sm' : 'text-base'
+            } ${
+              size === 'sm' ? 'text-sm' : size === 'lg' ? 'text-lg' : 'text-base'
             } font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8] leading-none`}
           >
             {displayPct}
@@ -84,36 +94,38 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 min-w-0 space-y-1.5 text-xs">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[#64748B] dark:text-[#AAB5C2]">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#15548A] dark:bg-[#38BDF8] shrink-0" />
-            <span>{t.warehouses.storedLabel}</span>
-          </span>
-          <span className="font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6] truncate">
-            {formatStockTonnes(safeStored)}
-          </span>
-        </div>
+      {showStatistics && (
+        <div className="flex-1 min-w-0 space-y-1.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[#64748B] dark:text-[#AAB5C2]">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#15548A] dark:bg-[#38BDF8] shrink-0" />
+              <span>{t.warehouses.storedLabel}</span>
+            </span>
+            <span className="font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6] truncate">
+              {formatStockTonnes(safeStored)}
+            </span>
+          </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[#64748B] dark:text-[#AAB5C2]">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#F4B51B] shrink-0" />
-            <span>{t.warehouses.emptyLabel}</span>
-          </span>
-          <span className="font-bold tabular-nums text-amber-700 dark:text-[#F4B51B] truncate">
-            {formatStockTonnes(emptyKg)}
-          </span>
-        </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[#64748B] dark:text-[#AAB5C2]">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#F4B51B] shrink-0" />
+              <span>{t.warehouses.emptyLabel}</span>
+            </span>
+            <span className="font-bold tabular-nums text-amber-700 dark:text-[#F4B51B] truncate">
+              {formatStockTonnes(emptyKg)}
+            </span>
+          </div>
 
-        <div className="pt-1 border-t border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-            {t.warehouses.totalCapacityLabel}
-          </span>
-          <span className="text-[11px] font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6] truncate">
-            {formatStockTonnes(totalCapacityKg)}
-          </span>
+          <div className="pt-1 border-t border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+              {t.warehouses.totalCapacityLabel}
+            </span>
+            <span className="text-[11px] font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6] truncate">
+              {formatStockTonnes(totalCapacityKg)}
+            </span>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

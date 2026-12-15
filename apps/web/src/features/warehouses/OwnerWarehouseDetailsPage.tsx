@@ -10,6 +10,7 @@ import {
   FileText,
   MapPin,
   Package,
+  Pencil,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
@@ -18,6 +19,8 @@ import {
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
+import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
+import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { ROUTES } from '../../lib/routes';
 import {
@@ -193,7 +196,16 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
         const objectUrl = window.URL.createObjectURL(blob);
         const anchor = document.createElement('a');
         anchor.href = objectUrl;
-        anchor.download = `${warehouse.warehouseCode}-stock-history.${format}`;
+        const safeWarehouseName =
+          `${warehouse.name}-${warehouse.warehouseCode}`
+            .trim()
+            .replace(/[\u0000-\u001f\\/:*?"<>|]+/g, '-')
+            .replace(/\s+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, 60) || 'warehouse';
+        anchor.download = `${safeWarehouseName}-stock-history-${new Date()
+          .toISOString()
+          .slice(0, 10)}.${format}`;
         document.body.appendChild(anchor);
         anchor.click();
         anchor.remove();
@@ -212,9 +224,10 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
   );
 
   const assignedEmployees = warehouse?.assignedEmployees || [];
-  const stockByCommodity = new Map(
-    (stockDetail?.commodities || []).map((commodity) => [commodity.commodityId, commodity])
+  const currentStockCommodities = (stockDetail?.commodities || []).filter(
+    (commodity) => commodity.availableQuantityKg > 0
   );
+  const largestStockQuantityKg = currentStockCommodities[0]?.availableQuantityKg || 0;
   const locationParts = [warehouse?.city, warehouse?.state].filter(Boolean);
   const locationText =
     locationParts.length > 0 ? locationParts.join(', ') : t.warehouses.noLocation;
@@ -225,6 +238,61 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
   const visibleActors = actors.filter(
     (actor) => actor.actorRole === 'EMPLOYEE' || actor.actorRole === 'OWNER_ADMIN'
   );
+  const activeFilterLabels: string[] = [];
+  if (filters.commodityId) {
+    const commodityName =
+      assignedCommodities.find((commodity) => commodity.commodityId === filters.commodityId)?.name ||
+      t.warehouseHistory.allCommodities;
+    activeFilterLabels.push(`${t.warehouseHistory.commodityFilter}: ${commodityName}`);
+  }
+  if (filters.employeeId) {
+    const actorName =
+      visibleActors.find((actor) => actor.actorUserId === filters.employeeId)?.actorName ||
+      t.warehouseHistory.allEmployees;
+    activeFilterLabels.push(`${t.warehouseHistory.employeeFilter}: ${actorName}`);
+  }
+  if (filters.direction) {
+    activeFilterLabels.push(
+      `${t.stockApprovals.transactionTypeFilter}: ${
+        filters.direction === 'INWARD' ? t.stockApprovals.inward : t.stockApprovals.outward
+      }`
+    );
+  }
+  if (filters.fromDate) {
+    activeFilterLabels.push(`${t.warehouseHistory.fromDate}: ${filters.fromDate}`);
+  }
+  if (filters.toDate) {
+    activeFilterLabels.push(`${t.warehouseHistory.toDate}: ${filters.toDate}`);
+  }
+  if (filters.supplier) {
+    activeFilterLabels.push(`${t.warehouseHistory.supplierFilter}: ${filters.supplier}`);
+  }
+  if (filters.customer) {
+    activeFilterLabels.push(`${t.warehouseHistory.customerFilter}: ${filters.customer}`);
+  }
+  const commodityFilterOptions: FloatingSelectOption[] = [
+    { value: '', label: t.warehouseHistory.allCommodities },
+    ...assignedCommodities.map((commodity) => ({
+      value: commodity.commodityId,
+      label: commodity.name,
+    })),
+  ];
+  const employeeFilterOptions: FloatingSelectOption[] = [
+    { value: '', label: t.warehouseHistory.allEmployees },
+    ...visibleActors.map((actor) => ({
+      value: actor.actorUserId,
+      label: `${actor.actorName} · ${
+        actor.actorRole === 'EMPLOYEE'
+          ? t.warehouseHistory.employeeRole
+          : t.warehouseHistory.ownerAdminRole
+      }`,
+    })),
+  ];
+  const movementFilterOptions: FloatingSelectOption[] = [
+    { value: '', label: t.warehouseHistory.allDirections },
+    { value: 'INWARD', label: t.stockApprovals.inward },
+    { value: 'OUTWARD', label: t.stockApprovals.outward },
+  ];
 
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role}>
@@ -232,7 +300,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <PageHeader
             icon={<WarehouseIcon className="h-6 w-6 text-[#15548A] dark:text-[#38BDF8]" />}
-            title={warehouse?.name || t.employeePortal.warehouseStockDetailsTitle}
+            title={t.employeePortal.warehouseStockDetailsTitle}
             subtitle={t.employeePortal.warehouseStockDetailsSubtitle}
           />
           <Link
@@ -268,150 +336,235 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
         ) : (
           <>
             <section className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0 space-y-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md border border-[#E5E9EF] bg-[#F7F8F7] px-2.5 py-1 font-mono text-xs font-bold text-[#15548A] dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8]">
-                      {warehouse.warehouseCode}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200/70 bg-amber-50/70 px-2.5 py-1 text-xs font-medium text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
-                      <Package className="h-3.5 w-3.5 text-[#F4B51B]" />
-                      {warehouse.storageFocus || t.warehouses.generalStorage}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
-                      <MapPin className="h-3.5 w-3.5 text-[#258DB1]" />
-                      {locationText}
-                    </span>
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+                <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h1 className="break-words text-xl font-extrabold tracking-tight text-[#202B36] dark:text-[#F3F4F6] sm:text-2xl">
+                        {warehouse.name}
+                      </h1>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span className="rounded-md border border-[#E5E9EF] bg-[#F7F8F7] px-2.5 py-1 font-mono text-xs font-bold text-[#15548A] dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8]">
+                          {warehouse.warehouseCode}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                            warehouse.status.toUpperCase() === 'ACTIVE'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                              : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {warehouse.status.toUpperCase() === 'ACTIVE'
+                            ? t.warehouses.statusActive
+                            : t.warehouses.statusInactive}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                          <MapPin className="h-3.5 w-3.5 text-[#258DB1]" />
+                          {locationText}
+                        </span>
+                        {warehouse.storageFocus && (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                            <Package className="h-3.5 w-3.5 text-[#258DB1]" />
+                            {warehouse.storageFocus}
+                          </span>
+                        )}
+                      </div>
+                      {warehouse.address && (
+                        <p className="mt-2 max-w-3xl text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                          {warehouse.address}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(ROUTES.OWNER.WAREHOUSES, {
+                          state: { editWarehouseId: warehouse.id },
+                        })
+                      }
+                      aria-label={`${t.warehouses.editWarehouse} ${warehouse.name}`}
+                      title={t.warehouses.editWarehouse}
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E5E9EF] bg-white text-[#202B36] transition-colors hover:border-[#15548A] hover:text-[#15548A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6] dark:hover:border-[#38BDF8] dark:hover:text-[#38BDF8]"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
                   </div>
-                  <h1 className="text-xl font-extrabold tracking-tight text-[#202B36] dark:text-[#F3F4F6] sm:text-2xl">
-                    {warehouse.name}
-                  </h1>
-                  {warehouse.address && (
-                    <p className="max-w-3xl text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                      {warehouse.address}
-                    </p>
-                  )}
-                </div>
-                <div className="grid min-w-[13rem] grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] p-3 dark:border-[#374151] dark:bg-[#182334]">
-                    <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                      {t.warehouses.assignedEmployeesLabel}
-                    </p>
-                    <p className="mt-1 flex items-center gap-2 text-xl font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                      <Users className="h-4 w-4 text-[#15548A] dark:text-[#38BDF8]" />
-                      {warehouse.assignedEmployeeCount ?? assignedEmployees.length}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] p-3 dark:border-[#374151] dark:bg-[#182334]">
-                    <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                      {t.warehouses.assignedCommoditiesLabel}
-                    </p>
-                    <p className="mt-1 flex items-center gap-2 text-xl font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                      <Package className="h-4 w-4 text-[#15548A] dark:text-[#38BDF8]" />
-                      {assignedCommodities.length}
-                    </p>
-                  </div>
-                </div>
-              </div>
 
-              <div className="mt-5 grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-5 dark:border-[#374151] sm:grid-cols-3">
-                <div>
-                  <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.employeeWarehouse.metricTotalStock}
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                    {formatStockTonnes(stockDetail.totals.totalStockKg)}
-                  </p>
+                  <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#374151] sm:grid-cols-2">
+                    <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] p-3 dark:border-[#374151] dark:bg-[#182334]">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          <Users className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]" />
+                          <span>{t.warehouses.assignedEmployeesLabel}</span>
+                        </span>
+                        <span className="shrink-0 text-lg font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                          {warehouse.assignedEmployeeCount ?? assignedEmployees.length}
+                        </span>
+                      </div>
+                      {assignedEmployees.length === 0 ? (
+                        <p className="mt-2 border-t border-[#E5E9EF] pt-2 text-xs text-[#64748B] dark:border-[#374151] dark:text-[#AAB5C2]">
+                          {t.warehouses.noEmployeesAssigned}
+                        </p>
+                      ) : (
+                        <ul className="mt-2 space-y-1.5 border-t border-[#E5E9EF] pt-2 dark:border-[#374151]">
+                          {assignedEmployees.map((employee) => (
+                            <li
+                              key={employee.userId}
+                              className="flex items-baseline justify-between gap-2 text-xs"
+                            >
+                              <span className="min-w-0 break-words font-medium text-[#202B36] dark:text-[#F3F4F6]">
+                                {employee.fullName}
+                              </span>
+                              {employee.employeeCode && (
+                                <span className="shrink-0 font-mono text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                                  {employee.employeeCode}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] p-3 dark:border-[#374151] dark:bg-[#182334]">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          <Package className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]" />
+                          <span>{t.warehouses.assignedCommoditiesLabel}</span>
+                        </span>
+                        <span className="shrink-0 text-lg font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                          {assignedCommodities.length}
+                        </span>
+                      </div>
+                      {assignedCommodities.length === 0 ? (
+                        <p className="mt-2 border-t border-[#E5E9EF] pt-2 text-xs text-[#64748B] dark:border-[#374151] dark:text-[#AAB5C2]">
+                          {t.warehouses.noCommoditiesAssigned}
+                        </p>
+                      ) : (
+                        <ul className="mt-2 space-y-1.5 border-t border-[#E5E9EF] pt-2 dark:border-[#374151]">
+                          {assignedCommodities.map((commodity) => (
+                            <li
+                              key={commodity.commodityId}
+                              className="flex items-baseline justify-between gap-2 text-xs"
+                            >
+                              <span className="min-w-0 break-words font-medium text-[#202B36] dark:text-[#F3F4F6]">
+                                {commodity.name}
+                              </span>
+                              {!commodity.isActive && (
+                                <span className="shrink-0 rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                                  {t.warehouses.inactiveCommodityTag}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.employeePortal.totalCapacityLabel}
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                    {warehouse.totalCapacityKg === null
-                      ? t.stockApprovals.notProvided
-                      : formatStockTonnes(warehouse.totalCapacityKg)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.employeePortal.emptyCapacityLabel}
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B]">
-                    {stockDetail.totals.emptyCapacityKg === null
-                      ? t.stockApprovals.notProvided
-                      : formatStockTonnes(stockDetail.totals.emptyCapacityKg)}
-                  </p>
+
+                <div className="border-t border-[#E5E9EF] pt-5 dark:border-[#374151] lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                  <h2 className="mb-4 text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                    {t.warehouses.capacityTitle}
+                  </h2>
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
+                    <div className="flex flex-col items-center gap-3">
+                      {stockDetail.totals.totalCapacityKg === null ||
+                      stockDetail.totals.totalCapacityKg <= 0 ? (
+                        <p className="py-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                          {t.stockApprovals.notProvided}
+                        </p>
+                      ) : (
+                        <WarehouseStockDonut
+                          storedKg={stockDetail.totals.totalStockKg}
+                          totalCapacityKg={stockDetail.totals.totalCapacityKg}
+                          showStatistics={false}
+                          size="lg"
+                        />
+                      )}
+                      {stockDetail.totals.totalCapacityKg !== null &&
+                        stockDetail.totals.totalCapacityKg > 0 && (
+                          <div className="flex flex-col gap-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="h-2.5 w-2.5 rounded-full bg-[#15548A] dark:bg-[#38BDF8]" />
+                              {t.warehouses.storedLabel}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="h-2.5 w-2.5 rounded-full bg-[#F4B51B]" />
+                              {t.warehouses.emptyLabel}
+                            </span>
+                          </div>
+                        )}
+                    </div>
+                    <div className="min-w-0 w-full max-w-[15rem] justify-self-end space-y-2">
+                      <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
+                        <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          {t.employeeWarehouse.metricTotalStock}
+                        </p>
+                        <p className="mt-0.5 text-base font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                          {formatStockTonnes(stockDetail.totals.totalStockKg)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
+                        <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          {t.employeePortal.totalCapacityLabel}
+                        </p>
+                        <p className="mt-0.5 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                          {stockDetail.totals.totalCapacityKg === null
+                            ? t.stockApprovals.notProvided
+                            : formatStockTonnes(stockDetail.totals.totalCapacityKg)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
+                        <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          {t.employeePortal.emptyCapacityLabel}
+                        </p>
+                        <p className="mt-0.5 text-base font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B]">
+                          {stockDetail.totals.emptyCapacityKg === null
+                            ? t.stockApprovals.notProvided
+                            : formatStockTonnes(stockDetail.totals.emptyCapacityKg)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </section>
 
-            <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <article className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937]">
-                <header className="mb-4 flex items-center gap-2.5">
-                  <Users className="h-5 w-5 text-[#15548A] dark:text-[#38BDF8]" />
-                  <h2 className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                    {t.warehouses.assignedEmployeesLabel}
-                  </h2>
-                </header>
-                {assignedEmployees.length === 0 ? (
-                  <p className="text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.warehouses.noEmployeesAssigned}
-                  </p>
-                ) : (
-                  <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {assignedEmployees.map((employee) => (
-                      <li
-                        key={employee.userId}
-                        className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2.5 dark:border-[#374151] dark:bg-[#182334]"
-                      >
-                        <span className="truncate text-sm font-semibold text-[#202B36] dark:text-[#F3F4F6]">
-                          {employee.fullName}
+            <section className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-6">
+              <header className="mb-4 flex items-center gap-2.5">
+                <Boxes className="h-5 w-5 text-[#15548A] dark:text-[#38BDF8]" />
+                <h2 className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                  {t.warehouses.stockDistributionLabel}
+                </h2>
+              </header>
+              {currentStockCommodities.length === 0 ? (
+                <p className="text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                  {t.warehouses.noCurrentStock}
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {currentStockCommodities.map((commodity) => (
+                    <div key={commodity.commodityId} className="min-w-0">
+                      <div className="mb-1.5 flex min-w-0 items-baseline justify-between gap-3 text-sm">
+                        <span className="min-w-0 break-words font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                          {commodity.name}
                         </span>
-                        {employee.employeeCode && (
-                          <span className="shrink-0 font-mono text-xs font-bold text-[#15548A] dark:text-[#38BDF8]">
-                            {employee.employeeCode}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </article>
-
-              <article className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937]">
-                <header className="mb-4 flex items-center gap-2.5">
-                  <Boxes className="h-5 w-5 text-[#15548A] dark:text-[#38BDF8]" />
-                  <h2 className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                    {t.employeePortal.liveBalancesTitle}
-                  </h2>
-                </header>
-                {assignedCommodities.length === 0 ? (
-                  <p className="text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.warehouses.noCommoditiesAssigned}
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
-                    {assignedCommodities.map((commodity) => {
-                      const balance = stockByCommodity.get(commodity.commodityId);
-                      return (
-                        <li
-                          key={commodity.commodityId}
-                          className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                        >
-                          <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#202B36] dark:text-[#F3F4F6]">
-                            <Package className="h-4 w-4 shrink-0 text-[#258DB1]" />
-                            <span className="truncate">{commodity.name}</span>
-                          </span>
-                          <span className="shrink-0 text-sm font-bold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                            {formatStockTonnes(balance?.availableQuantityKg || 0)}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </article>
+                        <span className="shrink-0 font-bold tabular-nums text-[#64748B] dark:text-[#AAB5C2]">
+                          {formatStockTonnes(commodity.availableQuantityKg)}
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-[#E5E9EF] dark:bg-[#374151]">
+                        <div
+                          className="h-full rounded-full bg-[#258DB1] transition-[width] duration-300 ease-out motion-reduce:transition-none dark:bg-[#38BDF8]"
+                          style={{
+                            width: `${(commodity.availableQuantityKg / largestStockQuantityKg) * 100}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
 
             <section className="space-y-4 rounded-2xl border border-[#D7DEE7] bg-white p-4 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-5">
@@ -463,104 +616,121 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                 </p>
               )}
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                  {t.warehouseHistory.commodityFilter}
-                  <select
-                    value={filters.commodityId || ''}
-                    onChange={(event) => updateFilter('commodityId', event.target.value)}
-                    className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
-                  >
-                    <option value="">{t.warehouseHistory.allCommodities}</option>
-                    {assignedCommodities.map((commodity) => (
-                      <option key={commodity.commodityId} value={commodity.commodityId}>
-                        {commodity.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                  {t.warehouseHistory.employeeFilter}
-                  <select
-                    value={filters.employeeId || ''}
-                    onChange={(event) => updateFilter('employeeId', event.target.value)}
-                    className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
-                  >
-                    <option value="">{t.warehouseHistory.allEmployees}</option>
-                    {visibleActors.map((actor) => (
-                      <option key={actor.actorUserId} value={actor.actorUserId}>
-                        {actor.actorName} ·{' '}
-                        {actor.actorRole === 'EMPLOYEE'
-                          ? t.warehouseHistory.employeeRole
-                          : t.warehouseHistory.ownerAdminRole}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                  {t.stockApprovals.transactionTypeFilter}
-                  <select
-                    value={filters.direction || ''}
-                    onChange={(event) =>
-                      updateFilter('direction', event.target.value as 'INWARD' | 'OUTWARD' | '')
-                    }
-                    className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
-                  >
-                    <option value="">{t.warehouseHistory.allDirections}</option>
-                    <option value="INWARD">{t.stockApprovals.inward}</option>
-                    <option value="OUTWARD">{t.stockApprovals.outward}</option>
-                  </select>
-                </label>
-                <div className="flex items-end">
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    disabled={Object.values(filters).every((value) => !value)}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#D7DEE7] px-3 text-xs font-semibold text-[#475569] hover:border-[#15548A] disabled:opacity-40 dark:border-[#374151] dark:text-[#CBD5E1] dark:hover:border-[#38BDF8]"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    {t.warehouseHistory.clearFilters}
-                  </button>
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {t.warehouseHistory.commodityFilter}
+                    <FloatingSelect
+                      ariaLabel={t.warehouseHistory.commodityFilter}
+                      value={filters.commodityId || ''}
+                      onChange={(value) => updateFilter('commodityId', value)}
+                      options={commodityFilterOptions}
+                      triggerClassName="h-10 rounded-lg"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {t.warehouseHistory.employeeFilter}
+                    <FloatingSelect
+                      ariaLabel={t.warehouseHistory.employeeFilter}
+                      value={filters.employeeId || ''}
+                      onChange={(value) => updateFilter('employeeId', value)}
+                      options={employeeFilterOptions}
+                      triggerClassName="h-10 rounded-lg"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {t.stockApprovals.transactionTypeFilter}
+                    <FloatingSelect
+                      ariaLabel={t.stockApprovals.transactionTypeFilter}
+                      value={filters.direction || ''}
+                      onChange={(value) =>
+                        updateFilter('direction', value as 'INWARD' | 'OUTWARD' | '')
+                      }
+                      options={movementFilterOptions}
+                      triggerClassName="h-10 rounded-lg"
+                    />
+                  </label>
+                  <div className="flex items-end justify-end">
+                    <button
+                      type="button"
+                      onClick={clearFilters}
+                      disabled={Object.values(filters).every((value) => !value)}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#D7DEE7] px-3 text-xs font-semibold text-[#475569] hover:border-[#15548A] disabled:opacity-40 dark:border-[#374151] dark:text-[#CBD5E1] dark:hover:border-[#38BDF8]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      {t.warehouseHistory.clearFilters}
+                    </button>
+                  </div>
                 </div>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                  {t.warehouseHistory.fromDate}
-                  <input
-                    type="date"
-                    value={filters.fromDate || ''}
-                    onChange={(event) => updateFilter('fromDate', event.target.value)}
-                    className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                  {t.warehouseHistory.toDate}
-                  <input
-                    type="date"
-                    value={filters.toDate || ''}
-                    onChange={(event) => updateFilter('toDate', event.target.value)}
-                    className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                  {t.warehouseHistory.supplierFilter}
-                  <input
-                    type="search"
-                    maxLength={100}
-                    value={filters.supplier || ''}
-                    onChange={(event) => updateFilter('supplier', event.target.value)}
-                    className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                  {t.warehouseHistory.customerFilter}
-                  <input
-                    type="search"
-                    maxLength={100}
-                    value={filters.customer || ''}
-                    onChange={(event) => updateFilter('customer', event.target.value)}
-                    className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
-                  />
-                </label>
+                <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-3 dark:border-[#374151] sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="sm:col-span-2">
+                    <p className="mb-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                      {t.warehouseHistory.dateRange}
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label className="flex flex-col gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                        {t.warehouseHistory.fromDate}
+                        <input
+                          type="date"
+                          value={filters.fromDate || ''}
+                          onChange={(event) => updateFilter('fromDate', event.target.value)}
+                          className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                        {t.warehouseHistory.toDate}
+                        <input
+                          type="date"
+                          value={filters.toDate || ''}
+                          onChange={(event) => updateFilter('toDate', event.target.value)}
+                          className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-3 dark:border-[#374151] sm:grid-cols-2">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {t.warehouseHistory.supplierFilter}
+                    <input
+                      type="search"
+                      maxLength={100}
+                      value={filters.supplier || ''}
+                      onChange={(event) => updateFilter('supplier', event.target.value)}
+                      className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {t.warehouseHistory.customerFilter}
+                    <input
+                      type="search"
+                      maxLength={100}
+                      value={filters.customer || ''}
+                      onChange={(event) => updateFilter('customer', event.target.value)}
+                      className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                    />
+                  </label>
+                </div>
               </div>
+
+              {activeFilterLabels.length > 0 && (
+                <div
+                  aria-live="polite"
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                    {t.warehouseHistory.activeFilters}
+                  </span>
+                  {activeFilterLabels.map((label) => (
+                    <span
+                      key={label}
+                      className="max-w-full break-words rounded-full border border-[#D7DEE7] bg-[#F7F8F7] px-2.5 py-1 text-[11px] font-medium text-[#475569] dark:border-[#374151] dark:bg-[#182334] dark:text-[#CBD5E1]"
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               {isLoadingHistory ? (
                 <p role="status" className="py-5 text-sm text-[#64748B] dark:text-[#AAB5C2]">

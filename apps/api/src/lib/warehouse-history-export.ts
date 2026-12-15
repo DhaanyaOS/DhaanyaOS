@@ -1,5 +1,6 @@
 export interface WarehouseHistoryExportEntry {
   commodityName: string;
+  direction: 1 | -1;
   enteredQuantity: number;
   enteredUnit: string;
 }
@@ -20,51 +21,52 @@ export interface WarehouseHistoryExportTransaction {
 
 export const WAREHOUSE_HISTORY_EXPORT_HEADERS = [
   'Transaction Date',
-  'Document Number',
-  'Transaction',
-  'Employee',
-  'Supplier',
-  'Customer',
+  'Transaction Direction',
   'Commodity',
+  'Employee Name',
   'Quantity',
   'Unit',
+  'Supplier / Customer',
   'Vehicle Number',
 ];
 
 export function buildWarehouseHistoryExportRows(
   transactions: WarehouseHistoryExportTransaction[]
-): Array<Array<string | number>> {
+): Array<Array<string | number | Date>> {
   return transactions.flatMap((transaction) => {
-    let transactionLabel: string;
-    if (transaction.transactionType === 'OPENING') {
-      transactionLabel = 'Opening balance';
-    } else if (transaction.transactionType === 'REVERSAL') {
-      transactionLabel = transaction.reversalOfDocumentNumber
-        ? `Reversal of ${transaction.reversalOfDocumentNumber}`
-        : 'Reversal transaction';
-    } else {
-      transactionLabel =
-        transaction.status === 'REVERSED'
-          ? `${transaction.transactionType} — reversed original`
-          : transaction.transactionType;
-    }
-
-    const employeeLabel = `${transaction.actorName} (${
-      transaction.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner / Admin'
-    })`;
     const entries = transaction.entries.length > 0 ? transaction.entries : [null];
-    return entries.map((entry) => [
-      transaction.transactionDate,
-      transaction.documentNumber,
-      transactionLabel,
-      employeeLabel,
-      transaction.supplierName || '',
-      transaction.customerName || '',
-      entry?.commodityName || '',
-      entry?.enteredQuantity ?? '',
-      entry?.enteredUnit || '',
-      transaction.vehicleNumber || '',
-    ]);
+    return entries.map((entry) => {
+      let direction: string;
+      if (transaction.transactionType === 'OPENING') {
+        direction = 'Opening balance';
+      } else {
+        const movement =
+          entry?.direction === 1
+            ? 'Inward'
+            : entry?.direction === -1
+              ? 'Outward'
+              : transaction.transactionType === 'INWARD'
+                ? 'Inward'
+                : 'Outward';
+        direction =
+          transaction.transactionType === 'REVERSAL'
+            ? `${movement} (reversal)`
+            : transaction.status === 'REVERSED'
+              ? `${movement} (reversed)`
+              : movement;
+      }
+
+      return [
+        new Date(`${transaction.transactionDate}T00:00:00.000Z`),
+        direction,
+        entry?.commodityName || '',
+        transaction.actorName,
+        entry?.enteredQuantity ?? '',
+        entry?.enteredUnit || '',
+        transaction.supplierName || transaction.customerName || '',
+        transaction.vehicleNumber || '',
+      ];
+    });
   });
 }
 
@@ -76,12 +78,26 @@ export async function collectCompleteHistory<T>(
   ) => Promise<{ transactions: T[]; total: number }>,
   batchSize: number
 ): Promise<T[]> {
+  const results: T[] = [];
+  for await (const transaction of iterateCompleteHistory(fetchPage, batchSize)) {
+    results.push(transaction);
+  }
+  return results;
+}
+
+export async function* iterateCompleteHistory<T>(
+  fetchPage: (
+    offset: number,
+    limit: number,
+    createdBefore: string
+  ) => Promise<{ transactions: T[]; total: number }>,
+  batchSize: number
+): AsyncGenerator<T> {
   if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 100) {
     throw new Error('History export batch size must be from 1 to 100.');
   }
 
   const createdBefore = new Date().toISOString();
-  const results: T[] = [];
   let total: number | null = null;
   let offset = 0;
 
@@ -100,12 +116,13 @@ export async function collectCompleteHistory<T>(
     if (page.transactions.length > batchSize) {
       throw new Error('Warehouse transaction history returned more rows than requested.');
     }
-    results.push(...page.transactions);
+    for (const transaction of page.transactions) {
+      yield transaction;
+    }
     offset += page.transactions.length;
   }
 
-  if (results.length !== total) {
+  if (offset !== total) {
     throw new Error('Warehouse transaction export did not retrieve the complete matching dataset.');
   }
-  return results;
 }

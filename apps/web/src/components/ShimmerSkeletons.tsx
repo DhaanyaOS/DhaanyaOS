@@ -96,11 +96,14 @@ export const OwnerDashboardSkeleton: React.FC = () => (
 );
 
 /**
- * Warehouse cards 2-column grid skeleton matching WarehousesPage and EmployeeWarehousesPage.
+ * Warehouse card grid skeleton; supports owner and employee warehouse layouts.
  */
-export const WarehouseCardsSkeleton: React.FC<{ count?: number }> = ({ count = 4 }) => (
+export const WarehouseCardsSkeleton: React.FC<{
+  count?: number;
+  columns?: 'single' | 'double';
+}> = ({ count = 4, columns = 'double' }) => (
   <div
-    className="grid grid-cols-1 lg:grid-cols-2 gap-4"
+    className={`grid grid-cols-1 gap-4 ${columns === 'double' ? 'lg:grid-cols-2' : ''}`}
     role="status"
     aria-busy="true"
     aria-label="Loading warehouses"

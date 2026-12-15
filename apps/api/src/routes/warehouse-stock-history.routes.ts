@@ -12,7 +12,7 @@ import {
 import { warehouseHistoryQuerySchema } from '../lib/warehouse-history-validation.js';
 import {
   buildWarehouseHistoryExportRows,
-  collectCompleteHistory,
+  iterateCompleteHistory,
   WAREHOUSE_HISTORY_EXPORT_HEADERS,
 } from '../lib/warehouse-history-export.js';
 
@@ -262,27 +262,39 @@ async function fetchHistoryPage(
   };
 }
 
-async function fetchAllMatchingTransactions(
+async function resolveExportFilterLabels(
   userClient: ReturnType<typeof createUserSupabaseClient>,
   businessId: string,
-  warehouseId: string,
   filters: WarehouseHistoryFilters
-): Promise<WarehouseHistoryTransaction[]> {
-  return collectCompleteHistory(async (offset, limit, createdBefore) => {
-    const page = await fetchHistoryPage(
-      userClient,
-      businessId,
-      warehouseId,
-      filters,
-      limit,
-      offset,
-      createdBefore
-    );
-    return {
-      transactions: page.transactions,
-      total: page.pagination.total,
-    };
-  }, EXPORT_BATCH_SIZE);
+): Promise<string[]> {
+  const labels: string[] = [];
+
+  if (filters.commodityId) {
+    const { data, error } = await userClient
+      .from('business_commodities')
+      .select('name')
+      .eq('business_id', businessId)
+      .eq('id', filters.commodityId)
+      .maybeSingle();
+    if (error) {
+      throw new Error(error.message || 'Failed to resolve the commodity export filter.');
+    }
+    labels.push(`Commodity: ${data?.name || 'Selected commodity'}`);
+  }
+
+  if (filters.employeeId) {
+    const actorNames = await resolveActorNames(userClient, businessId, [filters.employeeId]);
+    labels.push(`Employee: ${actorNames.get(filters.employeeId) || 'Selected employee'}`);
+  }
+
+  if (filters.fromDate || filters.toDate) {
+    labels.push(`Date range: ${filters.fromDate || 'Any'} to ${filters.toDate || 'Any'}`);
+  }
+  if (filters.direction) labels.push(`Direction: ${filters.direction}`);
+  if (filters.supplier) labels.push(`Supplier: ${filters.supplier}`);
+  if (filters.customer) labels.push(`Customer: ${filters.customer}`);
+
+  return labels;
 }
 
 async function fetchHistoryActors(
@@ -322,17 +334,19 @@ async function fetchHistoryActors(
 
 async function exportExcel(
   res: Response,
-  transactions: WarehouseHistoryTransaction[],
-  warehouseName: string
+  fetchPage: (
+    offset: number,
+    limit: number,
+    createdBefore: string
+  ) => Promise<{ transactions: WarehouseHistoryTransaction[]; total: number }>,
+  warehouseName: string,
+  exportDate: string
 ): Promise<void> {
   res.setHeader(
     'Content-Type',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   );
-  res.setHeader(
-    'Content-Disposition',
-    `attachment; filename="${makeSafeFilename(warehouseName)}-stock-history.xlsx"`
-  );
+  setExportContentDisposition(res, warehouseName, exportDate, 'xlsx');
 
   const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
     stream: res,
@@ -341,23 +355,33 @@ async function exportExcel(
   });
   const worksheet = workbook.addWorksheet('Stock History');
   worksheet.columns = [
-    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[0], key: 'date', width: 18 },
-    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[1], key: 'document', width: 20 },
-    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[2], key: 'transaction', width: 30 },
+    {
+      header: WAREHOUSE_HISTORY_EXPORT_HEADERS[0],
+      key: 'date',
+      width: 18,
+      style: { numFmt: 'dd-mmm-yyyy' },
+    },
+    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[1], key: 'direction', width: 24 },
+    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[2], key: 'commodity', width: 26 },
     { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[3], key: 'employee', width: 28 },
-    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[4], key: 'supplier', width: 24 },
-    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[5], key: 'customer', width: 24 },
-    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[6], key: 'commodity', width: 26 },
-    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[7], key: 'quantity', width: 16 },
-    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[8], key: 'unit', width: 16 },
-    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[9], key: 'vehicle', width: 20 },
+    {
+      header: WAREHOUSE_HISTORY_EXPORT_HEADERS[4],
+      key: 'quantity',
+      width: 16,
+      style: { numFmt: '#,##0.###' },
+    },
+    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[5], key: 'unit', width: 16 },
+    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[6], key: 'party', width: 30 },
+    { header: WAREHOUSE_HISTORY_EXPORT_HEADERS[7], key: 'vehicle', width: 20 },
   ];
   worksheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   worksheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF15548A' } };
   worksheet.getRow(1).commit();
 
-  for (const values of buildWarehouseHistoryExportRows(transactions)) {
-    worksheet.addRow(values).commit();
+  for await (const transaction of iterateCompleteHistory(fetchPage, EXPORT_BATCH_SIZE)) {
+    for (const values of buildWarehouseHistoryExportRows([transaction])) {
+      worksheet.addRow(values).commit();
+    }
   }
 
   worksheet.commit();
@@ -366,13 +390,25 @@ async function exportExcel(
 
 async function exportPdf(
   res: Response,
-  transactions: WarehouseHistoryTransaction[],
-  warehouseName: string
+  fetchPage: (
+    offset: number,
+    limit: number,
+    createdBefore: string
+  ) => Promise<{ transactions: WarehouseHistoryTransaction[]; total: number }>,
+  warehouseName: string,
+  filterLabels: string[],
+  generatedAt: string,
+  exportDate: string
 ): Promise<void> {
-  const bodyRows: Array<Array<string>> = [
-    WAREHOUSE_HISTORY_EXPORT_HEADERS,
-    ...buildWarehouseHistoryExportRows(transactions).map((row) => row.map(String)),
-  ];
+  const bodyRows: Array<Array<string>> = [WAREHOUSE_HISTORY_EXPORT_HEADERS];
+  for await (const transaction of iterateCompleteHistory(fetchPage, EXPORT_BATCH_SIZE)) {
+    const rows = buildWarehouseHistoryExportRows([transaction]).map((row) =>
+      row.map((value, index) =>
+        index === 0 && value instanceof Date ? value.toISOString().slice(0, 10) : String(value)
+      )
+    );
+    bodyRows.push(...rows);
+  }
 
   const definition = {
     pageSize: 'A4',
@@ -383,9 +419,14 @@ async function exportPdf(
       { text: 'Warehouse Stock Transaction History', style: 'title' },
       { text: `Warehouse: ${warehouseName}`, style: 'subtitle' },
       {
+        text: `Filters: ${filterLabels.length > 0 ? filterLabels.join(' | ') : 'None'}`,
+        style: 'metadata',
+      },
+      { text: `Generated: ${generatedAt}`, style: 'metadata' },
+      {
         table: {
           headerRows: 1,
-          widths: [60, 74, 105, 85, 75, 75, 85, 54, 45, 70],
+          widths: [72, 94, 96, 112, 62, 58, 158, 82],
           body: bodyRows,
         },
         layout: 'lightHorizontalLines',
@@ -393,15 +434,13 @@ async function exportPdf(
     ],
     styles: {
       title: { fontSize: 13, bold: true, margin: [0, 0, 0, 5] },
-      subtitle: { fontSize: 8, color: '#64748B', margin: [0, 0, 0, 10] },
+      subtitle: { fontSize: 8, color: '#64748B', margin: [0, 0, 0, 4] },
+      metadata: { fontSize: 7, color: '#475569', margin: [0, 0, 0, 3] },
     },
   } satisfies Parameters<PdfPrinter['createPdfKitDocument']>[0];
 
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader(
-    'Content-Disposition',
-    `attachment; filename="${makeSafeFilename(warehouseName)}-stock-history.pdf"`
-  );
+  setExportContentDisposition(res, warehouseName, exportDate, 'pdf');
   const document = pdfPrinter.createPdfKitDocument(definition);
   document.on('error', (error: Error) => {
     console.error('[Warehouse History Route] PDF stream failed:', error);
@@ -418,6 +457,28 @@ function makeSafeFilename(value: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 60);
   return filename || 'warehouse';
+}
+
+function setExportContentDisposition(
+  res: Response,
+  warehouseName: string,
+  exportDate: string,
+  format: 'xlsx' | 'pdf'
+): void {
+  const filename = `${warehouseName
+    .trim()
+    .replace(/[\u0000-\u001f\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60) || 'warehouse'}-stock-history-${exportDate}.${format}`;
+  const asciiFallback = `${makeSafeFilename(warehouseName)}-stock-history-${exportDate}.${format}`;
+  const encodedFilename = encodeURIComponent(filename).replace(/[!'()*]/g, (character) => {
+    return `%${character.charCodeAt(0).toString(16).toUpperCase()}`;
+  });
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodedFilename}`
+  );
 }
 
 warehouseStockHistoryRouter.get(
@@ -497,16 +558,36 @@ warehouseStockHistoryRouter.get(
     }
 
     try {
-      const transactions = await fetchAllMatchingTransactions(
-        context.userClient,
-        context.businessId,
-        context.warehouseId,
-        parsedQuery.filters
-      );
+      const generatedAt = new Date().toISOString();
+      const exportDate = generatedAt.slice(0, 10);
+      const fetchPage = async (offset: number, limit: number, createdBefore: string) => {
+        const page = await fetchHistoryPage(
+          context.userClient,
+          context.businessId,
+          context.warehouseId,
+          parsedQuery.filters,
+          limit,
+          offset,
+          createdBefore
+        );
+        return { transactions: page.transactions, total: page.pagination.total };
+      };
       if (formatResult.data === 'xlsx') {
-        await exportExcel(res, transactions, context.warehouseName);
+        await exportExcel(res, fetchPage, context.warehouseName, exportDate);
       } else {
-        await exportPdf(res, transactions, context.warehouseName);
+        const filterLabels = await resolveExportFilterLabels(
+          context.userClient,
+          context.businessId,
+          parsedQuery.filters
+        );
+        await exportPdf(
+          res,
+          fetchPage,
+          context.warehouseName,
+          filterLabels,
+          generatedAt,
+          exportDate
+        );
       }
     } catch (error) {
       console.error('[Warehouse History Route] Export failed:', error);
