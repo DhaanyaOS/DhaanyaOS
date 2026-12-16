@@ -17,7 +17,7 @@ import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { WarehouseCardsSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { getStockOverview, WarehouseStockSummary } from '../../lib/api';
-import { formatStockTonnes, useEmployeeAccess } from './useEmployeeWorkspace';
+import { useEmployeeAccess } from './useEmployeeWorkspace';
 
 export const EmployeeWarehousesPage: React.FC = () => {
   const { t } = useTranslation();
@@ -183,22 +183,11 @@ export const EmployeeWarehousesPage: React.FC = () => {
                         {wh.name}
                       </h2>
 
-                      {wh.totalCapacityKg !== null && wh.totalCapacityKg > 0 ? (
-                        <WarehouseStockDonut
-                          storedKg={wh.totalStockKg}
-                          totalCapacityKg={wh.totalCapacityKg}
-                          size="sm"
-                        />
-                      ) : (
-                        <div className="p-3 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                            {portal.availableStockLabel}
-                          </span>
-                          <span className="text-sm font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                            {formatStockTonnes(wh.totalStockKg)}
-                          </span>
-                        </div>
-                      )}
+                      <WarehouseStockDonut
+                        storedKg={wh.totalStockKg}
+                        totalCapacityKg={wh.totalCapacityKg}
+                        size="sm"
+                      />
 
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 font-medium">
                         <Package className="w-3.5 h-3.5 text-[#F4B51B] shrink-0" />

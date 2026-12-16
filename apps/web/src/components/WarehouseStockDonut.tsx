@@ -4,6 +4,55 @@ import { useTranslation } from '../i18n/LanguageContext';
 import { getStockLevelColors } from '../lib/colorPalette';
 import { formatStockTonnes } from '../features/employees/useEmployeeWorkspace';
 
+const DEFAULT_EMPTY_CAPACITY_KG = 1000; // 1.000 T default when capacity is not set and stock is 0
+
+export interface EffectiveWarehouseCapacity {
+  hasExplicitCapacity: boolean;
+  storedKg: number;
+  totalCapacityKg: number;
+  emptyCapacityKg: number;
+  occupiedPercentage: number;
+}
+
+/**
+ * Resolves effective storage capacity for display:
+ * uses explicit capacity when set, otherwise dynamically mirrors current stock
+ * (100% full) or defaults to 1.000 T (0%) when empty.
+ */
+export function resolveEffectiveWarehouseCapacity(
+  storedKg: number,
+  configuredCapacityKg: number | null | undefined
+): EffectiveWarehouseCapacity {
+  const safeStored = Math.max(0, Number.isFinite(storedKg) ? storedKg : 0);
+  if (
+    configuredCapacityKg !== null &&
+    configuredCapacityKg !== undefined &&
+    configuredCapacityKg > 0
+  ) {
+    const emptyCapacityKg = Math.max(
+      0,
+      Math.round((configuredCapacityKg - safeStored) * 1000) / 1000
+    );
+    return {
+      hasExplicitCapacity: true,
+      storedKg: safeStored,
+      totalCapacityKg: configuredCapacityKg,
+      emptyCapacityKg,
+      occupiedPercentage: (safeStored / configuredCapacityKg) * 100,
+    };
+  }
+
+  const hasStock = safeStored > 0;
+  const dynamicCapacityKg = hasStock ? safeStored : DEFAULT_EMPTY_CAPACITY_KG;
+  return {
+    hasExplicitCapacity: false,
+    storedKg: safeStored,
+    totalCapacityKg: dynamicCapacityKg,
+    emptyCapacityKg: hasStock ? 0 : DEFAULT_EMPTY_CAPACITY_KG,
+    occupiedPercentage: hasStock ? 100 : 0,
+  };
+}
+
 interface WarehouseStockDonutProps {
   storedKg: number;
   totalCapacityKg: number | null | undefined;
@@ -14,7 +63,6 @@ interface WarehouseStockDonutProps {
 /**
  * DhaanyaOS-themed donut chart showing stored percentage in its hollow center
  * along with stored, empty, and total capacity figures.
- * Renders nothing when totalCapacityKg is absent or non-positive.
  */
 export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
   storedKg,
@@ -28,13 +76,11 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
   const rawGradientId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const gradientId = `stock-arc-${rawGradientId}`;
 
-  if (totalCapacityKg === null || totalCapacityKg === undefined || totalCapacityKg <= 0) {
-    return null;
-  }
-
-  const safeStored = Math.max(0, Number.isFinite(storedKg) ? storedKg : 0);
-  const emptyKg = Math.max(0, Math.round((totalCapacityKg - safeStored) * 1000) / 1000);
-  const rawPct = (safeStored / totalCapacityKg) * 100;
+  const effective = resolveEffectiveWarehouseCapacity(storedKg, totalCapacityKg);
+  const safeStored = effective.storedKg;
+  const effectiveCapacityKg = effective.totalCapacityKg;
+  const emptyKg = effective.emptyCapacityKg;
+  const rawPct = effective.occupiedPercentage;
   const clampedPct = Math.min(100, Math.max(0, rawPct));
   const roundedPct = Math.round(rawPct * 10) / 10;
   const displayPct = Number.isInteger(roundedPct) ? `${roundedPct}%` : `${roundedPct.toFixed(1)}%`;
@@ -144,7 +190,7 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
               {t.warehouses.totalCapacityLabel}
             </span>
             <span className="text-[11px] font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6] truncate">
-              {formatStockTonnes(totalCapacityKg)}
+              {formatStockTonnes(effectiveCapacityKg)}
             </span>
           </div>
         </div>

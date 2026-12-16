@@ -4,6 +4,7 @@ import {
   ArrowDownToLine,
   ArrowLeft,
   Boxes,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
@@ -22,7 +23,10 @@ import { PageHeader } from '../../components/PageHeader';
 import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
 import { FloatingCombobox } from '../../components/FloatingCombobox';
 import { FloatingDatePicker } from '../../components/FloatingDatePicker';
-import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
+import {
+  resolveEffectiveWarehouseCapacity,
+  WarehouseStockDonut,
+} from '../../components/WarehouseStockDonut';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { getStockLevelColors } from '../../lib/colorPalette';
@@ -44,6 +48,7 @@ import {
   getWarehouseStockHistory,
 } from '../../lib/api';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
+import { EditWarehouseModal } from './EditWarehouseModal';
 
 const EMPTY_FILTERS: WarehouseHistoryFilters = {};
 
@@ -97,6 +102,8 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [detailsReady, setDetailsReady] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editSuccessMessage, setEditSuccessMessage] = useState<string | null>(null);
   const historyRequestIdRef = useRef(0);
 
   useEffect(() => {
@@ -154,6 +161,18 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
       historyRequestIdRef.current += 1;
     };
   }, [navigate, t.employeeWarehouse.accessDeniedDesc, warehouseId]);
+
+  const refreshWarehouseAfterEdit = useCallback(async () => {
+    if (!warehouseId) return;
+    const [warehouseResult, stockResult, commodityResult] = await Promise.all([
+      getWarehouseById(warehouseId),
+      getWarehouseStockDetail(warehouseId),
+      getWarehouseCommodities(warehouseId),
+    ]);
+    setWarehouse(warehouseResult.warehouse);
+    setStockDetail(stockResult);
+    setAssignedCommodities(commodityResult.commodities);
+  }, [warehouseId]);
 
   useEffect(() => {
     if (!warehouseId || !detailsReady) return;
@@ -342,6 +361,16 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
           </div>
         ) : (
           <>
+            {editSuccessMessage && (
+              <div
+                role="status"
+                className="flex items-center gap-2 rounded-xl border border-[#2F9E44]/30 bg-[#EBFBEE] px-4 py-3 text-sm font-medium text-[#2F9E44] dark:border-[#34D399]/35 dark:bg-[#064E3B]/40 dark:text-[#6EE7B7]"
+              >
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{editSuccessMessage}</span>
+              </div>
+            )}
+
             <section className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-6">
               <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
                 <div className="min-w-0">
@@ -383,11 +412,10 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        navigate(ROUTES.OWNER.WAREHOUSES, {
-                          state: { editWarehouseId: warehouse.id },
-                        })
-                      }
+                      onClick={() => {
+                        setEditSuccessMessage(null);
+                        setIsEditModalOpen(true);
+                      }}
                       aria-label={`${t.warehouses.editWarehouse} ${warehouse.name}`}
                       title={t.warehouses.editWarehouse}
                       className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E5E9EF] bg-white text-[#202B36] transition-colors hover:border-[#15548A] hover:text-[#15548A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6] dark:hover:border-[#38BDF8] dark:hover:text-[#38BDF8]"
@@ -473,47 +501,37 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                     {t.warehouses.capacityTitle}
                   </h2>
                   {(() => {
-                    const hasCapacity =
-                      stockDetail.totals.totalCapacityKg !== null &&
-                      stockDetail.totals.totalCapacityKg > 0;
-                    const capacityPct = hasCapacity
-                      ? (stockDetail.totals.totalStockKg /
-                        (stockDetail.totals.totalCapacityKg as number)) *
-                      100
-                      : null;
-                    const capacityColors =
-                      capacityPct !== null ? getStockLevelColors(capacityPct, isDark) : null;
+                    const effectiveCapacity = resolveEffectiveWarehouseCapacity(
+                      stockDetail.totals.totalStockKg,
+                      stockDetail.totals.totalCapacityKg
+                    );
+                    const capacityColors = getStockLevelColors(
+                      effectiveCapacity.occupiedPercentage,
+                      isDark
+                    );
 
                     return (
                       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
                         <div className="flex flex-col items-center gap-3">
-                          {!hasCapacity ? (
-                            <p className="py-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                              {t.stockApprovals.notProvided}
-                            </p>
-                          ) : (
-                            <WarehouseStockDonut
-                              storedKg={stockDetail.totals.totalStockKg}
-                              totalCapacityKg={stockDetail.totals.totalCapacityKg}
-                              showStatistics={false}
-                              size="lg"
-                            />
-                          )}
-                          {hasCapacity && capacityColors && (
-                            <div className="flex flex-col gap-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
-                              <span className="inline-flex items-center gap-1.5">
-                                <span
-                                  className="h-2.5 w-2.5 rounded-full"
-                                  style={{ backgroundImage: capacityColors.cssGradient }}
-                                />
-                                {t.warehouses.storedLabel}
-                              </span>
-                              <span className="inline-flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-full bg-[#F4B51B]" />
-                                {t.warehouses.emptyLabel}
-                              </span>
-                            </div>
-                          )}
+                          <WarehouseStockDonut
+                            storedKg={stockDetail.totals.totalStockKg}
+                            totalCapacityKg={stockDetail.totals.totalCapacityKg}
+                            showStatistics={false}
+                            size="lg"
+                          />
+                          <div className="flex flex-col gap-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                            <span className="inline-flex items-center gap-1.5">
+                              <span
+                                className="h-2.5 w-2.5 rounded-full"
+                                style={{ backgroundImage: capacityColors.cssGradient }}
+                              />
+                              {t.warehouses.storedLabel}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="h-2.5 w-2.5 rounded-full bg-[#F4B51B]" />
+                              {t.warehouses.emptyLabel}
+                            </span>
+                          </div>
                         </div>
                         <div className="min-w-0 w-full max-w-[15rem] justify-self-end space-y-2">
                           <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
@@ -521,11 +539,10 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                               {t.employeeWarehouse.metricTotalStock}
                             </p>
                             <p
-                              className={`mt-0.5 text-base font-extrabold tabular-nums ${capacityColors ? '' : 'text-[#15548A] dark:text-[#38BDF8]'
-                                }`}
-                              style={capacityColors ? { color: capacityColors.accent } : undefined}
+                              className="mt-0.5 text-base font-extrabold tabular-nums"
+                              style={{ color: capacityColors.accent }}
                             >
-                              {formatStockTonnes(stockDetail.totals.totalStockKg)}
+                              {formatStockTonnes(effectiveCapacity.storedKg)}
                             </p>
                           </div>
                           <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
@@ -533,9 +550,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                               {t.employeePortal.totalCapacityLabel}
                             </p>
                             <p className="mt-0.5 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                              {stockDetail.totals.totalCapacityKg === null
-                                ? t.stockApprovals.notProvided
-                                : formatStockTonnes(stockDetail.totals.totalCapacityKg)}
+                              {formatStockTonnes(effectiveCapacity.totalCapacityKg)}
                             </p>
                           </div>
                           <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
@@ -543,9 +558,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                               {t.employeePortal.emptyCapacityLabel}
                             </p>
                             <p className="mt-0.5 text-base font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B]">
-                              {stockDetail.totals.emptyCapacityKg === null
-                                ? t.stockApprovals.notProvided
-                                : formatStockTonnes(stockDetail.totals.emptyCapacityKg)}
+                              {formatStockTonnes(effectiveCapacity.emptyCapacityKg)}
                             </p>
                           </div>
                         </div>
@@ -935,6 +948,18 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
           </>
         )}
       </div>
+
+      <EditWarehouseModal
+        warehouse={warehouse}
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        onPartialUpdate={refreshWarehouseAfterEdit}
+        onSaved={async (message) => {
+          setIsEditModalOpen(false);
+          setEditSuccessMessage(message);
+          await refreshWarehouseAfterEdit();
+        }}
+      />
     </WorkspaceLayout>
   );
 };

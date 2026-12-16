@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Warehouse as WarehouseIcon,
@@ -24,13 +23,11 @@ import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
 import { FloatingSelect } from '../../components/FloatingSelect';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
 import {
   WarehouseCardsSkeleton,
 } from '../../components/ShimmerSkeletons';
 import {
   CommodityMultiSelect,
-  PreselectedInactiveCommodity,
   InlineCreateCommodityResult,
 } from '../../components/CommodityMultiSelect';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
@@ -39,45 +36,20 @@ import {
   getWarehouses,
   getStockOverview,
   createWarehouse,
-  updateWarehouse,
   getCommodities,
   createCommodity,
-  getWarehouseCommodities,
   assignWarehouseCommodities,
-  removeWarehouseCommodity,
   BusinessData,
   Warehouse,
   BusinessCommodity,
   StockOverviewResponse,
 } from '../../lib/api';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
-
-type CapacityUnit = 'KG' | 'QUINTAL' | 'METRIC_TONNE';
-
-const CAPACITY_UNIT_FACTORS: Record<CapacityUnit, number> = {
-  KG: 1,
-  QUINTAL: 100,
-  METRIC_TONNE: 1000,
-};
-
-function parseCapacityInputToKg(
-  rawValue: string,
-  unit: CapacityUnit
-): { valid: boolean; capacityKg: number | null } {
-  const trimmed = rawValue.trim();
-  if (!trimmed) {
-    return { valid: true, capacityKg: null };
-  }
-  const numeric = Number(trimmed);
-  if (!Number.isFinite(numeric) || numeric <= 0) {
-    return { valid: false, capacityKg: null };
-  }
-  const normalizedKg = Math.round(numeric * CAPACITY_UNIT_FACTORS[unit] * 1000) / 1000;
-  if (!Number.isFinite(normalizedKg) || normalizedKg <= 0 || normalizedKg > 1_000_000_000) {
-    return { valid: false, capacityKg: null };
-  }
-  return { valid: true, capacityKg: normalizedKg };
-}
+import {
+  CapacityUnit,
+  EditWarehouseModal,
+  parseCapacityInputToKg,
+} from './EditWarehouseModal';
 
 interface WarehouseFormValues {
   name: string;
@@ -110,10 +82,9 @@ export const WarehousesPage: React.FC = () => {
   const [userRole, setUserRole] = useState<string>('OWNER');
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Shared Create / Edit form state
+  // Create form & floating Edit modal state
   const [showForm, setShowForm] = useState(false);
   const [editingWarehouse, setEditingWarehouse] = useState<Warehouse | null>(null);
-  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [values, setValues] = useState<WarehouseFormValues>({
     name: '',
     address: '',
@@ -130,12 +101,8 @@ export const WarehousesPage: React.FC = () => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [partialWarning, setPartialWarning] = useState<string | null>(null);
 
-  // Commodity assignment state inside Create / Edit form
+  // Commodity assignment state inside inline Create form
   const [availableCommodities, setAvailableCommodities] = useState<BusinessCommodity[]>([]);
-  const [preselectedInactiveCommodities, setPreselectedInactiveCommodities] = useState<
-    PreselectedInactiveCommodity[]
-  >([]);
-  const [initialAssignedCommodityIds, setInitialAssignedCommodityIds] = useState<string[]>([]);
   const [selectedCommodityIds, setSelectedCommodityIds] = useState<string[]>([]);
   const [isLoadingCommodities, setIsLoadingCommodities] = useState(false);
   const [commoditiesLoadError, setCommoditiesLoadError] = useState<string | null>(null);
@@ -234,46 +201,21 @@ export const WarehousesPage: React.FC = () => {
     }
   };
 
-  const loadFormCommodities = useCallback(
-    async (warehouseId?: string) => {
-      setIsLoadingCommodities(true);
-      setCommoditiesLoadError(null);
-      try {
-        if (warehouseId) {
-          const [activeRes, assignedRes] = await Promise.all([
-            getCommodities(undefined, { activeOnly: true }),
-            getWarehouseCommodities(warehouseId),
-          ]);
-          const activeList = (activeRes.commodities || []).filter((c) => c.isActive);
-          const assignedList = assignedRes.commodities || [];
-          const activeIdSet = new Set(activeList.map((c) => c.id));
-
-          const assignedIds = assignedList.map((c) => c.commodityId);
-          const inactiveAssigned = assignedList
-            .filter((c) => !c.isActive || !activeIdSet.has(c.commodityId))
-            .map((c) => ({ id: c.commodityId, name: c.name }));
-
-          setAvailableCommodities(activeList);
-          setPreselectedInactiveCommodities(inactiveAssigned);
-          setInitialAssignedCommodityIds(assignedIds);
-          setSelectedCommodityIds(assignedIds);
-        } else {
-          const activeRes = await getCommodities(undefined, { activeOnly: true });
-          const activeList = (activeRes.commodities || []).filter((c) => c.isActive);
-          setAvailableCommodities(activeList);
-          setPreselectedInactiveCommodities([]);
-          setInitialAssignedCommodityIds([]);
-        }
-      } catch (err) {
-        setCommoditiesLoadError(
-          err instanceof Error ? err.message : t.warehouses.loadCommoditiesError
-        );
-      } finally {
-        setIsLoadingCommodities(false);
-      }
-    },
-    [t.warehouses.loadCommoditiesError]
-  );
+  const loadFormCommodities = useCallback(async () => {
+    setIsLoadingCommodities(true);
+    setCommoditiesLoadError(null);
+    try {
+      const activeRes = await getCommodities(undefined, { activeOnly: true });
+      const activeList = (activeRes.commodities || []).filter((c) => c.isActive);
+      setAvailableCommodities(activeList);
+    } catch (err) {
+      setCommoditiesLoadError(
+        err instanceof Error ? err.message : t.warehouses.loadCommoditiesError
+      );
+    } finally {
+      setIsLoadingCommodities(false);
+    }
+  }, [t.warehouses.loadCommoditiesError]);
 
   const resetForm = useCallback(() => {
     setValues({
@@ -288,16 +230,13 @@ export const WarehousesPage: React.FC = () => {
     setTouchedName(false);
     setErrors({});
     setFormError(null);
-    setEditingWarehouse(null);
-    setConfirmSaveOpen(false);
     setAvailableCommodities([]);
-    setPreselectedInactiveCommodities([]);
-    setInitialAssignedCommodityIds([]);
     setSelectedCommodityIds([]);
     setCommoditiesLoadError(null);
   }, []);
 
   const openCreateForm = useCallback(() => {
+    setEditingWarehouse(null);
     resetForm();
     setSuccessMessage(null);
     setPartialWarning(null);
@@ -305,32 +244,16 @@ export const WarehousesPage: React.FC = () => {
     void loadFormCommodities();
   }, [loadFormCommodities, resetForm]);
 
-  const openEditForm = useCallback((warehouse: Warehouse) => {
-    setSuccessMessage(null);
-    setPartialWarning(null);
-    setFormError(null);
-    setErrors({});
-    setTouchedName(false);
-    setEditingWarehouse(warehouse);
-    setConfirmSaveOpen(false);
-    setValues({
-      name: warehouse.name || '',
-      address: warehouse.address || '',
-      city: warehouse.city || '',
-      state: warehouse.state || '',
-      storageFocus: warehouse.storageFocus || '',
-      totalCapacity:
-        warehouse.totalCapacityKg !== null && warehouse.totalCapacityKg !== undefined
-          ? String(warehouse.totalCapacityKg)
-          : '',
-      capacityUnit: 'KG',
-    });
-    setPreselectedInactiveCommodities([]);
-    setInitialAssignedCommodityIds([]);
-    setSelectedCommodityIds([]);
-    setShowForm(true);
-    void loadFormCommodities(warehouse.id);
-  }, [loadFormCommodities]);
+  const openEditForm = useCallback(
+    (warehouse: Warehouse) => {
+      resetForm();
+      setShowForm(false);
+      setSuccessMessage(null);
+      setPartialWarning(null);
+      setEditingWarehouse(warehouse);
+    },
+    [resetForm]
+  );
 
   useEffect(() => {
     const requestedWarehouseId = location.state?.editWarehouseId;
@@ -348,28 +271,6 @@ export const WarehousesPage: React.FC = () => {
     setShowForm(false);
   }, [resetForm]);
 
-  const isEditModalOpen = showForm && editingWarehouse !== null && canManageWarehouses;
-
-  useEffect(() => {
-    if (!isEditModalOpen) return;
-
-    const { body } = document;
-    const prevOverflow = body.style.overflow;
-    body.style.overflow = 'hidden';
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isSubmitting && !confirmSaveOpen) {
-        closeForm();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      body.style.overflow = prevOverflow;
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isEditModalOpen, isSubmitting, confirmSaveOpen, closeForm]);
-
   const refreshActiveCatalogue = useCallback(async (fallbackCommodity?: BusinessCommodity) => {
     try {
       const activeRes = await getCommodities(undefined, { activeOnly: true });
@@ -381,16 +282,6 @@ export const WarehousesPage: React.FC = () => {
           prev.some((c) => c.id === fallbackCommodity.id) ? prev : [...prev, fallbackCommodity]
         );
       }
-    }
-  }, []);
-
-  const syncWarehouseAssignmentsFromBackend = useCallback(async (warehouseId: string) => {
-    try {
-      const assignedRes = await getWarehouseCommodities(warehouseId);
-      const assignedList = assignedRes.commodities || [];
-      setInitialAssignedCommodityIds(assignedList.map((c) => c.commodityId));
-    } catch {
-      // Keep existing state if backend refresh fails
     }
   }, []);
 
@@ -423,163 +314,12 @@ export const WarehousesPage: React.FC = () => {
     }
 
     await refreshActiveCatalogue(created);
-
-    if (!editingWarehouse) {
-      setSelectedCommodityIds((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]));
-      return {
-        status: 'created',
-        message: t.warehouses.inlineCommodityCreatedSelected.replace('{name}', created.name),
-        createdCommodity: created,
-      };
-    }
-
-    try {
-      await assignWarehouseCommodities(editingWarehouse.id, [created.id]);
-      await syncWarehouseAssignmentsFromBackend(editingWarehouse.id);
-      setSelectedCommodityIds((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]));
-      return {
-        status: 'created',
-        message: t.warehouses.inlineCommodityCreatedAssigned.replace('{name}', created.name),
-        createdCommodity: created,
-      };
-    } catch {
-      await syncWarehouseAssignmentsFromBackend(editingWarehouse.id);
-      return {
-        status: 'assign_failed',
-        message: t.warehouses.inlineCommodityAssignFailedError.replace('{name}', created.name),
-        createdCommodity: created,
-      };
-    }
-  };
-
-  const handleRetryInlineAssignment = async (
-    commodity: BusinessCommodity
-  ): Promise<InlineCreateCommodityResult> => {
-    if (!editingWarehouse) {
-      return {
-        status: 'error',
-        message: t.auth.genericError,
-      };
-    }
-
-    try {
-      await assignWarehouseCommodities(editingWarehouse.id, [commodity.id]);
-      await syncWarehouseAssignmentsFromBackend(editingWarehouse.id);
-      setSelectedCommodityIds((prev) =>
-        prev.includes(commodity.id) ? prev : [...prev, commodity.id]
-      );
-      return {
-        status: 'created',
-        message: t.warehouses.inlineCommodityCreatedAssigned.replace('{name}', commodity.name),
-        createdCommodity: commodity,
-      };
-    } catch {
-      await syncWarehouseAssignmentsFromBackend(editingWarehouse.id);
-      return {
-        status: 'assign_failed',
-        message: t.warehouses.inlineCommodityAssignFailedError.replace('{name}', commodity.name),
-        createdCommodity: commodity,
-      };
-    }
-  };
-
-  const executeSave = async () => {
-    if (isSubmitting) return;
-    setIsSubmitting(true);
-
-    const capacityParsed = parseCapacityInputToKg(values.totalCapacity, values.capacityUnit);
-    const payload = {
-      name: values.name.trim(),
-      address: values.address.trim() || undefined,
-      city: values.city.trim() || undefined,
-      state: values.state.trim() || undefined,
-      storageFocus: values.storageFocus.trim() || undefined,
-      totalCapacityKg: capacityParsed.capacityKg,
+    setSelectedCommodityIds((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]));
+    return {
+      status: 'created',
+      message: t.warehouses.inlineCommodityCreatedSelected.replace('{name}', created.name),
+      createdCommodity: created,
     };
-
-    try {
-      if (editingWarehouse) {
-        await updateWarehouse(editingWarehouse.id, payload);
-
-        const initialSet = new Set(initialAssignedCommodityIds);
-        const selectedSet = new Set(selectedCommodityIds);
-        const activeIdSet = new Set(
-          availableCommodities.filter((c) => c.isActive).map((c) => c.id)
-        );
-
-        const toAdd = selectedCommodityIds.filter(
-          (id) => !initialSet.has(id) && activeIdSet.has(id)
-        );
-        const toRemove = initialAssignedCommodityIds.filter((id) => !selectedSet.has(id));
-
-        let hasAssignmentFailure = false;
-
-        if (toAdd.length > 0) {
-          try {
-            await assignWarehouseCommodities(editingWarehouse.id, toAdd);
-          } catch {
-            hasAssignmentFailure = true;
-          }
-        }
-
-        if (toRemove.length > 0) {
-          const removeResults = await Promise.allSettled(
-            toRemove.map((cid) => removeWarehouseCommodity(editingWarehouse.id, cid))
-          );
-          if (removeResults.some((r) => r.status === 'rejected')) {
-            hasAssignmentFailure = true;
-          }
-        }
-
-        if (hasAssignmentFailure) {
-          await loadData();
-          await loadFormCommodities(editingWarehouse.id);
-          setFormError(t.warehouses.updatePartialAssignmentError);
-          return;
-        }
-
-        setSuccessMessage(t.warehouses.updateSuccess);
-        closeForm();
-        await loadData();
-      } else {
-        const createdWarehouse = await createWarehouse(payload);
-        const activeIdSet = new Set(
-          availableCommodities.filter((c) => c.isActive).map((c) => c.id)
-        );
-        const toAssign = selectedCommodityIds.filter((id) => activeIdSet.has(id));
-
-        if (toAssign.length > 0 && createdWarehouse?.id) {
-          try {
-            await assignWarehouseCommodities(createdWarehouse.id, toAssign);
-            setSuccessMessage(t.warehouses.createSuccess);
-          } catch (assignErr) {
-            const detail = assignErr instanceof Error ? assignErr.message : '';
-            const baseMsg = t.warehouses.createPartialAssignmentError.replace(
-              '{name}',
-              createdWarehouse.name || payload.name
-            );
-            setPartialWarning(detail ? `${baseMsg} (${detail})` : baseMsg);
-          }
-        } else {
-          setSuccessMessage(t.warehouses.createSuccess);
-        }
-
-        closeForm();
-        await loadData();
-      }
-    } catch (err) {
-      const apiErr = err as Error & { code?: string; status?: number };
-      if (apiErr.code === 'DUPLICATE_WAREHOUSE_CODE' || apiErr.status === 409) {
-        setFormError(apiErr.message || t.warehouses.duplicateCodeError);
-      } else if (apiErr.code === 'FORBIDDEN' || apiErr.status === 403) {
-        setFormError(t.warehouses.permissionDenied);
-      } else {
-        setFormError(apiErr.message || t.auth.genericError);
-      }
-    } finally {
-      setConfirmSaveOpen(false);
-      setIsSubmitting(false);
-    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -596,12 +336,55 @@ export const WarehousesPage: React.FC = () => {
       return;
     }
 
-    if (editingWarehouse) {
-      setConfirmSaveOpen(true);
-      return;
-    }
+    setIsSubmitting(true);
 
-    await executeSave();
+    const capacityParsed = parseCapacityInputToKg(values.totalCapacity, values.capacityUnit);
+    const payload = {
+      name: values.name.trim(),
+      address: values.address.trim() || undefined,
+      city: values.city.trim() || undefined,
+      state: values.state.trim() || undefined,
+      storageFocus: values.storageFocus.trim() || undefined,
+      totalCapacityKg: capacityParsed.capacityKg,
+    };
+
+    try {
+      const createdWarehouse = await createWarehouse(payload);
+      const activeIdSet = new Set(
+        availableCommodities.filter((c) => c.isActive).map((c) => c.id)
+      );
+      const toAssign = selectedCommodityIds.filter((id) => activeIdSet.has(id));
+
+      if (toAssign.length > 0 && createdWarehouse?.id) {
+        try {
+          await assignWarehouseCommodities(createdWarehouse.id, toAssign);
+          setSuccessMessage(t.warehouses.createSuccess);
+        } catch (assignErr) {
+          const detail = assignErr instanceof Error ? assignErr.message : '';
+          const baseMsg = t.warehouses.createPartialAssignmentError.replace(
+            '{name}',
+            createdWarehouse.name || payload.name
+          );
+          setPartialWarning(detail ? `${baseMsg} (${detail})` : baseMsg);
+        }
+      } else {
+        setSuccessMessage(t.warehouses.createSuccess);
+      }
+
+      closeForm();
+      await loadData();
+    } catch (err) {
+      const apiErr = err as Error & { code?: string; status?: number };
+      if (apiErr.code === 'DUPLICATE_WAREHOUSE_CODE' || apiErr.status === 409) {
+        setFormError(apiErr.message || t.warehouses.duplicateCodeError);
+      } else if (apiErr.code === 'FORBIDDEN' || apiErr.status === 403) {
+        setFormError(t.warehouses.permissionDenied);
+      } else {
+        setFormError(apiErr.message || t.auth.genericError);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const totalCount = warehouses.length;
@@ -619,7 +402,7 @@ export const WarehousesPage: React.FC = () => {
     []
   );
 
-  const isCreateFormOpen = showForm && !editingWarehouse;
+  const isCreateFormOpen = showForm;
 
   const headerActions = useMemo(
     () => (
@@ -680,23 +463,10 @@ export const WarehousesPage: React.FC = () => {
 
   const renderWarehouseFormBody = () => (
     <>
-      {/* Read-only code badge (when editing) or auto-code notice (when creating) */}
-      {editingWarehouse ? (
-        <div className="mb-5 p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between gap-3">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]">
-            {t.warehouses.codeInputLabel}
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-xs font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
-            <Hash className="w-3.5 h-3.5" />
-            <span>{editingWarehouse.warehouseCode}</span>
-          </span>
-        </div>
-      ) : (
-        <div className="mb-5 p-3.5 rounded-xl bg-blue-50/70 dark:bg-sky-950/30 border border-blue-100 dark:border-sky-900/40 text-xs text-[#15548A] dark:text-sky-300 flex items-center gap-2.5">
-          <Info className="w-4 h-4 text-[#258DB1] shrink-0" />
-          <span>{t.warehouses.autoCodeNotice}</span>
-        </div>
-      )}
+      <div className="mb-5 p-3.5 rounded-xl bg-blue-50/70 dark:bg-sky-950/30 border border-blue-100 dark:border-sky-900/40 text-xs text-[#15548A] dark:text-sky-300 flex items-center gap-2.5">
+        <Info className="w-4 h-4 text-[#258DB1] shrink-0" />
+        <span>{t.warehouses.autoCodeNotice}</span>
+      </div>
 
       {formError && (
         <div
@@ -817,19 +587,16 @@ export const WarehousesPage: React.FC = () => {
 
         <CommodityMultiSelect
           availableCommodities={availableCommodities}
-          preselectedInactiveCommodities={preselectedInactiveCommodities}
+          preselectedInactiveCommodities={[]}
           selectedIds={selectedCommodityIds}
           onChange={setSelectedCommodityIds}
           isLoading={isLoadingCommodities}
           error={commoditiesLoadError}
-          onRetry={() => void loadFormCommodities(editingWarehouse?.id)}
+          onRetry={() => void loadFormCommodities()}
           disabled={isSubmitting}
           onNavigateToCatalogue={() => navigate(ROUTES.OWNER.COMMODITIES)}
           canCreateInline={canManageWarehouses}
           onCreateInlineCommodity={handleCreateInlineCommodity}
-          onRetryInlineAssignment={
-            editingWarehouse ? handleRetryInlineAssignment : undefined
-          }
         />
 
         <div className="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
@@ -843,21 +610,17 @@ export const WarehousesPage: React.FC = () => {
           </button>
           <button
             type="submit"
-            disabled={isSubmitting || (editingWarehouse !== null && isLoadingCommodities)}
+            disabled={isSubmitting}
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed group"
           >
             {isSubmitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>
-                  {editingWarehouse ? t.warehouses.savingChanges : t.warehouses.submitting}
-                </span>
+                <span>{t.warehouses.submitting}</span>
               </>
             ) : (
               <>
-                <span>
-                  {editingWarehouse ? t.warehouses.saveChanges : t.warehouses.submitButton}
-                </span>
+                <span>{t.warehouses.submitButton}</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
               </>
             )}
@@ -984,7 +747,7 @@ export const WarehousesPage: React.FC = () => {
                 {t.warehouses.emptyDesc}
               </p>
             </div>
-            {canManageWarehouses && !showForm && (
+            {canManageWarehouses && !isCreateFormOpen && (
               <button
                 type="button"
                 onClick={openCreateForm}
@@ -1178,94 +941,16 @@ export const WarehousesPage: React.FC = () => {
       </div>
 
       {/* Centered Floating Edit Warehouse Container (All Screen Sizes) */}
-      {isEditModalOpen &&
-        editingWarehouse &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px] overscroll-contain"
-            onClick={() => {
-              if (!isSubmitting && !confirmSaveOpen) closeForm();
-            }}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="edit-warehouse-modal-title"
-              onClick={(event) => event.stopPropagation()}
-              className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#38BDF8]/15"
-            >
-              <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E5E9EF] px-5 py-4 dark:border-[#374151] sm:px-6">
-                <div className="min-w-0">
-                  <div className="mb-1.5 h-1 w-7 rounded-full bg-[#F4B51B]" aria-hidden="true" />
-                  <h2
-                    id="edit-warehouse-modal-title"
-                    className="text-lg font-extrabold tracking-tight text-[#202B36] dark:text-[#F3F4F6] sm:text-xl"
-                  >
-                    {t.warehouses.editFormTitle}
-                  </h2>
-                  <p className="mt-1 text-xs text-[#64748B] dark:text-[#AAB5C2] sm:text-sm">
-                    {t.warehouses.editFormSubtitle}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={closeForm}
-                  aria-label={t.warehouses.cancelButton}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 dark:border-[#374151] dark:bg-[#182334] dark:text-[#AAB5C2] dark:hover:bg-[#374151] dark:hover:text-[#F3F4F6] dark:focus:ring-[#38BDF8]/30"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className="dashboard-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6">
-                {renderWarehouseFormBody()}
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
-
-      {/* Save Changes Confirmation Floating Dialog (All Screen Sizes) */}
-      <ConfirmDialog
-        isOpen={Boolean(editingWarehouse && confirmSaveOpen)}
-        title={t.warehouses.saveConfirmTitle}
-        detail={
-          editingWarehouse ? (
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151]">
-                  {editingWarehouse.warehouseCode}
-                </span>
-                <span>{values.name.trim() || editingWarehouse.name}</span>
-              </div>
-              <div className="text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
-                {[
-                  values.city.trim() || values.state.trim()
-                    ? [values.city.trim(), values.state.trim()].filter(Boolean).join(', ')
-                    : null,
-                  values.totalCapacity.trim()
-                    ? `${values.totalCapacity.trim()} ${values.capacityUnit}`
-                    : null,
-                  t.warehouses.selectedCommoditiesCount.replace(
-                    '{count}',
-                    String(selectedCommodityIds.length)
-                  ),
-                ]
-                  .filter(Boolean)
-                  .join(' • ')}
-              </div>
-            </div>
-          ) : undefined
-        }
-        message={t.warehouses.saveConfirmDesc}
-        confirmLabel={t.warehouses.saveChanges}
-        cancelLabel={t.warehouses.cancelButton}
-        isConfirming={isSubmitting}
-        onConfirm={() => void executeSave()}
-        onCancel={() => {
-          if (!isSubmitting) setConfirmSaveOpen(false);
+      <EditWarehouseModal
+        warehouse={editingWarehouse}
+        isOpen={Boolean(editingWarehouse && canManageWarehouses)}
+        canManageWarehouses={canManageWarehouses}
+        onClose={() => setEditingWarehouse(null)}
+        onPartialUpdate={loadData}
+        onSaved={async (message) => {
+          setEditingWarehouse(null);
+          setSuccessMessage(message);
+          await loadData();
         }}
       />
     </WorkspaceLayout>
