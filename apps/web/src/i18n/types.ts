@@ -599,6 +599,9 @@ export interface TranslationSchema {
     emptyList: string;
     pageSummary: string;
     noMatchingOption: string;
+    filtersButton: string;
+    filtersModalTitle: string;
+    applyFilters: string;
     statusLabels: {
       POSTED: string;
       APPROVED: string;

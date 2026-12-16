@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -9,6 +10,8 @@ import {
   Loader2,
   RefreshCw,
   RotateCcw,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
@@ -137,6 +140,8 @@ export const StockHistoryPage: React.FC = () => {
 
   const [filters, setFilters] = useState<UnifiedStockHistoryFilters>({});
   const [debouncedFilters, setDebouncedFilters] = useState<UnifiedStockHistoryFilters>({});
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [draftFilters, setDraftFilters] = useState<UnifiedStockHistoryFilters>({});
   const [offset, setOffset] = useState(0);
   const [entries, setEntries] = useState<UnifiedStockHistoryEntry[]>([]);
   const [total, setTotal] = useState(0);
@@ -338,10 +343,58 @@ export const StockHistoryPage: React.FC = () => {
     setOffset(0);
   };
 
-  const clearFilters = () => {
+  const clearFilters = useCallback(() => {
     setFilters({});
+    setDraftFilters({});
     setOffset(0);
-  };
+  }, []);
+
+  const openFilterModal = useCallback(() => {
+    setDraftFilters(filters);
+    setIsFilterModalOpen(true);
+  }, [filters]);
+
+  const closeFilterModal = useCallback(() => {
+    setIsFilterModalOpen(false);
+  }, []);
+
+  const applyDraftFilters = useCallback(() => {
+    setFilters(draftFilters);
+    setOffset(0);
+    setIsFilterModalOpen(false);
+  }, [draftFilters]);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 1024px)');
+    const handleViewport = (event: MediaQueryList | MediaQueryListEvent) => {
+      if (event.matches) {
+        setIsFilterModalOpen(false);
+      }
+    };
+    handleViewport(mediaQuery);
+    mediaQuery.addEventListener('change', handleViewport);
+    return () => mediaQuery.removeEventListener('change', handleViewport);
+  }, []);
+
+  useEffect(() => {
+    if (!isFilterModalOpen) return;
+
+    const { body } = document;
+    const prevOverflow = body.style.overflow;
+    body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsFilterModalOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isFilterModalOpen]);
 
   const handleExport = useCallback(
     async (format: 'xlsx' | 'pdf') => {
@@ -871,8 +924,63 @@ export const StockHistoryPage: React.FC = () => {
               </p>
             )}
 
-            {/* Filters Panel */}
-            <section className="space-y-4 rounded-2xl border border-[#D7DEE7] bg-white p-4 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-5">
+            {/* Compact Mobile/Medium Filter Controls (< lg) */}
+            {(() => {
+              const hasActiveFilters = Object.values(filters).some(Boolean);
+              return (
+                <div className="space-y-3 lg:hidden">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={openFilterModal}
+                      className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-xs font-bold shadow-2xs transition-colors ${
+                        hasActiveFilters
+                          ? 'border-[#15548A] bg-[#15548A]/10 text-[#15548A] dark:border-[#38BDF8] dark:bg-[#258DB1]/20 dark:text-[#38BDF8]'
+                          : 'border-[#CBD5E1] bg-white text-[#202B36] hover:border-[#15548A] dark:border-[#475569] dark:bg-[#1F2937] dark:text-[#F3F4F6] dark:hover:border-[#38BDF8]'
+                      }`}
+                    >
+                      <SlidersHorizontal className="h-4 w-4 shrink-0" />
+                      <span>{copy.filtersButton}</span>
+                      {activeFilterLabels.length > 0 && (
+                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#15548A] px-1.5 text-[10px] font-bold tabular-nums text-white dark:bg-[#258DB1]">
+                          {activeFilterLabels.length}
+                        </span>
+                      )}
+                    </button>
+
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        onClick={clearFilters}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#DC2626] bg-white px-3 text-xs font-semibold text-[#DC2626] shadow-2xs transition-colors hover:bg-[#DC2626]/12 dark:border-[#F87171] dark:bg-[#1F2937] dark:text-[#FB7185] dark:hover:bg-[#F87171]/16"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>{historyCopy.clearFilters}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {activeFilterLabels.length > 0 && (
+                    <div aria-live="polite" className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                        {historyCopy.activeFilters}
+                      </span>
+                      {activeFilterLabels.map((label) => (
+                        <span
+                          key={label}
+                          className="max-w-full break-words rounded-full border border-[#D7DEE7] bg-white px-2.5 py-1 text-[11px] font-medium text-[#475569] dark:border-[#374151] dark:bg-[#1F2937] dark:text-[#CBD5E1]"
+                        >
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Desktop Filters Panel (lg+) */}
+            <section className="hidden lg:block space-y-4 rounded-2xl border border-[#D7DEE7] bg-white p-4 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-5">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                 <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                   <span>{approvalsCopy.warehouseFilter}</span>
@@ -1051,11 +1159,10 @@ export const StockHistoryPage: React.FC = () => {
                         type="button"
                         onClick={clearFilters}
                         disabled={!hasActiveFilters}
-                        className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors lg:w-auto ${
-                          hasActiveFilters
-                            ? 'border-[#DC2626] text-[#DC2626] hover:bg-[#DC2626]/12 dark:border-[#F87171] dark:text-[#FB7185] dark:hover:bg-[#F87171]/16'
-                            : 'border-[#D7DEE7] text-[#475569] disabled:opacity-40 dark:border-[#374151] dark:text-[#CBD5E1]'
-                        }`}
+                        className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors lg:w-auto ${hasActiveFilters
+                          ? 'border-[#DC2626] text-[#DC2626] hover:bg-[#DC2626]/12 dark:border-[#F87171] dark:text-[#FB7185] dark:hover:bg-[#F87171]/16'
+                          : 'border-[#D7DEE7] text-[#475569] disabled:opacity-40 dark:border-[#374151] dark:text-[#CBD5E1]'
+                          }`}
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>{historyCopy.clearFilters}</span>
@@ -1242,6 +1349,277 @@ export const StockHistoryPage: React.FC = () => {
             >
               {detailContent}
             </FloatingDetailModal>
+
+            {/* Floating Filters Container for Medium & Small Screens (< lg) */}
+            {isFilterModalOpen &&
+              typeof document !== 'undefined' &&
+              createPortal(
+                <div
+                  className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px] overscroll-contain lg:hidden"
+                  onClick={closeFilterModal}
+                >
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="stock-history-filters-modal-title"
+                    onClick={(event) => event.stopPropagation()}
+                    className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#38BDF8]/15"
+                  >
+                    <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
+                      <div className="min-w-0 space-y-1">
+                        <div className="h-1 w-7 rounded-full bg-[#F4B51B]" aria-hidden="true" />
+                        <h2
+                          id="stock-history-filters-modal-title"
+                          className="truncate text-sm font-extrabold tracking-tight text-[#202B36] dark:text-[#F3F4F6]"
+                        >
+                          {copy.filtersModalTitle}
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={closeFilterModal}
+                        aria-label={t.workspace.closeMenu}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:border-[#374151] dark:bg-[#182334] dark:text-[#AAB5C2] dark:hover:bg-[#374151] dark:hover:text-[#F3F4F6]"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 pb-6 dashboard-scrollbar">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                          <span>{approvalsCopy.warehouseFilter}</span>
+                          <FloatingCombobox
+                            ariaLabel={approvalsCopy.warehouseFilter}
+                            value={draftFilters.warehouseId || ''}
+                            searchValue={draftFilters.warehouseSearch || ''}
+                            placeholder={approvalsCopy.allWarehouses}
+                            emptyMessage={copy.noMatchingOption}
+                            clearLabel={t.datePicker.clear}
+                            onSelectOption={(nextId) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                warehouseId: nextId || undefined,
+                                warehouseSearch: undefined,
+                              }))
+                            }
+                            onSearchChange={(text) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                warehouseId: undefined,
+                                warehouseSearch: text.trim() || undefined,
+                              }))
+                            }
+                            options={warehouseOptions}
+                            triggerClassName="h-10 rounded-lg"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                          <span>{historyCopy.commodityFilter}</span>
+                          <FloatingCombobox
+                            ariaLabel={historyCopy.commodityFilter}
+                            value={draftFilters.commodityId || ''}
+                            searchValue={draftFilters.commoditySearch || ''}
+                            placeholder={historyCopy.allCommodities}
+                            emptyMessage={copy.noMatchingOption}
+                            clearLabel={t.datePicker.clear}
+                            onSelectOption={(nextId) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                commodityId: nextId || undefined,
+                                commoditySearch: undefined,
+                              }))
+                            }
+                            onSearchChange={(text) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                commodityId: undefined,
+                                commoditySearch: text.trim() || undefined,
+                              }))
+                            }
+                            options={commodityOptions}
+                            triggerClassName="h-10 rounded-lg"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                          <span>{copy.enteredByFilter}</span>
+                          <FloatingCombobox
+                            ariaLabel={copy.enteredByFilter}
+                            value={draftFilters.actorUserId || ''}
+                            searchValue={draftFilters.actorSearch || ''}
+                            placeholder={copy.allActors}
+                            emptyMessage={copy.noMatchingOption}
+                            clearLabel={t.datePicker.clear}
+                            onSelectOption={(nextId) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                actorUserId: nextId || undefined,
+                                actorSearch: undefined,
+                              }))
+                            }
+                            onSearchChange={(text) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                actorUserId: undefined,
+                                actorSearch: text.trim() || undefined,
+                              }))
+                            }
+                            options={actorOptions}
+                            triggerClassName="h-10 rounded-lg"
+                          />
+                        </div>
+
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                          {copy.roleFilter}
+                          <FloatingSelect
+                            ariaLabel={copy.roleFilter}
+                            value={draftFilters.actorRole || ''}
+                            onChange={(value) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                actorRole: (value as UnifiedStockActorRole) || undefined,
+                              }))
+                            }
+                            options={roleOptions}
+                            triggerClassName="h-10 rounded-lg"
+                          />
+                        </label>
+
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                          {approvalsCopy.transactionTypeFilter}
+                          <FloatingSelect
+                            ariaLabel={approvalsCopy.transactionTypeFilter}
+                            value={draftFilters.transactionType || ''}
+                            onChange={(value) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                transactionType: (value as UnifiedStockHistoryType) || undefined,
+                              }))
+                            }
+                            options={typeOptions}
+                            triggerClassName="h-10 rounded-lg"
+                          />
+                        </label>
+
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                          {copy.statusFilter}
+                          <FloatingSelect
+                            ariaLabel={copy.statusFilter}
+                            value={draftFilters.status || ''}
+                            onChange={(value) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                status: (value as UnifiedStockHistoryStatus) || undefined,
+                              }))
+                            }
+                            options={statusOptions}
+                            triggerClassName="h-10 rounded-lg"
+                          />
+                        </label>
+
+                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                          <span>{historyCopy.fromDate}</span>
+                          <FloatingDatePicker
+                            ariaLabel={historyCopy.fromDate}
+                            value={draftFilters.fromDate || ''}
+                            max={draftFilters.toDate}
+                            onChange={(nextDate) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                fromDate: nextDate || undefined,
+                              }))
+                            }
+                            triggerClassName="h-10 rounded-lg"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                          <span>{historyCopy.toDate}</span>
+                          <FloatingDatePicker
+                            ariaLabel={historyCopy.toDate}
+                            value={draftFilters.toDate || ''}
+                            min={draftFilters.fromDate}
+                            onChange={(nextDate) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                toDate: nextDate || undefined,
+                              }))
+                            }
+                            triggerClassName="h-10 rounded-lg"
+                          />
+                        </div>
+
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                          {historyCopy.supplierFilter}
+                          <input
+                            type="search"
+                            maxLength={100}
+                            value={draftFilters.supplier || ''}
+                            onChange={(event) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                supplier: event.target.value || undefined,
+                              }))
+                            }
+                            className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                          />
+                        </label>
+
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                          {historyCopy.customerFilter}
+                          <input
+                            type="search"
+                            maxLength={100}
+                            value={draftFilters.customer || ''}
+                            onChange={(event) =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                customer: event.target.value || undefined,
+                              }))
+                            }
+                            className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
+                      {Object.values(draftFilters).some(Boolean) ? (
+                        <button
+                          type="button"
+                          onClick={() => setDraftFilters({})}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#DC2626] px-3 text-xs font-semibold text-[#DC2626] transition-colors hover:bg-[#DC2626]/12 dark:border-[#F87171] dark:text-[#FB7185] dark:hover:bg-[#F87171]/16"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>{historyCopy.clearFilters}</span>
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={closeFilterModal}
+                          className="h-9 rounded-xl border border-[#E5E9EF] bg-white px-3.5 text-xs font-semibold text-[#202B36] transition-colors hover:bg-[#F7F8F7] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6] dark:hover:bg-[#1F2937]"
+                        >
+                          {t.warehouses.cancelButton}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={applyDraftFilters}
+                          className="h-9 rounded-xl bg-[#15548A] px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796]"
+                        >
+                          {copy.applyFilters}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>,
+                document.body
+              )}
           </>
         )}
       </div>

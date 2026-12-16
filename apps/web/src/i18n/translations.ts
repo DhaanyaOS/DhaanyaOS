@@ -600,6 +600,9 @@ export const translations: Record<SupportedLanguage, TranslationSchema> = {
       emptyList: 'No stock entries match the selected filters.',
       pageSummary: 'Page {page} of {totalPages}',
       noMatchingOption: 'No matching options',
+      filtersButton: 'Filters',
+      filtersModalTitle: 'Filter Stock Entries',
+      applyFilters: 'Apply Filters',
       statusLabels: {
         POSTED: 'Posted (Direct)',
         APPROVED: 'Approved',
@@ -1320,6 +1323,9 @@ export const translations: Record<SupportedLanguage, TranslationSchema> = {
       emptyList: 'चुने गए फ़िल्टर से कोई स्टॉक प्रविष्टि नहीं मिली।',
       pageSummary: 'पृष्ठ {page} / {totalPages}',
       noMatchingOption: 'कोई मेल खाने वाला विकल्प नहीं',
+      filtersButton: 'फ़िल्टर',
+      filtersModalTitle: 'स्टॉक प्रविष्टियां फ़िल्टर करें',
+      applyFilters: 'फ़िल्टर लागू करें',
       statusLabels: {
         POSTED: 'पोस्ट किया गया (सीधा)',
         APPROVED: 'स्वीकृत',
@@ -2040,6 +2046,9 @@ export const translations: Record<SupportedLanguage, TranslationSchema> = {
       emptyList: 'निवडलेल्या फिल्टरशी जुळणारी कोणतीही साठा नोंद आढळली नाही.',
       pageSummary: 'पान {page} / {totalPages}',
       noMatchingOption: 'जुळणारा पर्याय आढळला नाही',
+      filtersButton: 'फिल्टर',
+      filtersModalTitle: 'साठा नोंदी फिल्टर करा',
+      applyFilters: 'फिल्टर लागू करा',
       statusLabels: {
         POSTED: 'पोस्ट केले (थेट)',
         APPROVED: 'मंजूर',
