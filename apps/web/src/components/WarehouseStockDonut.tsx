@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useId } from 'react';
+import { useTheme } from '../contexts/ThemeContext';
 import { useTranslation } from '../i18n/LanguageContext';
+import { getStockLevelColors } from '../lib/colorPalette';
 import { formatStockTonnes } from '../features/employees/useEmployeeWorkspace';
 
 interface WarehouseStockDonutProps {
@@ -20,7 +22,11 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
   size = 'md',
   showStatistics = true,
 }) => {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const { t } = useTranslation();
+  const rawGradientId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const gradientId = `stock-arc-${rawGradientId}`;
 
   if (totalCapacityKg === null || totalCapacityKg === undefined || totalCapacityKg <= 0) {
     return null;
@@ -32,6 +38,7 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
   const clampedPct = Math.min(100, Math.max(0, rawPct));
   const roundedPct = Math.round(rawPct * 10) / 10;
   const displayPct = Number.isInteger(roundedPct) ? `${roundedPct}%` : `${roundedPct.toFixed(1)}%`;
+  const levelColors = getStockLevelColors(rawPct, isDark);
 
   const svgSize = size === 'sm' ? 88 : size === 'lg' ? 144 : 104;
   const strokeWidth = size === 'sm' ? 11 : size === 'lg' ? 14 : 12;
@@ -55,25 +62,36 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
           role="img"
           aria-label={`${t.warehouses.capacityTitle}: ${displayPct}`}
         >
-          {/* Empty capacity ring in DhaanyaOS golden yellow */}
+          <defs>
+            <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+              {levelColors.stops.map((stopColor, idx) => (
+                <stop
+                  key={`${stopColor}-${idx}`}
+                  offset={`${(idx / (levelColors.stops.length - 1)) * 100}%`}
+                  stopColor={stopColor}
+                />
+              ))}
+            </linearGradient>
+          </defs>
+          {/* Empty capacity ring in subtle DhaanyaOS golden yellow */}
           <circle
             cx="50"
             cy="50"
             r={radius}
             fill="none"
             stroke="#F4B51B"
-            strokeOpacity={0.35}
+            strokeOpacity={0.22}
             strokeWidth={strokeWidth}
           />
-          {/* Stored stock arc in DhaanyaOS navy blue */}
+          {/* Stored stock arc colored by condition (red low -> logo gradients -> green full/over-full) */}
           {clampedPct > 0 && (
             <circle
               cx="50"
               cy="50"
               r={radius}
               fill="none"
-              className="text-[#15548A] dark:text-[#38BDF8] transition-all duration-300"
-              stroke="currentColor"
+              className="transition-all duration-300"
+              stroke={`url(#${gradientId})`}
               strokeWidth={strokeWidth}
               strokeLinecap={clampedPct >= 99.5 ? 'butt' : 'round'}
               strokeDasharray={`${storedLength} ${circumference}`}
@@ -84,10 +102,9 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <span
             className={`${
-              size === 'sm' ? 'text-sm' : 'text-base'
-            } ${
               size === 'sm' ? 'text-sm' : size === 'lg' ? 'text-lg' : 'text-base'
-            } font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8] leading-none`}
+            } font-extrabold tabular-nums leading-none`}
+            style={{ color: levelColors.accent }}
           >
             {displayPct}
           </span>
@@ -98,10 +115,16 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
         <div className="flex-1 min-w-0 space-y-1.5 text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[#64748B] dark:text-[#AAB5C2]">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#15548A] dark:bg-[#38BDF8] shrink-0" />
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundImage: levelColors.cssGradient }}
+              />
               <span>{t.warehouses.storedLabel}</span>
             </span>
-            <span className="font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6] truncate">
+            <span
+              className="font-bold tabular-nums truncate"
+              style={{ color: levelColors.accent }}
+            >
               {formatStockTonnes(safeStored)}
             </span>
           </div>

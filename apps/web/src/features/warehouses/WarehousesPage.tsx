@@ -16,7 +16,9 @@ import {
   Info,
   Users,
 } from 'lucide-react';
+import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { getStockLevelColors } from '../../lib/colorPalette';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
@@ -91,6 +93,8 @@ interface WarehouseFormErrors {
 }
 
 export const WarehousesPage: React.FC = () => {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
@@ -1033,29 +1037,45 @@ export const WarehousesPage: React.FC = () => {
                           </p>
                         ) : (
                           <div className="space-y-3">
-                            {stockedCommodities.map((commodity) => (
-                              <div key={commodity.commodityId} className="min-w-0">
-                                <div className="mb-1 flex min-w-0 items-baseline justify-between gap-3 text-xs">
-                                  <span className="min-w-0 break-words font-medium text-[#202B36] dark:text-[#F3F4F6]">
-                                    {commodity.name}
-                                  </span>
-                                  <span className="shrink-0 font-semibold tabular-nums text-[#64748B] dark:text-[#AAB5C2]">
-                                    {formatStockTonnes(commodity.availableQuantityKg)}
-                                  </span>
-                                </div>
-                                <div
-                                  className="h-1.5 overflow-hidden rounded-full bg-[#E5E9EF] dark:bg-[#374151]"
-                                  role="presentation"
-                                >
+                            {stockedCommodities.map((commodity) => {
+                              const barWidth =
+                                maxQuantityKg > 0
+                                  ? (commodity.availableQuantityKg / maxQuantityKg) * 100
+                                  : 0;
+                              const levelColors = getStockLevelColors(barWidth, isDark);
+                              return (
+                                <div key={commodity.commodityId} className="min-w-0">
+                                  <div className="mb-1 flex min-w-0 items-baseline justify-between gap-3 text-xs">
+                                    <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#202B36] dark:text-[#F3F4F6]">
+                                      <span
+                                        className="h-2 w-2 shrink-0 rounded-full"
+                                        style={{ backgroundImage: levelColors.cssGradient }}
+                                        aria-hidden="true"
+                                      />
+                                      <span className="min-w-0 break-words">{commodity.name}</span>
+                                    </span>
+                                    <span
+                                      className="shrink-0 font-bold tabular-nums"
+                                      style={{ color: levelColors.accent }}
+                                    >
+                                      {formatStockTonnes(commodity.availableQuantityKg)}
+                                    </span>
+                                  </div>
                                   <div
-                                    className="h-full rounded-full bg-[#258DB1] transition-[width] duration-300 ease-out motion-reduce:transition-none dark:bg-[#38BDF8]"
-                                    style={{
-                                      width: `${(commodity.availableQuantityKg / maxQuantityKg) * 100}%`,
-                                    }}
-                                  />
+                                    className="h-1.5 overflow-hidden rounded-full bg-[#E5E9EF] dark:bg-[#374151]"
+                                    role="presentation"
+                                  >
+                                    <div
+                                      className="h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                                      style={{
+                                        width: `${Math.max(1, barWidth)}%`,
+                                        backgroundImage: levelColors.cssGradient,
+                                      }}
+                                    />
+                                  </div>
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                       </section>

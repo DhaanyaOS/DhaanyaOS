@@ -17,7 +17,9 @@ import {
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { EmployeeWarehouseDetailSkeleton } from '../../components/ShimmerSkeletons';
+import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { getStockLevelColors } from '../../lib/colorPalette';
 import {
   getWarehouseStockDetail,
   WarehouseStockDetailResponse,
@@ -26,6 +28,8 @@ import { formatStockTonnes, useEmployeeAccess } from './useEmployeeWorkspace';
 
 export const EmployeeWarehouseDashboardPage: React.FC = () => {
   const { warehouseId } = useParams<{ warehouseId: string }>();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const { t } = useTranslation();
   const portal = t.employeePortal;
   const { business, isAccessLoading, accessError } = useEmployeeAccess();
@@ -185,15 +189,30 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
             </section>
 
             {/* Stock Metrics */}
-            <section className={`grid grid-cols-1 sm:grid-cols-2 ${detail.totals.emptyCapacityKg !== null ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4`}>
-              <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-1.5">
-                <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                  {t.employeeWarehouse.metricTotalStock}
-                </span>
-                <p className="text-2xl font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                  {formatStockTonnes(detail.totals.totalStockKg)}
-                </p>
-              </div>
+            {(() => {
+              const hasCapacity =
+                warehouse.totalCapacityKg !== null && warehouse.totalCapacityKg > 0;
+              const capacityColors = hasCapacity
+                ? getStockLevelColors(
+                    (detail.totals.totalStockKg / (warehouse.totalCapacityKg as number)) * 100,
+                    isDark
+                  )
+                : null;
+              return (
+                <section className={`grid grid-cols-1 sm:grid-cols-2 ${detail.totals.emptyCapacityKg !== null ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4`}>
+                  <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-1.5">
+                    <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                      {t.employeeWarehouse.metricTotalStock}
+                    </span>
+                    <p
+                      className={`text-2xl font-extrabold tabular-nums ${
+                        capacityColors ? '' : 'text-[#15548A] dark:text-[#38BDF8]'
+                      }`}
+                      style={capacityColors ? { color: capacityColors.accent } : undefined}
+                    >
+                      {formatStockTonnes(detail.totals.totalStockKg)}
+                    </p>
+                  </div>
 
               {detail.totals.emptyCapacityKg !== null && (
                 <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-1.5">
@@ -234,7 +253,9 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
                   {formatStockTonnes(detail.totals.outwardTotalKg)}
                 </p>
               </div>
-            </section>
+                </section>
+              );
+            })()}
 
             {warehouse.totalCapacityKg !== null && warehouse.totalCapacityKg > 0 && (
               <WarehouseStockDonut

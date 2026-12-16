@@ -111,6 +111,13 @@ export interface TranslationSchema {
     noCommoditiesInStock: string;
     noWarehouseDistribution: string;
     stockOverviewError: string;
+    stockLevelLegend: {
+      low: string;
+      building: string;
+      steady: string;
+      high: string;
+      full: string;
+    };
     collapseSidebar: string;
     expandSidebar: string;
     openMenu: string;

@@ -21,7 +21,9 @@ import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
+import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { getStockLevelColors } from '../../lib/colorPalette';
 import { ROUTES } from '../../lib/routes';
 import {
   BusinessData,
@@ -74,6 +76,8 @@ function transactionLabel(
 
 export const OwnerWarehouseDetailsPage: React.FC = () => {
   const { warehouseId } = useParams<{ warehouseId: string }>();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [business, setBusiness] = useState<BusinessData | null>(null);
@@ -466,66 +470,87 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                   <h2 className="mb-4 text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
                     {t.warehouses.capacityTitle}
                   </h2>
-                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
-                    <div className="flex flex-col items-center gap-3">
-                      {stockDetail.totals.totalCapacityKg === null ||
-                      stockDetail.totals.totalCapacityKg <= 0 ? (
-                        <p className="py-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                          {t.stockApprovals.notProvided}
-                        </p>
-                      ) : (
-                        <WarehouseStockDonut
-                          storedKg={stockDetail.totals.totalStockKg}
-                          totalCapacityKg={stockDetail.totals.totalCapacityKg}
-                          showStatistics={false}
-                          size="lg"
-                        />
-                      )}
-                      {stockDetail.totals.totalCapacityKg !== null &&
-                        stockDetail.totals.totalCapacityKg > 0 && (
-                          <div className="flex flex-col gap-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
-                            <span className="inline-flex items-center gap-1.5">
-                              <span className="h-2.5 w-2.5 rounded-full bg-[#15548A] dark:bg-[#38BDF8]" />
-                              {t.warehouses.storedLabel}
-                            </span>
-                            <span className="inline-flex items-center gap-1.5">
-                              <span className="h-2.5 w-2.5 rounded-full bg-[#F4B51B]" />
-                              {t.warehouses.emptyLabel}
-                            </span>
+                  {(() => {
+                    const hasCapacity =
+                      stockDetail.totals.totalCapacityKg !== null &&
+                      stockDetail.totals.totalCapacityKg > 0;
+                    const capacityPct = hasCapacity
+                      ? (stockDetail.totals.totalStockKg /
+                          (stockDetail.totals.totalCapacityKg as number)) *
+                        100
+                      : null;
+                    const capacityColors =
+                      capacityPct !== null ? getStockLevelColors(capacityPct, isDark) : null;
+
+                    return (
+                      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
+                        <div className="flex flex-col items-center gap-3">
+                          {!hasCapacity ? (
+                            <p className="py-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                              {t.stockApprovals.notProvided}
+                            </p>
+                          ) : (
+                            <WarehouseStockDonut
+                              storedKg={stockDetail.totals.totalStockKg}
+                              totalCapacityKg={stockDetail.totals.totalCapacityKg}
+                              showStatistics={false}
+                              size="lg"
+                            />
+                          )}
+                          {hasCapacity && capacityColors && (
+                            <div className="flex flex-col gap-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  className="h-2.5 w-2.5 rounded-full"
+                                  style={{ backgroundImage: capacityColors.cssGradient }}
+                                />
+                                {t.warehouses.storedLabel}
+                              </span>
+                              <span className="inline-flex items-center gap-1.5">
+                                <span className="h-2.5 w-2.5 rounded-full bg-[#F4B51B]" />
+                                {t.warehouses.emptyLabel}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 w-full max-w-[15rem] justify-self-end space-y-2">
+                          <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
+                            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                              {t.employeeWarehouse.metricTotalStock}
+                            </p>
+                            <p
+                              className={`mt-0.5 text-base font-extrabold tabular-nums ${
+                                capacityColors ? '' : 'text-[#15548A] dark:text-[#38BDF8]'
+                              }`}
+                              style={capacityColors ? { color: capacityColors.accent } : undefined}
+                            >
+                              {formatStockTonnes(stockDetail.totals.totalStockKg)}
+                            </p>
                           </div>
-                        )}
-                    </div>
-                    <div className="min-w-0 w-full max-w-[15rem] justify-self-end space-y-2">
-                      <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
-                        <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                          {t.employeeWarehouse.metricTotalStock}
-                        </p>
-                        <p className="mt-0.5 text-base font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                          {formatStockTonnes(stockDetail.totals.totalStockKg)}
-                        </p>
+                          <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
+                            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                              {t.employeePortal.totalCapacityLabel}
+                            </p>
+                            <p className="mt-0.5 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                              {stockDetail.totals.totalCapacityKg === null
+                                ? t.stockApprovals.notProvided
+                                : formatStockTonnes(stockDetail.totals.totalCapacityKg)}
+                            </p>
+                          </div>
+                          <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
+                            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                              {t.employeePortal.emptyCapacityLabel}
+                            </p>
+                            <p className="mt-0.5 text-base font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B]">
+                              {stockDetail.totals.emptyCapacityKg === null
+                                ? t.stockApprovals.notProvided
+                                : formatStockTonnes(stockDetail.totals.emptyCapacityKg)}
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                      <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
-                        <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                          {t.employeePortal.totalCapacityLabel}
-                        </p>
-                        <p className="mt-0.5 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                          {stockDetail.totals.totalCapacityKg === null
-                            ? t.stockApprovals.notProvided
-                            : formatStockTonnes(stockDetail.totals.totalCapacityKg)}
-                        </p>
-                      </div>
-                      <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
-                        <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                          {t.employeePortal.emptyCapacityLabel}
-                        </p>
-                        <p className="mt-0.5 text-base font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B]">
-                          {stockDetail.totals.emptyCapacityKg === null
-                            ? t.stockApprovals.notProvided
-                            : formatStockTonnes(stockDetail.totals.emptyCapacityKg)}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
                 </div>
               </div>
             </section>
@@ -543,26 +568,42 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                 </p>
               ) : (
                 <div className="space-y-4">
-                  {currentStockCommodities.map((commodity) => (
-                    <div key={commodity.commodityId} className="min-w-0">
-                      <div className="mb-1.5 flex min-w-0 items-baseline justify-between gap-3 text-sm">
-                        <span className="min-w-0 break-words font-semibold text-[#202B36] dark:text-[#F3F4F6]">
-                          {commodity.name}
-                        </span>
-                        <span className="shrink-0 font-bold tabular-nums text-[#64748B] dark:text-[#AAB5C2]">
-                          {formatStockTonnes(commodity.availableQuantityKg)}
-                        </span>
+                  {currentStockCommodities.map((commodity) => {
+                    const barWidth =
+                      largestStockQuantityKg > 0
+                        ? (commodity.availableQuantityKg / largestStockQuantityKg) * 100
+                        : 0;
+                    const levelColors = getStockLevelColors(barWidth, isDark);
+                    return (
+                      <div key={commodity.commodityId} className="min-w-0">
+                        <div className="mb-1.5 flex min-w-0 items-baseline justify-between gap-3 text-sm">
+                          <span className="flex min-w-0 items-center gap-2 font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundImage: levelColors.cssGradient }}
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 break-words">{commodity.name}</span>
+                          </span>
+                          <span
+                            className="shrink-0 font-bold tabular-nums"
+                            style={{ color: levelColors.accent }}
+                          >
+                            {formatStockTonnes(commodity.availableQuantityKg)}
+                          </span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-[#E5E9EF] dark:bg-[#374151]">
+                          <div
+                            className="h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                            style={{
+                              width: `${Math.max(1, barWidth)}%`,
+                              backgroundImage: levelColors.cssGradient,
+                            }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-[#E5E9EF] dark:bg-[#374151]">
-                        <div
-                          className="h-full rounded-full bg-[#258DB1] transition-[width] duration-300 ease-out motion-reduce:transition-none dark:bg-[#38BDF8]"
-                          style={{
-                            width: `${(commodity.availableQuantityKg / largestStockQuantityKg) * 100}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
