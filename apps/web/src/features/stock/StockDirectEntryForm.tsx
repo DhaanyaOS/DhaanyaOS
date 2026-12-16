@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { FloatingSelect } from '../../components/FloatingSelect';
+import { FloatingCombobox } from '../../components/FloatingCombobox';
 import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
@@ -75,6 +76,7 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
     commodities.filter((commodity) => commodity.isActive).map((commodity) => [commodity.id, commodity.name])
   ), [commodities]);
   const [warehouseId, setWarehouseId] = useState('');
+  const [assignedWarehouseId, setAssignedWarehouseId] = useState('');
   const [assignedCommodities, setAssignedCommodities] = useState<WarehouseCommodity[]>([]);
   const [assignmentLoading, setAssignmentLoading] = useState(false);
   const [assignmentError, setAssignmentError] = useState<string | null>(null);
@@ -95,15 +97,22 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
   useEffect(() => {
     let active = true;
     setAssignedCommodities([]);
+    setAssignedWarehouseId('');
     setAssignmentError(null);
     if (!warehouseId) return () => { active = false; };
     setAssignmentLoading(true);
     void getWarehouseCommodities(warehouseId)
       .then((result) => {
-        if (active) setAssignedCommodities(result.commodities);
+        if (active) {
+          setAssignedCommodities(result.commodities);
+          setAssignedWarehouseId(warehouseId);
+        }
       })
       .catch((error: unknown) => {
-        if (active) setAssignmentError(error instanceof Error ? error.message : copy.directEntryError);
+        if (active) {
+          setAssignmentError(error instanceof Error ? error.message : copy.directEntryError);
+          setAssignedWarehouseId(warehouseId);
+        }
       })
       .finally(() => {
         if (active) setAssignmentLoading(false);
@@ -112,12 +121,47 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
   }, [copy.directEntryError, warehouseId]);
 
   useEffect(() => {
-    const firstCommodityId = assignedCommodities.find((item) => item.isActive && activeCommodities.has(item.commodityId))?.commodityId || '';
-    setLines((current) => current.map((line) => line.commodityId ? line : { ...line, commodityId: firstCommodityId }));
-  }, [activeCommodities, assignedCommodities]);
+    if (!warehouseId || assignmentLoading || assignedWarehouseId !== warehouseId) return;
+    const validIds = new Set(
+      assignedCommodities
+        .filter((item) => item.isActive && activeCommodities.has(item.commodityId))
+        .map((item) => item.commodityId)
+    );
+    const firstCommodityId =
+      assignedCommodities.find((item) => item.isActive && activeCommodities.has(item.commodityId))
+        ?.commodityId || '';
+    setLines((current) =>
+      current.map((line) => {
+        if (line.commodityId && validIds.has(line.commodityId)) {
+          return line;
+        }
+        return { ...line, commodityId: firstCommodityId };
+      })
+    );
+  }, [activeCommodities, assignedCommodities, assignedWarehouseId, assignmentLoading, warehouseId]);
 
-  const selectableCommodities = assignedCommodities.filter(
-    (item) => item.isActive && activeCommodities.has(item.commodityId)
+  const selectableCommodities = useMemo(
+    () =>
+      assignedCommodities.filter(
+        (item) => item.isActive && activeCommodities.has(item.commodityId)
+      ),
+    [activeCommodities, assignedCommodities]
+  );
+
+  const commodityDropdownOptions = useMemo(
+    () =>
+      warehouseId
+        ? selectableCommodities.map((item) => ({
+            value: item.commodityId,
+            label: activeCommodities.get(item.commodityId) || item.name,
+          }))
+        : commodities
+            .filter((commodity) => commodity.isActive)
+            .map((commodity) => ({
+              value: commodity.id,
+              label: commodity.name,
+            })),
+    [activeCommodities, commodities, selectableCommodities, warehouseId]
   );
   const linesValid = lines.length > 0 && lines.every((line) => {
     if (!activeCommodities.has(line.commodityId) || !selectableCommodities.some((item) => item.commodityId === line.commodityId)) return false;
@@ -218,18 +262,26 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
       )}
       <form onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-            {copy.selectWarehouse}
-            <FloatingSelect
+          <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+            <span>{copy.selectWarehouse}</span>
+            <FloatingCombobox
               ariaLabel={copy.selectWarehouse}
               required
+              mutedPlaceholder
               value={warehouseId}
               placeholder={copy.selectWarehouse}
-              onChange={(value) => { setWarehouseId(value); setLines([createLine()]); }}
-              options={activeWarehouses.map((warehouse) => ({ value: warehouse.id, label: warehouse.name }))}
+              onSelectOption={(value) => {
+                setWarehouseId(value);
+                if (!value) setLines([createLine()]);
+              }}
+              options={activeWarehouses.map((warehouse) => ({
+                value: warehouse.id,
+                label: warehouse.name,
+                keywords: warehouse.warehouseCode,
+              }))}
               triggerClassName="h-10 rounded-md dark:bg-[#182334]"
             />
-          </label>
+          </div>
           <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
             {copy.transactionTypeLabel}
             <FloatingSelect
@@ -302,7 +354,24 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
             return (
             <div key={line.key} className="space-y-2 py-3">
             <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-12">
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-3">{copy.commodity}<FloatingSelect ariaLabel={copy.commodity} required value={line.commodityId} placeholder={copy.selectCommodity} onChange={(value) => updateLine(line.key, { commodityId: value })} options={selectableCommodities.map((item) => ({ value: item.commodityId, label: activeCommodities.get(item.commodityId) || item.name }))} triggerClassName="h-10 rounded-md dark:bg-[#182334]" /></label>
+              <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-3">
+                <span>{copy.commodity}</span>
+                <FloatingCombobox
+                  ariaLabel={copy.commodity}
+                  required
+                  mutedPlaceholder
+                  value={line.commodityId}
+                  placeholder={copy.selectCommodity}
+                  emptyMessage={
+                    warehouseId && !assignmentLoading && selectableCommodities.length === 0
+                      ? copy.noAssignedCommodities
+                      : undefined
+                  }
+                  onSelectOption={(value) => updateLine(line.key, { commodityId: value })}
+                  options={commodityDropdownOptions}
+                  triggerClassName="h-10 rounded-md dark:bg-[#182334]"
+                />
+              </div>
               <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">{copy.quantityLabel}<input type="number" min="0.001" max="1000000" step="0.001" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
               <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.unit}<FloatingSelect ariaLabel={copy.unit} value={line.unit} onChange={(value) => updateLine(line.key, { unit: value as DirectLine['unit'] })} options={[{ value: 'BAG', label: 'BAG' }, { value: 'METRIC_TONNE', label: 'TONNE' }, { value: 'QUINTAL', label: 'QUINTAL' }, { value: 'KG', label: 'KG' }]} triggerClassName="h-10 rounded-md dark:bg-[#182334]" /></label>
               {line.unit === 'BAG' ? (
@@ -328,28 +397,28 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
               </div>
             </div>
             </div>
-          );
+            );
           })}
-        </div>
-        <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#374151] sm:grid-cols-2">
-          <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
-            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalQuantity}</p>
-            <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-              {totalQuantityKg === null ? '—' : `${(totalQuantityKg / 1000).toFixed(3)} T`}
-            </p>
-          </div>
-          <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
-            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalPrice}</p>
-            <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-              {totalPrice === null ? '—' : `₹${totalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-            </p>
-          </div>
-        </div>
-        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">{copy.notesLabel}<textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} className="resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
-        <button type="submit" disabled={!warehouseId || !linesValid || submitting || assignmentLoading || Boolean(assignmentError)} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#15548A] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#258DB1]">
-          {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{submitting ? copy.directEntrySubmitting : copy.directEntrySubmit}
-        </button>
-      </form>
+                </div>
+                <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#374151] sm:grid-cols-2">
+                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
+                    <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalQuantity}</p>
+                    <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                      {totalQuantityKg === null ? '—' : `${(totalQuantityKg / 1000).toFixed(3)} T`}
+                    </p>
+                  </div>
+                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
+                    <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalPrice}</p>
+                    <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                      {totalPrice === null ? '—' : `₹${totalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    </p>
+                  </div>
+                </div>
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">{copy.notesLabel}<textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} className="resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
+                <button type="submit" disabled={!warehouseId || !linesValid || submitting || assignmentLoading || Boolean(assignmentError)} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#15548A] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#258DB1]">
+                  {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{submitting ? copy.directEntrySubmitting : copy.directEntrySubmit}
+                </button>
+              </form>
     </section>
-  );
+        );
 };

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
-import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
+import { FloatingCombobox, FloatingComboboxOption } from '../../components/FloatingCombobox';
 import { StockMovementPageSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
@@ -148,11 +148,12 @@ export const EmployeeStockMovementPage: React.FC = () => {
   const isLoading = isAccessLoading || (!overview && !stockError && !accessError);
   const combinedError = accessError || stockError;
 
-  const warehouseOptions = useMemo<FloatingSelectOption[]>(
+  const warehouseOptions = useMemo<FloatingComboboxOption[]>(
     () =>
       warehouses.map((wh) => ({
         value: wh.id,
         label: `${wh.warehouseCode} — ${wh.name}`,
+        keywords: `${wh.warehouseCode} ${wh.name}`,
       })),
     [warehouses]
   );
@@ -170,13 +171,19 @@ export const EmployeeStockMovementPage: React.FC = () => {
             <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
             <span>{portal.selectWarehouseLabel}</span>
           </label>
-          <FloatingSelect
+          <FloatingCombobox
             id="stock-movement-warehouse"
             ariaLabel={portal.selectWarehouseLabel}
+            allowClear={false}
+            mutedPlaceholder
+            placeholder={portal.selectWarehouseLabel}
             value={selectedWarehouse.id}
-            onChange={handleWarehouseChange}
+            onSelectOption={(nextId) => {
+              if (nextId) handleWarehouseChange(nextId);
+            }}
             options={warehouseOptions}
-            triggerClassName="h-10 font-semibold"
+            triggerClassName="h-10"
+            inputClassName="font-semibold"
           />
         </div>
       ) : null,
@@ -229,73 +236,73 @@ export const EmployeeStockMovementPage: React.FC = () => {
         ) : (
           <>
 
-          {!selectedWarehouse ? (
-            <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 sm:p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-[#F4B51B]">
-                <Clock className="w-7 h-7" />
-              </div>
-              <div className="max-w-md space-y-1.5">
-                <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                  {t.employeeHome.pendingWarehouseTitle}
-                </h2>
-                <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
-                  {portal.noAssignedWarehousesActionHint}
-                </p>
-              </div>
-            </section>
-          ) : (
-            <>
-              {/* Live Stock Strip for Selected Warehouse */}
-              <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
-                    <Package className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
-                    <span>{portal.currentWarehouseStockTitle}</span>
-                  </span>
-                  <span className="text-xs font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                    {t.employeeWarehouse.metricTotalStock}: {formatStockTonnes(selectedWarehouse.totalStockKg)}
-                  </span>
+            {!selectedWarehouse ? (
+              <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 sm:p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+                <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-[#F4B51B]">
+                  <Clock className="w-7 h-7" />
                 </div>
-
-                {selectedWarehouse.commodities.length === 0 ? (
-                  <p className="text-xs italic text-[#64748B] dark:text-[#AAB5C2]">
-                    {t.employeeWarehouse.noCommoditiesAssigned}
+                <div className="max-w-md space-y-1.5">
+                  <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                    {t.employeeHome.pendingWarehouseTitle}
+                  </h2>
+                  <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+                    {portal.noAssignedWarehousesActionHint}
                   </p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {selectedWarehouse.commodities.map((comm) => (
-                      <div
-                        key={comm.commodityId}
-                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-xs"
-                      >
-                        <span className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
-                          {comm.name}
-                        </span>
-                        <span className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
-                          {formatStockTonnes(comm.availableQuantityKg)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                </div>
               </section>
+            ) : (
+              <>
+                {/* Live Stock Strip for Selected Warehouse */}
+                <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
+                      <Package className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                      <span>{portal.currentWarehouseStockTitle}</span>
+                    </span>
+                    <span className="text-xs font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                      {t.employeeWarehouse.metricTotalStock}: {formatStockTonnes(selectedWarehouse.totalStockKg)}
+                    </span>
+                  </div>
 
-              {business && (
-                <EmployeeStockEntry
-                  key={selectedWarehouse.id}
-                  businessId={business.id}
-                  warehouseId={selectedWarehouse.id}
-                  warehouseName={selectedWarehouse.name}
-                  assignedCommodities={assignedCommoditiesForEntry}
-                  initialEditSubmissionId={pendingEditId}
-                  onEditStarted={handleEditStarted}
-                  onSubmissionMutated={() => void loadOverview()}
-                />
-              )}
-            </>
-          )}
-        </>
-      )}
+                  {selectedWarehouse.commodities.length === 0 ? (
+                    <p className="text-xs italic text-[#64748B] dark:text-[#AAB5C2]">
+                      {t.employeeWarehouse.noCommoditiesAssigned}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {selectedWarehouse.commodities.map((comm) => (
+                        <div
+                          key={comm.commodityId}
+                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-xs"
+                        >
+                          <span className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                            {comm.name}
+                          </span>
+                          <span className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                            {formatStockTonnes(comm.availableQuantityKg)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                {business && (
+                  <EmployeeStockEntry
+                    key={selectedWarehouse.id}
+                    businessId={business.id}
+                    warehouseId={selectedWarehouse.id}
+                    warehouseName={selectedWarehouse.name}
+                    assignedCommodities={assignedCommoditiesForEntry}
+                    initialEditSubmissionId={pendingEditId}
+                    onEditStarted={handleEditStarted}
+                    onSubmissionMutated={() => void loadOverview()}
+                  />
+                )}
+              </>
+            )}
+          </>
+        )}
       </div>
     </WorkspaceLayout>
   );

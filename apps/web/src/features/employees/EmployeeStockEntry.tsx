@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { FloatingSelect } from '../../components/FloatingSelect';
+import { FloatingCombobox } from '../../components/FloatingCombobox';
 import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SubmissionListRowsSkeleton } from '../../components/ShimmerSkeletons';
@@ -402,7 +403,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
           <p role="status" className={`rounded-lg border px-3 py-2 text-sm ${message.kind === 'success'
             ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200'
             : 'border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200'
-          }`}>
+            }`}>
             {message.text}
           </p>
         )}
@@ -429,7 +430,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                         className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition-colors ${selected
                           ? 'bg-white text-[#15548A] shadow-xs dark:bg-[#263548] dark:text-[#7DD3FC]'
                           : 'text-[#64748B] hover:text-[#202B36] dark:text-[#AAB5C2] dark:hover:text-white'
-                        }`}
+                          }`}
                       >
                         <Icon className="h-4 w-4" />
                         {type === 'INWARD' ? copy.inwardOption : copy.outwardOption}
@@ -552,58 +553,28 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                         </button>
                       </header>
                       <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
-                        <label htmlFor={`commodity-${line.key}`}>{copy.commodityLabel}</label>
-                        <FloatingSelect
-                          id={`commodity-${line.key}`}
-                          ariaLabel={copy.commodityLabel}
-                          required
-                          value={line.commodityId}
-                          placeholder={copy.selectCommodity}
-                          onChange={(nextValue) => updateLine(line.key, {
-                            commodityId: nextValue,
-                            sourceUnregisteredSubmissionId: nextValue === line.commodityId
-                              ? line.sourceUnregisteredSubmissionId
-                              : null,
-                          })}
-                          options={activeCommodities.map((commodity) => ({
-                            value: commodity.commodityId,
-                            label: commodity.name,
-                          }))}
-                          triggerClassName="h-10 rounded-md dark:bg-[#182334]"
-                        />
-                      </div>
-                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                        {copy.quantityLabel}
-                        <input
-                          required
-                          type="number"
-                          min="0.001"
-                          max="1000000"
-                          step="0.001"
-                          inputMode="decimal"
-                          value={line.quantity}
-                          onChange={(event) => updateLine(line.key, { quantity: event.target.value })}
-                          className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
-                        />
-                      </label>
-                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                        <label htmlFor={`unit-${line.key}`}>{copy.unitLabel}</label>
-                        <FloatingSelect
-                          id={`unit-${line.key}`}
-                          ariaLabel={copy.unitLabel}
-                          value={line.unit}
-                          onChange={(nextValue) => updateLine(line.key, { unit: nextValue as QuantityUnit })}
-                          options={[
-                            { value: 'BAG', label: 'BAG' },
-                            { value: 'METRIC_TONNE', label: 'TONNE' },
-                            { value: 'QUINTAL', label: 'QUINTAL' },
-                            { value: 'KG', label: 'KG' },
-                          ]}
-                          triggerClassName="h-10 rounded-md dark:bg-[#182334]"
-                        />
-                      </div>
-                      {line.unit === 'BAG' ? (
+                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                          <label htmlFor={`commodity-${line.key}`}>{copy.commodityLabel}</label>
+                          <FloatingCombobox
+                            id={`commodity-${line.key}`}
+                            ariaLabel={copy.commodityLabel}
+                            required
+                            mutedPlaceholder
+                            value={line.commodityId}
+                            placeholder={copy.selectCommodity}
+                            onSelectOption={(nextValue) => updateLine(line.key, {
+                              commodityId: nextValue,
+                              sourceUnregisteredSubmissionId: nextValue === line.commodityId
+                                ? line.sourceUnregisteredSubmissionId
+                                : null,
+                            })}
+                            options={activeCommodities.map((commodity) => ({
+                              value: commodity.commodityId,
+                              label: commodity.name,
+                            }))}
+                            triggerClassName="h-10 rounded-md dark:bg-[#182334]"
+                          />
+                        </div>
                         <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                           {copy.bagWeightLabel}
                           <input
@@ -623,52 +594,52 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           <span>{copy.bagWeightLabel}</span>
                           <span className="flex h-10 items-center text-xs font-normal text-[#64748B] dark:text-[#AAB5C2]">{copy.notApplicable}</span>
                         </div>
-                      )}
+                      )
                       </div>
                       <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-8">
-                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
-                        {copy.pricePerUnitLabel}
-                        <input
-                          type="number"
-                          min="0.0001"
-                          step="0.0001"
-                          inputMode="decimal"
-                          value={line.pricePerUnit}
-                          onChange={(event) => updateLine(line.key, { pricePerUnit: event.target.value })}
-                          className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
-                        />
-                      </label>
-                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
-                        <label htmlFor={`price-unit-${line.key}`}>{copy.priceUnitLabel}</label>
-                        <FloatingSelect
-                          id={`price-unit-${line.key}`}
-                          ariaLabel={copy.priceUnitLabel}
-                          value={line.priceUnit}
-                          placeholder={copy.selectPriceUnit}
-                          onChange={(nextValue) => updateLine(line.key, { priceUnit: nextValue as StockPriceUnit | '' })}
-                          options={[
-                            { value: 'KG', label: 'KG' },
-                            { value: 'QUINTAL', label: 'QUINTAL' },
-                            { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
-                            { value: 'BAG', label: 'BAG' },
-                          ]}
-                          triggerClassName="h-10 min-w-0 rounded-md dark:bg-[#182334]"
-                        />
-                      </div>
-                      <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334] lg:col-span-2">
-                        <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalQuantity}</span>
-                        <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                          {normalized === null ? '—' : `${formatMilliTonnes(normalized)} T`}
-                        </span>
-                      </div>
-                      <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334] lg:col-span-2">
-                        <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalPrice}</span>
-                        <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                          {lineTotalPrice === null
-                            ? '—'
-                            : `₹${lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                        </span>
-                      </div>
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                          {copy.pricePerUnitLabel}
+                          <input
+                            type="number"
+                            min="0.0001"
+                            step="0.0001"
+                            inputMode="decimal"
+                            value={line.pricePerUnit}
+                            onChange={(event) => updateLine(line.key, { pricePerUnit: event.target.value })}
+                            className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                          />
+                        </label>
+                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                          <label htmlFor={`price-unit-${line.key}`}>{copy.priceUnitLabel}</label>
+                          <FloatingSelect
+                            id={`price-unit-${line.key}`}
+                            ariaLabel={copy.priceUnitLabel}
+                            value={line.priceUnit}
+                            placeholder={copy.selectPriceUnit}
+                            onChange={(nextValue) => updateLine(line.key, { priceUnit: nextValue as StockPriceUnit | '' })}
+                            options={[
+                              { value: 'KG', label: 'KG' },
+                              { value: 'QUINTAL', label: 'QUINTAL' },
+                              { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
+                              { value: 'BAG', label: 'BAG' },
+                            ]}
+                            triggerClassName="h-10 min-w-0 rounded-md dark:bg-[#182334]"
+                          />
+                        </div>
+                        <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334] lg:col-span-2">
+                          <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalQuantity}</span>
+                          <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                            {normalized === null ? '—' : `${formatMilliTonnes(normalized)} T`}
+                          </span>
+                        </div>
+                        <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334] lg:col-span-2">
+                          <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalPrice}</span>
+                          <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                            {lineTotalPrice === null
+                              ? '—'
+                              : `₹${lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                          </span>
+                        </div>
                       </div>
                       {line.quantity && (quantityMilli === null || quantityMilli <= 0 || quantityMilli > 1_000_000_000) ? (
                         <p className="text-xs text-red-700 dark:text-red-300">{copy.quantityError}</p>
@@ -735,9 +706,9 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                 </button>
               </div>
             </div>
-            </form>
-          )}
-        </section>
+          </form>
+        )}
+      </section>
 
       <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-7 shadow-xs space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-3">

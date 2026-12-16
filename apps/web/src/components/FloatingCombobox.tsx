@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { FloatingSelectOption } from './FloatingSelect';
+import { useTranslation } from '../i18n/LanguageContext';
 
 export interface FloatingComboboxOption extends FloatingSelectOption {
   keywords?: string;
@@ -10,47 +11,60 @@ interface FloatingComboboxProps {
   id?: string;
   ariaLabel?: string;
   value: string;
+  allValue?: string;
   searchValue?: string;
   onSelectOption: (value: string) => void;
-  onSearchChange: (text: string) => void;
+  onSearchChange?: (text: string) => void;
   options: FloatingComboboxOption[];
   placeholder?: string;
+  mutedPlaceholder?: boolean;
   emptyMessage?: string;
   clearLabel?: string;
+  allowClear?: boolean;
+  required?: boolean;
   disabled?: boolean;
   className?: string;
   triggerClassName?: string;
+  inputClassName?: string;
   menuClassName?: string;
 }
 
 /**
  * Searchable floating combobox matching DhaanyaOS FloatingSelect styling.
- * Lets users both pick from the dropdown list and type free-text words to
- * dynamically narrow dropdown options and filter matching records.
+ * Supports both dropdown option picking and typing words to filter options
+ * (plus optional free-text search callbacks).
  */
 export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
   id,
   ariaLabel,
   value,
+  allValue = '',
   searchValue = '',
   onSelectOption,
   onSearchChange,
   options,
   placeholder,
-  emptyMessage = 'No matching options',
-  clearLabel = 'Clear',
+  mutedPlaceholder = false,
+  emptyMessage,
+  clearLabel,
+  allowClear = true,
+  required = false,
   disabled = false,
   className = '',
   triggerClassName = '',
+  inputClassName = '',
   menuClassName = '',
 }) => {
   const generatedId = useId();
   const controlId = id || generatedId;
   const listboxId = `${controlId}-listbox`;
+  const { t } = useTranslation();
+  const resolvedEmptyMessage = emptyMessage ?? t.stockHistory.noMatchingOption;
+  const resolvedClearLabel = clearLabel ?? t.datePicker.clear;
 
   const selectedOption = useMemo(
-    () => options.find((opt) => opt.value === value && opt.value !== '') || null,
-    [options, value]
+    () => options.find((opt) => opt.value === value && opt.value !== allValue) || null,
+    [allValue, options, value]
   );
 
   const [isOpen, setIsOpen] = useState(false);
@@ -63,18 +77,21 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // Sync input display text when parent state changes externally (e.g. Clear filters or option click)
+  // Sync displayed input text when parent state changes externally
   useEffect(() => {
     if (selectedOption) {
       setDraftText(selectedOption.label);
       setIsFiltering(false);
-    } else {
+    } else if (onSearchChange) {
       setDraftText(searchValue);
       if (!searchValue) {
         setIsFiltering(false);
       }
+    } else if (!isOpen) {
+      setDraftText('');
+      setIsFiltering(false);
     }
-  }, [selectedOption, searchValue]);
+  }, [isOpen, onSearchChange, searchValue, selectedOption]);
 
   const computeMenuPosition = () => {
     if (!containerRef.current || typeof window === 'undefined') return;
@@ -91,17 +108,24 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
   useEffect(() => {
     if (!isOpen) return;
 
+    const closeAndRevert = () => {
+      setIsOpen(false);
+      setHighlightedIndex(-1);
+      if (!onSearchChange) {
+        setDraftText(selectedOption?.label ?? '');
+        setIsFiltering(false);
+      }
+    };
+
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-        setHighlightedIndex(-1);
+        closeAndRevert();
       }
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsOpen(false);
-        setHighlightedIndex(-1);
+        closeAndRevert();
       }
     };
 
@@ -114,18 +138,18 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
       document.removeEventListener('touchstart', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, onSearchChange, selectedOption]);
 
   const visibleOptions = useMemo(() => {
     const query = isFiltering ? draftText.trim().toLowerCase() : '';
     if (!query) return options;
 
     return options.filter((opt) => {
-      if (opt.value === '') return false;
+      if (opt.value === allValue) return false;
       const haystack = `${opt.label} ${opt.keywords || ''}`.toLowerCase();
       return haystack.includes(query);
     });
-  }, [draftText, isFiltering, options]);
+  }, [allValue, draftText, isFiltering, options]);
 
   const openMenu = (enableFilter = false) => {
     if (disabled) return;
@@ -137,7 +161,7 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
 
   const handleSelect = (option: FloatingComboboxOption) => {
     onSelectOption(option.value);
-    setDraftText(option.value === '' ? '' : option.label);
+    setDraftText(option.value === allValue ? '' : option.label);
     setIsFiltering(false);
     setHighlightedIndex(-1);
     setIsOpen(false);
@@ -155,13 +179,23 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
 
     if (!nextText.trim()) {
       setIsFiltering(false);
-      onSelectOption('');
-      onSearchChange('');
+      if (onSearchChange) {
+        onSelectOption(allValue);
+        onSearchChange('');
+      } else if (allowClear || value !== allValue) {
+        if (!required) {
+          onSelectOption(allValue);
+        } else {
+          onSelectOption('');
+        }
+      }
       return;
     }
 
     setIsFiltering(true);
-    onSearchChange(nextText);
+    if (onSearchChange) {
+      onSearchChange(nextText);
+    }
   };
 
   const handleClear = (event: React.MouseEvent) => {
@@ -170,8 +204,8 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
     setDraftText('');
     setIsFiltering(false);
     setHighlightedIndex(-1);
-    onSelectOption('');
-    onSearchChange('');
+    onSelectOption(required ? '' : allValue);
+    onSearchChange?.('');
     inputRef.current?.focus();
   };
 
@@ -207,22 +241,36 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
         handleSelect(visibleOptions[0]);
       } else {
         setIsOpen(false);
+        if (!onSearchChange) {
+          setDraftText(selectedOption?.label ?? '');
+          setIsFiltering(false);
+        }
       }
     }
   };
 
-  const hasActiveValue = Boolean(value || draftText.trim());
-  const defaultAllOption = options.find((opt) => opt.value === '');
+  const showClearButton = allowClear && !disabled && Boolean((value && value !== allValue) || draftText.trim());
+  const defaultAllOption = options.find((opt) => opt.value === allValue);
   const resolvedPlaceholder = placeholder || defaultAllOption?.label || '';
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
+      {required && (
+        <input
+          tabIndex={-1}
+          aria-hidden="true"
+          required
+          value={value}
+          onChange={() => {}}
+          className="pointer-events-none absolute bottom-0 left-1/2 h-px w-px opacity-0"
+        />
+      )}
+
       <div
-        className={`relative flex w-full items-center rounded-xl border border-[#D7DEE7] bg-white shadow-2xs transition-all duration-150 focus-within:border-[#15548A] focus-within:ring-2 focus-within:ring-[#15548A]/20 dark:border-[#374151] dark:bg-[#1F2937] dark:focus-within:border-[#38BDF8] dark:focus-within:ring-[#258DB1]/25 ${
-          isOpen
-            ? 'border-[#15548A] ring-2 ring-[#15548A]/20 dark:border-[#38BDF8] dark:ring-[#258DB1]/25'
-            : ''
-        } ${disabled ? 'cursor-not-allowed opacity-60' : ''} ${triggerClassName}`}
+        className={`relative flex w-full items-center rounded-xl border border-[#D7DEE7] bg-white shadow-2xs transition-all duration-150 focus-within:border-[#15548A] focus-within:ring-2 focus-within:ring-[#15548A]/20 dark:border-[#374151] dark:bg-[#1F2937] dark:focus-within:border-[#38BDF8] dark:focus-within:ring-[#258DB1]/25 ${isOpen
+          ? 'border-[#15548A] ring-2 ring-[#15548A]/20 dark:border-[#38BDF8] dark:ring-[#258DB1]/25'
+          : ''
+          } ${disabled ? 'cursor-not-allowed opacity-60' : ''} ${triggerClassName}`}
       >
         <input
           ref={inputRef}
@@ -245,15 +293,19 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
           }}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          className="h-full w-full min-w-0 bg-transparent pl-3 pr-1 text-sm font-medium text-[#202B36] placeholder:text-[#202B36] focus:outline-hidden focus:placeholder:text-[#64748B] disabled:cursor-not-allowed dark:text-[#F3F4F6] dark:placeholder:text-[#F3F4F6] dark:focus:placeholder:text-[#AAB5C2]"
+          className={`h-full w-full min-w-0 bg-transparent pl-3 pr-1 text-sm font-medium text-[#202B36] focus:outline-hidden disabled:cursor-not-allowed dark:text-[#F3F4F6] ${
+            mutedPlaceholder
+              ? 'placeholder:font-normal placeholder:text-[#64748B] dark:placeholder:text-[#AAB5C2]'
+              : 'placeholder:text-[#202B36] focus:placeholder:text-[#64748B] dark:placeholder:text-[#F3F4F6] dark:focus:placeholder:text-[#AAB5C2]'
+          } ${inputClassName}`}
         />
 
         <div className="flex shrink-0 items-center gap-0.5 pr-2">
-          {hasActiveValue && !disabled && (
+          {showClearButton && (
             <button
               type="button"
               tabIndex={-1}
-              aria-label={clearLabel}
+              aria-label={resolvedClearLabel}
               onClick={handleClear}
               className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#E5E9EF]/70 hover:text-[#202B36] dark:text-[#AAB5C2] dark:hover:bg-[#374151] dark:hover:text-white"
             >
@@ -268,6 +320,10 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
             onClick={() => {
               if (isOpen) {
                 setIsOpen(false);
+                if (!onSearchChange) {
+                  setDraftText(selectedOption?.label ?? '');
+                  setIsFiltering(false);
+                }
               } else {
                 openMenu(false);
                 inputRef.current?.focus();
@@ -276,9 +332,8 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
             className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#15548A] transition-transform duration-150 dark:text-[#38BDF8]"
           >
             <ChevronDown
-              className={`h-4 w-4 transition-transform duration-150 ${
-                isOpen ? 'rotate-180' : ''
-              }`}
+              className={`h-4 w-4 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''
+                }`}
               aria-hidden="true"
             />
           </button>
@@ -297,14 +352,13 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
-          className={`absolute z-50 min-w-full w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-[#CBD5E1] bg-white p-1.5 shadow-[0_14px_34px_-6px_rgba(21,84,138,0.22),0_6px_14px_-4px_rgba(15,23,42,0.12)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_18px_38px_-6px_rgba(0,0,0,0.65),0_4px_14px_-2px_rgba(0,0,0,0.45)] dark:ring-[#38BDF8]/15 ${
-            openUpward ? 'bottom-full mb-2' : 'top-full mt-2'
-          } ${alignRight ? 'right-0' : 'left-0'} ${menuClassName}`}
+          className={`absolute z-50 min-w-full w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-[#CBD5E1] bg-white p-1.5 shadow-[0_14px_34px_-6px_rgba(21,84,138,0.22),0_6px_14px_-4px_rgba(15,23,42,0.12)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_18px_38px_-6px_rgba(0,0,0,0.65),0_4px_14px_-2px_rgba(0,0,0,0.45)] dark:ring-[#38BDF8]/15 ${openUpward ? 'bottom-full mb-2' : 'top-full mt-2'
+            } ${alignRight ? 'right-0' : 'left-0'} ${menuClassName}`}
         >
           <div className="max-h-60 space-y-1 overflow-y-auto overscroll-contain">
             {visibleOptions.length === 0 ? (
               <p className="px-3 py-2 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
-                {emptyMessage}
+                {resolvedEmptyMessage}
               </p>
             ) : (
               visibleOptions.map((option, idx) => {
@@ -318,13 +372,12 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
                     aria-selected={isSelected}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => handleSelect(option)}
-                    className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors focus:outline-hidden ${
-                      isSelected
-                        ? 'bg-[#15548A] text-white shadow-xs dark:bg-[#258DB1]'
-                        : isHighlighted
-                          ? 'bg-[#EBF3FA] text-[#15548A] dark:bg-[#182334] dark:text-[#38BDF8]'
-                          : 'text-[#202B36] hover:bg-[#F7F8F7] hover:text-[#15548A] dark:text-[#E5E7EB] dark:hover:bg-[#182334] dark:hover:text-[#38BDF8]'
-                    }`}
+                    className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors focus:outline-hidden ${isSelected
+                      ? 'bg-[#15548A] text-white shadow-xs dark:bg-[#258DB1]'
+                      : isHighlighted
+                        ? 'bg-[#EBF3FA] text-[#15548A] dark:bg-[#182334] dark:text-[#38BDF8]'
+                        : 'text-[#202B36] hover:bg-[#F7F8F7] hover:text-[#15548A] dark:text-[#E5E7EB] dark:hover:bg-[#182334] dark:hover:text-[#38BDF8]'
+                      }`}
                   >
                     <span className="truncate">{option.label}</span>
                     {isSelected && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}

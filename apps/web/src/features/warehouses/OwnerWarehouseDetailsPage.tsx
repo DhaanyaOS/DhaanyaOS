@@ -20,6 +20,7 @@ import {
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
+import { FloatingCombobox } from '../../components/FloatingCombobox';
 import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -217,9 +218,8 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
         window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
       } catch (error) {
         setExportError(
-          `${t.warehouseHistory.exportError} ${
-            error instanceof Error ? error.message : ''
-          }`.trim()
+          `${t.warehouseHistory.exportError} ${error instanceof Error ? error.message : ''
+            }`.trim()
         );
       } finally {
         setIsExporting(null);
@@ -262,8 +262,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
   }
   if (filters.direction) {
     activeFilterLabels.push(
-      `${t.stockApprovals.transactionTypeFilter}: ${
-        filters.direction === 'INWARD' ? t.stockApprovals.inward : t.stockApprovals.outward
+      `${t.stockApprovals.transactionTypeFilter}: ${filters.direction === 'INWARD' ? t.stockApprovals.inward : t.stockApprovals.outward
       }`
     );
   }
@@ -290,11 +289,10 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
     { value: '', label: t.warehouseHistory.allEmployees },
     ...visibleActors.map((actor) => ({
       value: actor.actorUserId,
-      label: `${actor.actorName} · ${
-        actor.actorRole === 'EMPLOYEE'
-          ? t.warehouseHistory.employeeRole
-          : t.warehouseHistory.ownerAdminRole
-      }`,
+      label: `${actor.actorName} · ${actor.actorRole === 'EMPLOYEE'
+        ? t.warehouseHistory.employeeRole
+        : t.warehouseHistory.ownerAdminRole
+        }`,
     })),
   ];
   const movementFilterOptions: FloatingSelectOption[] = [
@@ -357,11 +355,10 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                           {warehouse.warehouseCode}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
-                            warehouse.status.toUpperCase() === 'ACTIVE'
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                              : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                          }`}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${warehouse.status.toUpperCase() === 'ACTIVE'
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                            : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                            }`}
                         >
                           {warehouse.status.toUpperCase() === 'ACTIVE'
                             ? t.warehouses.statusActive
@@ -481,8 +478,8 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                       stockDetail.totals.totalCapacityKg > 0;
                     const capacityPct = hasCapacity
                       ? (stockDetail.totals.totalStockKg /
-                          (stockDetail.totals.totalCapacityKg as number)) *
-                        100
+                        (stockDetail.totals.totalCapacityKg as number)) *
+                      100
                       : null;
                     const capacityColors =
                       capacityPct !== null ? getStockLevelColors(capacityPct, isDark) : null;
@@ -524,9 +521,8 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                               {t.employeeWarehouse.metricTotalStock}
                             </p>
                             <p
-                              className={`mt-0.5 text-base font-extrabold tabular-nums ${
-                                capacityColors ? '' : 'text-[#15548A] dark:text-[#38BDF8]'
-                              }`}
+                              className={`mt-0.5 text-base font-extrabold tabular-nums ${capacityColors ? '' : 'text-[#15548A] dark:text-[#38BDF8]'
+                                }`}
                               style={capacityColors ? { color: capacityColors.accent } : undefined}
                             >
                               {formatStockTonnes(stockDetail.totals.totalStockKg)}
@@ -664,16 +660,16 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
 
               <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                    {t.warehouseHistory.commodityFilter}
-                    <FloatingSelect
+                  <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    <span>{t.warehouseHistory.commodityFilter}</span>
+                    <FloatingCombobox
                       ariaLabel={t.warehouseHistory.commodityFilter}
                       value={filters.commodityId || ''}
-                      onChange={(value) => updateFilter('commodityId', value)}
+                      onSelectOption={(value) => updateFilter('commodityId', value)}
                       options={commodityFilterOptions}
                       triggerClassName="h-10 rounded-lg"
                     />
-                  </label>
+                  </div>
                   <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                     {t.warehouseHistory.employeeFilter}
                     <FloatingSelect
@@ -800,13 +796,12 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                     return (
                       <article
                         key={transaction.id}
-                        className={`rounded-xl border p-4 ${
-                          isReversedOriginal
-                            ? 'border-rose-200 bg-rose-50/60 dark:border-rose-900 dark:bg-rose-950/20'
-                            : isReversal
-                              ? 'border-violet-200 bg-violet-50/50 dark:border-violet-900 dark:bg-violet-950/20'
-                              : 'border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937]'
-                        }`}
+                        className={`rounded-xl border p-4 ${isReversedOriginal
+                          ? 'border-rose-200 bg-rose-50/60 dark:border-rose-900 dark:bg-rose-950/20'
+                          : isReversal
+                            ? 'border-violet-200 bg-violet-50/50 dark:border-violet-900 dark:bg-violet-950/20'
+                            : 'border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937]'
+                          }`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0">
@@ -815,15 +810,14 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                                 {transaction.documentNumber}
                               </h3>
                               <span
-                                className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                                  isReversedOriginal
-                                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200'
-                                    : isReversal
-                                      ? 'bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200'
-                                      : transaction.transactionType === 'INWARD'
-                                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
-                                        : 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200'
-                                }`}
+                                className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${isReversedOriginal
+                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200'
+                                  : isReversal
+                                    ? 'bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200'
+                                    : transaction.transactionType === 'INWARD'
+                                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
+                                      : 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200'
+                                  }`}
                               >
                                 {transactionLabel(
                                   transaction.transactionType,

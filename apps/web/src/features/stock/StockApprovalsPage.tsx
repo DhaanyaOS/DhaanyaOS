@@ -9,6 +9,7 @@ import {
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
+import { FloatingCombobox, FloatingComboboxOption } from '../../components/FloatingCombobox';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
 import { useAutoLoadMore } from '../../hooks/useAutoLoadMore';
 import {
@@ -49,7 +50,7 @@ interface StockApprovalsToolbarProps {
   pendingCount: number;
   warehouseFilter: string;
   onWarehouseFilterChange: (nextValue: string) => void;
-  warehouseOptions: FloatingSelectOption[];
+  warehouseOptions: FloatingComboboxOption[];
   transactionTypeFilter: TransactionTypeFilter;
   onTransactionTypeFilterChange: (nextValue: TransactionTypeFilter) => void;
   typeOptions: FloatingSelectOption[];
@@ -80,13 +81,15 @@ const StockApprovalsToolbar = React.memo<StockApprovalsToolbarProps>(
       </div>
 
       <div className="ml-auto flex w-full flex-wrap gap-2 sm:w-auto">
-        <FloatingSelect
+        <FloatingCombobox
           ariaLabel={warehouseFilterLabel}
           value={warehouseFilter}
-          onChange={onWarehouseFilterChange}
+          allValue="ALL"
+          onSelectOption={onWarehouseFilterChange}
           options={warehouseOptions}
-          className="min-w-44 flex-1 sm:flex-none"
-          triggerClassName="h-9 rounded-md text-xs text-[#334155] dark:text-[#E2E8F0]"
+          className="min-w-48 flex-1 sm:flex-none"
+          triggerClassName="h-9 rounded-md"
+          inputClassName="text-xs text-[#334155] dark:text-[#E2E8F0]"
         />
         <FloatingSelect
           ariaLabel={transactionTypeFilterLabel}
@@ -534,12 +537,13 @@ export const StockApprovalsPage: React.FC = () => {
     </div>
   );
 
-  const warehouseOptions = useMemo<FloatingSelectOption[]>(
+  const warehouseOptions = useMemo<FloatingComboboxOption[]>(
     () => [
       { value: 'ALL', label: copy.allWarehouses },
       ...warehouses.map((warehouse) => ({
         value: warehouse.id,
         label: warehouse.name,
+        keywords: warehouse.warehouseCode,
       })),
     ],
     [copy.allWarehouses, warehouses]
