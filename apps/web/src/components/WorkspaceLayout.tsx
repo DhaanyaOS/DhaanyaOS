@@ -14,6 +14,7 @@ import {
   Users,
   Package,
   ClipboardCheck,
+  History,
   ArrowLeftRight,
   ClipboardList,
   LogOut,
@@ -301,6 +302,12 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                 label: t.workspace.navStockApprovals,
                 icon: ClipboardCheck,
                 isActive: location.pathname.startsWith(ROUTES.OWNER.STOCK_APPROVALS),
+              },
+              {
+                to: ROUTES.OWNER.STOCK_HISTORY,
+                label: t.workspace.navStockHistory,
+                icon: History,
+                isActive: location.pathname.startsWith(ROUTES.OWNER.STOCK_HISTORY),
               },
               {
                 to: ROUTES.OWNER.STOCK_MOVEMENT,

@@ -17,6 +17,7 @@ import { EmployeeWarehouseDashboardPage } from './features/employees/EmployeeWar
 import { EmployeeStockMovementPage } from './features/employees/EmployeeStockMovementPage';
 import { EmployeeSubmissionsPage } from './features/employees/EmployeeSubmissionsPage';
 import { StockApprovalsPage } from './features/stock/StockApprovalsPage';
+import { StockHistoryPage } from './features/stock/StockHistoryPage';
 import { OwnerStockMovementPage } from './features/stock/OwnerStockMovementPage';
 import { AcceptInvitationPage } from './features/invitations/AcceptInvitationPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -115,6 +116,7 @@ export const App: React.FC = () => {
               <Route path={ROUTES.OWNER.EMPLOYEES} element={<EmployeesPage />} />
               <Route path={ROUTES.OWNER.COMMODITIES} element={<CommoditiesPage />} />
               <Route path={ROUTES.OWNER.STOCK_APPROVALS} element={<StockApprovalsPage />} />
+              <Route path={ROUTES.OWNER.STOCK_HISTORY} element={<StockHistoryPage />} />
               <Route path={ROUTES.OWNER.STOCK_MOVEMENT} element={<OwnerStockMovementPage />} />
             </Route>
 
@@ -125,6 +127,7 @@ export const App: React.FC = () => {
             <Route path="/employees" element={<Navigate to={ROUTES.OWNER.EMPLOYEES} replace />} />
             <Route path="/commodities" element={<Navigate to={ROUTES.OWNER.COMMODITIES} replace />} />
             <Route path="/stock-approvals" element={<Navigate to={ROUTES.OWNER.STOCK_APPROVALS} replace />} />
+            <Route path="/stock-history" element={<Navigate to={ROUTES.OWNER.STOCK_HISTORY} replace />} />
 
             <Route path="/" element={<RoleHomeRedirect />} />
             <Route path="*" element={<Navigate to="/" replace />} />

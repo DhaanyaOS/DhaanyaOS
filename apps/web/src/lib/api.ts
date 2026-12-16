@@ -1356,3 +1356,121 @@ export async function exportWarehouseStockHistory(
   return res.blob();
 }
 
+export type UnifiedStockHistoryStatus =
+  | 'POSTED'
+  | 'APPROVED'
+  | 'PENDING_APPROVAL'
+  | 'REJECTED'
+  | 'WITHDRAWN'
+  | 'REVERSED';
+
+export type UnifiedStockHistoryType = 'OPENING' | 'INWARD' | 'OUTWARD' | 'REVERSAL';
+export type UnifiedStockActorRole = 'EMPLOYEE' | 'OWNER_ADMIN';
+
+export interface UnifiedStockHistoryFilters {
+  warehouseId?: string;
+  warehouseSearch?: string;
+  commodityId?: string;
+  commoditySearch?: string;
+  actorUserId?: string;
+  actorSearch?: string;
+  actorRole?: UnifiedStockActorRole;
+  transactionType?: UnifiedStockHistoryType;
+  status?: UnifiedStockHistoryStatus;
+  fromDate?: string;
+  toDate?: string;
+  supplier?: string;
+  customer?: string;
+}
+
+export interface UnifiedStockHistoryItem {
+  id: string;
+  commodityId: string;
+  commodityName: string;
+  entryType: 'OPENING' | 'INWARD' | 'OUTWARD' | 'REVERSAL';
+  enteredQuantity: number;
+  enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
+  bagWeightKg: number | null;
+  quantityKg: number;
+  pricePerUnit: number | null;
+  priceUnit: StockPriceUnit | null;
+}
+
+export interface UnifiedStockHistoryEntry {
+  id: string;
+  entrySource: 'SUBMISSION' | 'DIRECT';
+  submissionId: string | null;
+  transactionId: string | null;
+  documentNumber: string | null;
+  reversalOfDocumentNumber: string | null;
+  warehouseId: string;
+  warehouseName: string;
+  warehouseCode: string;
+  transactionType: UnifiedStockHistoryType;
+  status: UnifiedStockHistoryStatus;
+  transactionDate: string;
+  createdAt: string;
+  actorUserId: string;
+  actorRole: UnifiedStockActorRole;
+  actorName: string;
+  referenceNumber: string | null;
+  vehicleNumber: string | null;
+  senderName: string | null;
+  senderCity: string | null;
+  receiverName: string | null;
+  receiverCity: string | null;
+  supplierName: string | null;
+  customerName: string | null;
+  notes: string | null;
+  rejectionReason: string | null;
+  items: UnifiedStockHistoryItem[];
+}
+
+export interface UnifiedStockHistoryActor {
+  actorUserId: string;
+  actorRole: UnifiedStockActorRole;
+  actorName: string;
+}
+
+export interface UnifiedStockHistoryPage {
+  entries: UnifiedStockHistoryEntry[];
+  actors: UnifiedStockHistoryActor[];
+  pagination: { limit: number; offset: number; total: number };
+}
+
+/** Fetch unified business-wide stock entry history (direct owner/admin entries + employee submissions). */
+export async function getUnifiedStockHistory(
+  filters: UnifiedStockHistoryFilters = {},
+  limit = 10,
+  offset = 0
+): Promise<UnifiedStockHistoryPage> {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+  const res = await fetchWithAuth(`/api/stock/history?${params.toString()}`, {
+    method: 'GET',
+  });
+  return readStockSubmissionResponse(res, 'Failed to load stock history');
+}
+
+/** Export all matching business-wide stock history entries to Excel (.xlsx) or PDF (.pdf). */
+export async function exportUnifiedStockHistory(
+  filters: UnifiedStockHistoryFilters,
+  format: 'xlsx' | 'pdf'
+): Promise<Blob> {
+  const params = new URLSearchParams({ format });
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+  const res = await fetchWithAuth(`/api/stock/history/export?${params.toString()}`, {
+    method: 'GET',
+  });
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error(json?.error?.message || `Failed to export stock history: HTTP ${res.status}`);
+  }
+  return res.blob();
+}
+
+

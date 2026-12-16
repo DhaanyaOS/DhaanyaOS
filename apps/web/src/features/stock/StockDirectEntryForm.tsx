@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { FloatingSelect } from '../../components/FloatingSelect';
+import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   BusinessCommodity,
@@ -239,10 +240,17 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
               triggerClassName="h-10 rounded-md dark:bg-[#182334]"
             />
           </label>
-          <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-            {copy.transactionDate}
-            <input required type="date" value={transactionDate} onChange={(event) => setTransactionDate(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" />
-          </label>
+          <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+            <span>{copy.transactionDate}</span>
+            <FloatingDatePicker
+              required
+              allowClear={false}
+              ariaLabel={copy.transactionDate}
+              value={transactionDate}
+              onChange={setTransactionDate}
+              triggerClassName="h-10 rounded-md"
+            />
+          </div>
           <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
             {copy.referenceNumber}
             <input value={referenceNumber} onChange={(event) => setReferenceNumber(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" />

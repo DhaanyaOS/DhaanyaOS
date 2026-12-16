@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { FloatingSelect } from '../../components/FloatingSelect';
+import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SubmissionListRowsSkeleton } from '../../components/ShimmerSkeletons';
 import { useAutoLoadMore } from '../../hooks/useAutoLoadMore';
@@ -438,16 +439,17 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                 </div>
               </fieldset>
 
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                {copy.transactionDateLabel}
-                <input
+              <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                <span>{copy.transactionDateLabel}</span>
+                <FloatingDatePicker
                   required
-                  type="date"
+                  allowClear={false}
+                  ariaLabel={copy.transactionDateLabel}
                   value={transactionDate}
-                  onChange={(event) => setTransactionDate(event.target.value)}
-                  className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                  onChange={setTransactionDate}
+                  triggerClassName="h-10 rounded-md"
                 />
-              </label>
+              </div>
 
               <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                 {copy.referenceNumberLabel}

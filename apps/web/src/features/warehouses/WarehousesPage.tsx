@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Warehouse as WarehouseIcon,
@@ -23,6 +24,7 @@ import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
 import { FloatingSelect } from '../../components/FloatingSelect';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import {
   WarehouseCardsSkeleton,
 } from '../../components/ShimmerSkeletons';
@@ -111,6 +113,7 @@ export const WarehousesPage: React.FC = () => {
   // Shared Create / Edit form state
   const [showForm, setShowForm] = useState(false);
   const [editingWarehouse, setEditingWarehouse] = useState<Warehouse | null>(null);
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [values, setValues] = useState<WarehouseFormValues>({
     name: '',
     address: '',
@@ -286,6 +289,7 @@ export const WarehousesPage: React.FC = () => {
     setErrors({});
     setFormError(null);
     setEditingWarehouse(null);
+    setConfirmSaveOpen(false);
     setAvailableCommodities([]);
     setPreselectedInactiveCommodities([]);
     setInitialAssignedCommodityIds([]);
@@ -308,6 +312,7 @@ export const WarehousesPage: React.FC = () => {
     setErrors({});
     setTouchedName(false);
     setEditingWarehouse(warehouse);
+    setConfirmSaveOpen(false);
     setValues({
       name: warehouse.name || '',
       address: warehouse.address || '',
@@ -324,7 +329,6 @@ export const WarehousesPage: React.FC = () => {
     setInitialAssignedCommodityIds([]);
     setSelectedCommodityIds([]);
     setShowForm(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
     void loadFormCommodities(warehouse.id);
   }, [loadFormCommodities]);
 
@@ -343,6 +347,28 @@ export const WarehousesPage: React.FC = () => {
     resetForm();
     setShowForm(false);
   }, [resetForm]);
+
+  const isEditModalOpen = showForm && editingWarehouse !== null && canManageWarehouses;
+
+  useEffect(() => {
+    if (!isEditModalOpen) return;
+
+    const { body } = document;
+    const prevOverflow = body.style.overflow;
+    body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSubmitting && !confirmSaveOpen) {
+        closeForm();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isEditModalOpen, isSubmitting, confirmSaveOpen, closeForm]);
 
   const refreshActiveCatalogue = useCallback(async (fallbackCommodity?: BusinessCommodity) => {
     try {
@@ -457,20 +483,8 @@ export const WarehousesPage: React.FC = () => {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeSave = async () => {
     if (isSubmitting) return;
-
-    setTouchedName(true);
-    setFormError(null);
-    setSuccessMessage(null);
-
-    const validationErrors = validateForm(values);
-    setErrors(validationErrors);
-    if (Object.keys(validationErrors).length > 0) {
-      return;
-    }
-
     setIsSubmitting(true);
 
     const capacityParsed = parseCapacityInputToKg(values.totalCapacity, values.capacityUnit);
@@ -563,8 +577,31 @@ export const WarehousesPage: React.FC = () => {
         setFormError(apiErr.message || t.auth.genericError);
       }
     } finally {
+      setConfirmSaveOpen(false);
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+
+    setTouchedName(true);
+    setFormError(null);
+    setSuccessMessage(null);
+
+    const validationErrors = validateForm(values);
+    setErrors(validationErrors);
+    if (Object.keys(validationErrors).length > 0) {
+      return;
+    }
+
+    if (editingWarehouse) {
+      setConfirmSaveOpen(true);
+      return;
+    }
+
+    await executeSave();
   };
 
   const totalCount = warehouses.length;
@@ -581,6 +618,8 @@ export const WarehousesPage: React.FC = () => {
     () => <WarehouseIcon className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
     []
   );
+
+  const isCreateFormOpen = showForm && !editingWarehouse;
 
   const headerActions = useMemo(
     () => (
@@ -600,7 +639,7 @@ export const WarehousesPage: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              if (showForm) {
+              if (isCreateFormOpen) {
                 closeForm();
               } else {
                 openCreateForm();
@@ -608,7 +647,7 @@ export const WarehousesPage: React.FC = () => {
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40"
           >
-            {showForm ? (
+            {isCreateFormOpen ? (
               <>
                 <X className="w-4 h-4" />
                 <span>{t.warehouses.cancelButton}</span>
@@ -627,16 +666,205 @@ export const WarehousesPage: React.FC = () => {
       activeCount,
       canManageWarehouses,
       closeForm,
+      isCreateFormOpen,
       isLoading,
       loadError,
       openCreateForm,
-      showForm,
       t.warehouses.activeLabel,
       t.warehouses.addWarehouse,
       t.warehouses.cancelButton,
       t.warehouses.totalLabel,
       totalCount,
     ]
+  );
+
+  const renderWarehouseFormBody = () => (
+    <>
+      {/* Read-only code badge (when editing) or auto-code notice (when creating) */}
+      {editingWarehouse ? (
+        <div className="mb-5 p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between gap-3">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]">
+            {t.warehouses.codeInputLabel}
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-xs font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+            <Hash className="w-3.5 h-3.5" />
+            <span>{editingWarehouse.warehouseCode}</span>
+          </span>
+        </div>
+      ) : (
+        <div className="mb-5 p-3.5 rounded-xl bg-blue-50/70 dark:bg-sky-950/30 border border-blue-100 dark:border-sky-900/40 text-xs text-[#15548A] dark:text-sky-300 flex items-center gap-2.5">
+          <Info className="w-4 h-4 text-[#258DB1] shrink-0" />
+          <span>{t.warehouses.autoCodeNotice}</span>
+        </div>
+      )}
+
+      {formError && (
+        <div
+          className="mb-5 p-4 rounded-xl bg-red-50/80 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 flex items-start gap-3"
+          role="alert"
+        >
+          <AlertTriangle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+          <span className="font-semibold">{formError}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <FormInput
+            id="warehouse-name-input"
+            label={t.warehouses.nameLabel}
+            type="text"
+            value={values.name}
+            disabled={isSubmitting}
+            placeholder={t.warehouses.namePlaceholder}
+            error={touchedName ? errors.name : undefined}
+            onChange={(e) => handleChange('name', e.target.value)}
+            onBlur={() => {
+              setTouchedName(true);
+              setErrors(validateForm(values));
+            }}
+            leftIcon={<Building2 className="w-4 h-4" />}
+          />
+
+          <FormInput
+            id="warehouse-storage-focus-input"
+            label={t.warehouses.storageFocusLabel}
+            type="text"
+            value={values.storageFocus}
+            disabled={isSubmitting}
+            placeholder={t.warehouses.storageFocusPlaceholder}
+            onChange={(e) => handleChange('storageFocus', e.target.value)}
+            leftIcon={<Package className="w-4 h-4" />}
+          />
+        </div>
+
+        <FormInput
+          id="warehouse-address-input"
+          label={t.warehouses.addressInputLabel}
+          type="text"
+          value={values.address}
+          disabled={isSubmitting}
+          placeholder={t.warehouses.addressPlaceholder}
+          onChange={(e) => handleChange('address', e.target.value)}
+          leftIcon={<MapPin className="w-4 h-4" />}
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <FormInput
+            id="warehouse-city-input"
+            label={t.warehouses.cityLabel}
+            type="text"
+            value={values.city}
+            disabled={isSubmitting}
+            placeholder={t.warehouses.cityPlaceholder}
+            onChange={(e) => handleChange('city', e.target.value)}
+          />
+
+          <FormInput
+            id="warehouse-state-input"
+            label={t.warehouses.stateLabel}
+            type="text"
+            value={values.state}
+            disabled={isSubmitting}
+            placeholder={t.warehouses.statePlaceholder}
+            onChange={(e) => handleChange('state', e.target.value)}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="sm:col-span-2">
+            <FormInput
+              id="warehouse-capacity-input"
+              label={t.warehouses.capacityLabel}
+              type="number"
+              min="0.001"
+              max="1000000000"
+              step="0.001"
+              inputMode="decimal"
+              value={values.totalCapacity}
+              disabled={isSubmitting}
+              placeholder={t.warehouses.capacityPlaceholder}
+              error={errors.totalCapacity}
+              onChange={(e) => handleChange('totalCapacity', e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="warehouse-capacity-unit"
+              className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]"
+            >
+              {t.warehouses.capacityUnitLabel}
+            </label>
+            <FloatingSelect
+              id="warehouse-capacity-unit"
+              ariaLabel={t.warehouses.capacityUnitLabel}
+              value={values.capacityUnit}
+              disabled={isSubmitting}
+              onChange={(nextValue) => handleChange('capacityUnit', nextValue)}
+              options={[
+                { value: 'KG', label: 'KG' },
+                { value: 'QUINTAL', label: 'QUINTAL' },
+                { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
+              ]}
+              triggerClassName="h-[46px] dark:bg-[#182334]"
+            />
+          </div>
+        </div>
+        <p className="text-[11px] text-[#64748B] dark:text-[#AAB5C2] -mt-2">
+          {t.warehouses.capacityHelp}
+        </p>
+
+        <CommodityMultiSelect
+          availableCommodities={availableCommodities}
+          preselectedInactiveCommodities={preselectedInactiveCommodities}
+          selectedIds={selectedCommodityIds}
+          onChange={setSelectedCommodityIds}
+          isLoading={isLoadingCommodities}
+          error={commoditiesLoadError}
+          onRetry={() => void loadFormCommodities(editingWarehouse?.id)}
+          disabled={isSubmitting}
+          onNavigateToCatalogue={() => navigate(ROUTES.OWNER.COMMODITIES)}
+          canCreateInline={canManageWarehouses}
+          onCreateInlineCommodity={handleCreateInlineCommodity}
+          onRetryInlineAssignment={
+            editingWarehouse ? handleRetryInlineAssignment : undefined
+          }
+        />
+
+        <div className="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={closeForm}
+            className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#1F2937] transition-colors disabled:opacity-50"
+          >
+            {t.warehouses.cancelButton}
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting || (editingWarehouse !== null && isLoadingCommodities)}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed group"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>
+                  {editingWarehouse ? t.warehouses.savingChanges : t.warehouses.submitting}
+                </span>
+              </>
+            ) : (
+              <>
+                <span>
+                  {editingWarehouse ? t.warehouses.saveChanges : t.warehouses.submitButton}
+                </span>
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </>
   );
 
   return (
@@ -714,16 +942,16 @@ export const WarehousesPage: React.FC = () => {
           </div>
         )}
 
-        {/* Shared Create / Edit Warehouse Form */}
-        {showForm && canManageWarehouses && (
+        {/* Inline Create Warehouse Form */}
+        {isCreateFormOpen && canManageWarehouses && (
           <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200">
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
                 <h2 className="text-lg sm:text-xl font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                  {editingWarehouse ? t.warehouses.editFormTitle : t.warehouses.formTitle}
+                  {t.warehouses.formTitle}
                 </h2>
                 <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                  {editingWarehouse ? t.warehouses.editFormSubtitle : t.warehouses.formSubtitle}
+                  {t.warehouses.formSubtitle}
                 </p>
               </div>
               <button
@@ -736,190 +964,7 @@ export const WarehousesPage: React.FC = () => {
               </button>
             </div>
 
-            {/* Read-only code badge (when editing) or auto-code notice (when creating) */}
-            {editingWarehouse ? (
-              <div className="mb-5 p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]">
-                  {t.warehouses.codeInputLabel}
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-xs font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
-                  <Hash className="w-3.5 h-3.5" />
-                  <span>{editingWarehouse.warehouseCode}</span>
-                </span>
-              </div>
-            ) : (
-              <div className="mb-5 p-3.5 rounded-xl bg-blue-50/70 dark:bg-sky-950/30 border border-blue-100 dark:border-sky-900/40 text-xs text-[#15548A] dark:text-sky-300 flex items-center gap-2.5">
-                <Info className="w-4 h-4 text-[#258DB1] shrink-0" />
-                <span>{t.warehouses.autoCodeNotice}</span>
-              </div>
-            )}
-
-            {formError && (
-              <div
-                className="mb-5 p-4 rounded-xl bg-red-50/80 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 flex items-start gap-3"
-                role="alert"
-              >
-                <AlertTriangle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-                <span className="font-semibold">{formError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} noValidate className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormInput
-                  id="warehouse-name-input"
-                  label={t.warehouses.nameLabel}
-                  type="text"
-                  value={values.name}
-                  disabled={isSubmitting}
-                  placeholder={t.warehouses.namePlaceholder}
-                  error={touchedName ? errors.name : undefined}
-                  onChange={(e) => handleChange('name', e.target.value)}
-                  onBlur={() => {
-                    setTouchedName(true);
-                    setErrors(validateForm(values));
-                  }}
-                  leftIcon={<Building2 className="w-4 h-4" />}
-                />
-
-                <FormInput
-                  id="warehouse-storage-focus-input"
-                  label={t.warehouses.storageFocusLabel}
-                  type="text"
-                  value={values.storageFocus}
-                  disabled={isSubmitting}
-                  placeholder={t.warehouses.storageFocusPlaceholder}
-                  onChange={(e) => handleChange('storageFocus', e.target.value)}
-                  leftIcon={<Package className="w-4 h-4" />}
-                />
-              </div>
-
-              <FormInput
-                id="warehouse-address-input"
-                label={t.warehouses.addressInputLabel}
-                type="text"
-                value={values.address}
-                disabled={isSubmitting}
-                placeholder={t.warehouses.addressPlaceholder}
-                onChange={(e) => handleChange('address', e.target.value)}
-                leftIcon={<MapPin className="w-4 h-4" />}
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormInput
-                  id="warehouse-city-input"
-                  label={t.warehouses.cityLabel}
-                  type="text"
-                  value={values.city}
-                  disabled={isSubmitting}
-                  placeholder={t.warehouses.cityPlaceholder}
-                  onChange={(e) => handleChange('city', e.target.value)}
-                />
-
-                <FormInput
-                  id="warehouse-state-input"
-                  label={t.warehouses.stateLabel}
-                  type="text"
-                  value={values.state}
-                  disabled={isSubmitting}
-                  placeholder={t.warehouses.statePlaceholder}
-                  onChange={(e) => handleChange('state', e.target.value)}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2">
-                  <FormInput
-                    id="warehouse-capacity-input"
-                    label={t.warehouses.capacityLabel}
-                    type="number"
-                    min="0.001"
-                    max="1000000000"
-                    step="0.001"
-                    inputMode="decimal"
-                    value={values.totalCapacity}
-                    disabled={isSubmitting}
-                    placeholder={t.warehouses.capacityPlaceholder}
-                    error={errors.totalCapacity}
-                    onChange={(e) => handleChange('totalCapacity', e.target.value)}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="warehouse-capacity-unit"
-                    className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]"
-                  >
-                    {t.warehouses.capacityUnitLabel}
-                  </label>
-                  <FloatingSelect
-                    id="warehouse-capacity-unit"
-                    ariaLabel={t.warehouses.capacityUnitLabel}
-                    value={values.capacityUnit}
-                    disabled={isSubmitting}
-                    onChange={(nextValue) => handleChange('capacityUnit', nextValue)}
-                    options={[
-                      { value: 'KG', label: 'KG' },
-                      { value: 'QUINTAL', label: 'QUINTAL' },
-                      { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
-                    ]}
-                    triggerClassName="h-[46px] dark:bg-[#182334]"
-                  />
-                </div>
-              </div>
-              <p className="text-[11px] text-[#64748B] dark:text-[#AAB5C2] -mt-2">
-                {t.warehouses.capacityHelp}
-              </p>
-
-              <CommodityMultiSelect
-                availableCommodities={availableCommodities}
-                preselectedInactiveCommodities={preselectedInactiveCommodities}
-                selectedIds={selectedCommodityIds}
-                onChange={setSelectedCommodityIds}
-                isLoading={isLoadingCommodities}
-                error={commoditiesLoadError}
-                onRetry={() => void loadFormCommodities(editingWarehouse?.id)}
-                disabled={isSubmitting}
-                onNavigateToCatalogue={() => navigate(ROUTES.OWNER.COMMODITIES)}
-                canCreateInline={canManageWarehouses}
-                onCreateInlineCommodity={handleCreateInlineCommodity}
-                onRetryInlineAssignment={
-                  editingWarehouse ? handleRetryInlineAssignment : undefined
-                }
-              />
-
-              <div className="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={closeForm}
-                  className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#1F2937] transition-colors disabled:opacity-50"
-                >
-                  {t.warehouses.cancelButton}
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting || (editingWarehouse !== null && isLoadingCommodities)}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed group"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>
-                        {editingWarehouse ? t.warehouses.savingChanges : t.warehouses.submitting}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span>
-                        {editingWarehouse ? t.warehouses.saveChanges : t.warehouses.submitButton}
-                      </span>
-                      <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
+            {renderWarehouseFormBody()}
           </div>
         )}
 
@@ -968,6 +1013,10 @@ export const WarehousesPage: React.FC = () => {
                     b.availableQuantityKg - a.availableQuantityKg || a.name.localeCompare(b.name)
                 );
               const maxQuantityKg = stockedCommodities[0]?.availableQuantityKg || 0;
+              const stockedCommoditiesLabel =
+                stockedCommodities.length > 0
+                  ? stockedCommodities.map((commodity) => commodity.name).join(', ')
+                  : warehouse.storageFocus || t.warehouses.generalStorage;
 
               return (
                 <article
@@ -997,9 +1046,7 @@ export const WarehousesPage: React.FC = () => {
                           </span>
                           <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
                             <Package className="h-3.5 w-3.5 shrink-0 text-[#258DB1]" />
-                            <span className="break-words">
-                              {warehouse.storageFocus || t.warehouses.generalStorage}
-                            </span>
+                            <span className="break-words">{stockedCommoditiesLabel}</span>
                           </span>
                         </div>
                       </div>
@@ -1129,6 +1176,98 @@ export const WarehousesPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Centered Floating Edit Warehouse Container (All Screen Sizes) */}
+      {isEditModalOpen &&
+        editingWarehouse &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px] overscroll-contain"
+            onClick={() => {
+              if (!isSubmitting && !confirmSaveOpen) closeForm();
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="edit-warehouse-modal-title"
+              onClick={(event) => event.stopPropagation()}
+              className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#38BDF8]/15"
+            >
+              <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E5E9EF] px-5 py-4 dark:border-[#374151] sm:px-6">
+                <div className="min-w-0">
+                  <div className="mb-1.5 h-1 w-7 rounded-full bg-[#F4B51B]" aria-hidden="true" />
+                  <h2
+                    id="edit-warehouse-modal-title"
+                    className="text-lg font-extrabold tracking-tight text-[#202B36] dark:text-[#F3F4F6] sm:text-xl"
+                  >
+                    {t.warehouses.editFormTitle}
+                  </h2>
+                  <p className="mt-1 text-xs text-[#64748B] dark:text-[#AAB5C2] sm:text-sm">
+                    {t.warehouses.editFormSubtitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={closeForm}
+                  aria-label={t.warehouses.cancelButton}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 dark:border-[#374151] dark:bg-[#182334] dark:text-[#AAB5C2] dark:hover:bg-[#374151] dark:hover:text-[#F3F4F6] dark:focus:ring-[#38BDF8]/30"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="dashboard-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6">
+                {renderWarehouseFormBody()}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Save Changes Confirmation Floating Dialog (All Screen Sizes) */}
+      <ConfirmDialog
+        isOpen={Boolean(editingWarehouse && confirmSaveOpen)}
+        title={t.warehouses.saveConfirmTitle}
+        detail={
+          editingWarehouse ? (
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs px-2 py-0.5 rounded bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151]">
+                  {editingWarehouse.warehouseCode}
+                </span>
+                <span>{values.name.trim() || editingWarehouse.name}</span>
+              </div>
+              <div className="text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                {[
+                  values.city.trim() || values.state.trim()
+                    ? [values.city.trim(), values.state.trim()].filter(Boolean).join(', ')
+                    : null,
+                  values.totalCapacity.trim()
+                    ? `${values.totalCapacity.trim()} ${values.capacityUnit}`
+                    : null,
+                  t.warehouses.selectedCommoditiesCount.replace(
+                    '{count}',
+                    String(selectedCommodityIds.length)
+                  ),
+                ]
+                  .filter(Boolean)
+                  .join(' • ')}
+              </div>
+            </div>
+          ) : undefined
+        }
+        message={t.warehouses.saveConfirmDesc}
+        confirmLabel={t.warehouses.saveChanges}
+        cancelLabel={t.warehouses.cancelButton}
+        isConfirming={isSubmitting}
+        onConfirm={() => void executeSave()}
+        onCancel={() => {
+          if (!isSubmitting) setConfirmSaveOpen(false);
+        }}
+      />
     </WorkspaceLayout>
   );
 };

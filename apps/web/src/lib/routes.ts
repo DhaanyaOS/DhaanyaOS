@@ -14,6 +14,7 @@ export const ROUTES = {
     EMPLOYEES: '/owner/employees',
     COMMODITIES: '/owner/commodities',
     STOCK_APPROVALS: '/owner/stock-approvals',
+    STOCK_HISTORY: '/owner/stock-history',
     STOCK_MOVEMENT: '/owner/stock-movement',
   },
   EMPLOYEE: {

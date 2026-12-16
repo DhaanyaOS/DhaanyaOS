@@ -12,6 +12,7 @@ import { commodityRouter } from './routes/commodity.routes.js';
 import { commoditySubmissionRouter } from './routes/commodity-submission.routes.js';
 import { stockSubmissionRouter } from './routes/stock-submission.routes.js';
 import { stockRouter } from './routes/stock.routes.js';
+import { stockHistoryRouter } from './routes/stock-history.routes.js';
 import { warehouseStockHistoryRouter } from './routes/warehouse-stock-history.routes.js';
 import { notFoundHandler } from './middleware/not-found.js';
 import { errorHandler } from './middleware/error-handler.js';
@@ -70,6 +71,7 @@ export function createApp(): Express {
   app.use('/api/commodity-submissions', commoditySubmissionRouter);
   app.use('/api/stock-submissions', stockSubmissionRouter);
   app.use('/api/stock', warehouseStockHistoryRouter);
+  app.use('/api/stock', stockHistoryRouter);
   app.use('/api/stock', stockRouter);
 
   // Centralized 404 handler

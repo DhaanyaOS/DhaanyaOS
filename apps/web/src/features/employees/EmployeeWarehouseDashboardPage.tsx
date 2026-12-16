@@ -65,6 +65,16 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
   const isLoading = isAccessLoading || (!detail && !error && !accessError);
   const combinedError = accessError || error;
   const warehouse = detail?.warehouse;
+  const stockedCommodities = (detail?.commodities || [])
+    .filter((commodity) => commodity.availableQuantityKg > 0)
+    .sort(
+      (a, b) =>
+        b.availableQuantityKg - a.availableQuantityKg || a.name.localeCompare(b.name)
+    );
+  const stockedCommoditiesLabel =
+    stockedCommodities.length > 0
+      ? stockedCommodities.map((commodity) => commodity.name).join(', ')
+      : warehouse?.storageFocus || t.warehouses.generalStorage;
   const locationParts = [warehouse?.city, warehouse?.state].filter(Boolean);
   const locationText =
     locationParts.length > 0 ? locationParts.join(', ') : t.warehouses.noLocation;
@@ -147,8 +157,8 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
                     </span>
 
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 font-medium">
-                      <Package className="w-3.5 h-3.5 text-[#F4B51B]" />
-                      <span>{warehouse.storageFocus || t.warehouses.generalStorage}</span>
+                      <Package className="w-3.5 h-3.5 text-[#F4B51B] shrink-0" />
+                      <span className="break-words">{stockedCommoditiesLabel}</span>
                     </span>
                   </div>
 

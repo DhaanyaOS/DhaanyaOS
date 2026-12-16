@@ -90,6 +90,7 @@ export interface TranslationSchema {
     navEmployees: string;
     navCommodities: string;
     navStockApprovals: string;
+    navStockHistory: string;
     navStockMovement: string;
     navEmployeeDashboard: string;
     navEmployeeWarehouses: string;
@@ -219,6 +220,8 @@ export interface TranslationSchema {
     totalCapacityLabel: string;
     totalStoredLabel: string;
     totalEmptyLabel: string;
+    saveConfirmTitle: string;
+    saveConfirmDesc: string;
   };
   employees: {
     pageTitle: string;
@@ -577,6 +580,34 @@ export interface TranslationSchema {
       RESTORED: string;
     };
   };
+  stockHistory: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    listTitle: string;
+    detailsTitle: string;
+    enteredByFilter: string;
+    allActors: string;
+    roleFilter: string;
+    allRoles: string;
+    statusFilter: string;
+    documentNumber: string;
+    enteredBy: string;
+    directEntryBadge: string;
+    employeeSubmissionBadge: string;
+    selectEntry: string;
+    emptyList: string;
+    pageSummary: string;
+    noMatchingOption: string;
+    statusLabels: {
+      POSTED: string;
+      APPROVED: string;
+      PENDING_APPROVAL: string;
+      REJECTED: string;
+      WITHDRAWN: string;
+      REVERSED: string;
+    };
+  };
   commodities: {
     pageTitle: string;
     pageSubtitle: string;
@@ -674,5 +705,17 @@ export interface TranslationSchema {
     en: string;
     hi: string;
     mr: string;
+  };
+  datePicker: {
+    placeholder: string;
+    today: string;
+    yesterday: string;
+    clear: string;
+    previousMonth: string;
+    nextMonth: string;
+    previousYear: string;
+    nextYear: string;
+    previousYears: string;
+    nextYears: string;
   };
 }

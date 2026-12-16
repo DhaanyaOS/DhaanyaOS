@@ -20,6 +20,7 @@ import {
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
+import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
@@ -232,6 +233,10 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
     (commodity) => commodity.availableQuantityKg > 0
   );
   const largestStockQuantityKg = currentStockCommodities[0]?.availableQuantityKg || 0;
+  const stockedCommoditiesLabel =
+    currentStockCommodities.length > 0
+      ? currentStockCommodities.map((commodity) => commodity.name).join(', ')
+      : warehouse?.storageFocus || '';
   const locationParts = [warehouse?.city, warehouse?.state].filter(Boolean);
   const locationText =
     locationParts.length > 0 ? locationParts.join(', ') : t.warehouses.noLocation;
@@ -366,10 +371,10 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                           <MapPin className="h-3.5 w-3.5 text-[#258DB1]" />
                           {locationText}
                         </span>
-                        {warehouse.storageFocus && (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
-                            <Package className="h-3.5 w-3.5 text-[#258DB1]" />
-                            {warehouse.storageFocus}
+                        {stockedCommoditiesLabel && (
+                          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                            <Package className="h-3.5 w-3.5 shrink-0 text-[#258DB1]" />
+                            <span className="break-words">{stockedCommoditiesLabel}</span>
                           </span>
                         )}
                       </div>
@@ -709,24 +714,26 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                       {t.warehouseHistory.dateRange}
                     </p>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <label className="flex flex-col gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
-                        {t.warehouseHistory.fromDate}
-                        <input
-                          type="date"
+                      <div className="flex flex-col gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                        <span>{t.warehouseHistory.fromDate}</span>
+                        <FloatingDatePicker
+                          ariaLabel={t.warehouseHistory.fromDate}
                           value={filters.fromDate || ''}
-                          onChange={(event) => updateFilter('fromDate', event.target.value)}
-                          className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                          max={filters.toDate}
+                          onChange={(nextDate) => updateFilter('fromDate', nextDate)}
+                          triggerClassName="h-10 rounded-lg"
                         />
-                      </label>
-                      <label className="flex flex-col gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
-                        {t.warehouseHistory.toDate}
-                        <input
-                          type="date"
+                      </div>
+                      <div className="flex flex-col gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                        <span>{t.warehouseHistory.toDate}</span>
+                        <FloatingDatePicker
+                          ariaLabel={t.warehouseHistory.toDate}
                           value={filters.toDate || ''}
-                          onChange={(event) => updateFilter('toDate', event.target.value)}
-                          className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                          min={filters.fromDate}
+                          onChange={(nextDate) => updateFilter('toDate', nextDate)}
+                          triggerClassName="h-10 rounded-lg"
                         />
-                      </label>
+                      </div>
                     </div>
                   </div>
                 </div>
