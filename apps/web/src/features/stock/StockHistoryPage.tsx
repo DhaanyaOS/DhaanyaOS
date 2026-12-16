@@ -204,10 +204,10 @@ export const StockHistoryPage: React.FC = () => {
   useEffect(() => {
     const hasPendingText = Boolean(
       filters.warehouseSearch ||
-        filters.commoditySearch ||
-        filters.actorSearch ||
-        filters.supplier ||
-        filters.customer
+      filters.commoditySearch ||
+      filters.actorSearch ||
+      filters.supplier ||
+      filters.customer
     );
     const delay = hasPendingText ? 200 : 0;
     const timer = window.setTimeout(() => {
@@ -359,9 +359,8 @@ export const StockHistoryPage: React.FC = () => {
         window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
       } catch (error) {
         setExportError(
-          `${historyCopy.exportError} ${
-            error instanceof Error ? error.message : ''
-          }`.trim()
+          `${historyCopy.exportError} ${error instanceof Error ? error.message : ''
+            }`.trim()
         );
       } finally {
         setIsExporting(null);
@@ -511,8 +510,7 @@ export const StockHistoryPage: React.FC = () => {
     }
     if (filters.actorRole) {
       labels.push(
-        `${copy.roleFilter}: ${
-          filters.actorRole === 'EMPLOYEE' ? historyCopy.employeeRole : historyCopy.ownerAdminRole
+        `${copy.roleFilter}: ${filters.actorRole === 'EMPLOYEE' ? historyCopy.employeeRole : historyCopy.ownerAdminRole
         }`
       );
     }
@@ -1046,15 +1044,24 @@ export const StockHistoryPage: React.FC = () => {
                   />
                 </label>
                 <div className="flex items-end justify-end">
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    disabled={Object.values(filters).every((value) => !value)}
-                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-[#D7DEE7] px-3 text-xs font-semibold text-[#475569] transition-colors hover:border-[#15548A] disabled:opacity-40 dark:border-[#374151] dark:text-[#CBD5E1] dark:hover:border-[#38BDF8] lg:w-auto"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>{historyCopy.clearFilters}</span>
-                  </button>
+                  {(() => {
+                    const hasActiveFilters = Object.values(filters).some(Boolean);
+                    return (
+                      <button
+                        type="button"
+                        onClick={clearFilters}
+                        disabled={!hasActiveFilters}
+                        className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors lg:w-auto ${
+                          hasActiveFilters
+                            ? 'border-[#DC2626] text-[#DC2626] hover:bg-[#DC2626]/12 dark:border-[#F87171] dark:text-[#FB7185] dark:hover:bg-[#F87171]/16'
+                            : 'border-[#D7DEE7] text-[#475569] disabled:opacity-40 dark:border-[#374151] dark:text-[#CBD5E1]'
+                        }`}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>{historyCopy.clearFilters}</span>
+                      </button>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -1111,9 +1118,8 @@ export const StockHistoryPage: React.FC = () => {
                             type="button"
                             onClick={() => handleSelectEntry(entry)}
                             aria-current={selectedId === entry.id ? 'true' : undefined}
-                            className={`w-full px-4 py-3 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#182334] ${
-                              selectedId === entry.id ? 'bg-sky-50 dark:bg-sky-950/20' : ''
-                            }`}
+                            className={`w-full px-4 py-3 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#182334] ${selectedId === entry.id ? 'bg-sky-50 dark:bg-sky-950/20' : ''
+                              }`}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2">

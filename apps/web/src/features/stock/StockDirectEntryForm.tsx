@@ -152,15 +152,15 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
     () =>
       warehouseId
         ? selectableCommodities.map((item) => ({
-            value: item.commodityId,
-            label: activeCommodities.get(item.commodityId) || item.name,
-          }))
+          value: item.commodityId,
+          label: activeCommodities.get(item.commodityId) || item.name,
+        }))
         : commodities
-            .filter((commodity) => commodity.isActive)
-            .map((commodity) => ({
-              value: commodity.id,
-              label: commodity.name,
-            })),
+          .filter((commodity) => commodity.isActive)
+          .map((commodity) => ({
+            value: commodity.id,
+            label: commodity.name,
+          })),
     [activeCommodities, commodities, selectableCommodities, warehouseId]
   );
   const linesValid = lines.length > 0 && lines.every((line) => {
@@ -352,73 +352,73 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
               : null;
             const lineTotalPrice = calculateStockEntryLineTotalPrice(toItemInput(line));
             return (
-            <div key={line.key} className="space-y-2 py-3">
-            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-12">
-              <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-3">
-                <span>{copy.commodity}</span>
-                <FloatingCombobox
-                  ariaLabel={copy.commodity}
-                  required
-                  mutedPlaceholder
-                  value={line.commodityId}
-                  placeholder={copy.selectCommodity}
-                  emptyMessage={
-                    warehouseId && !assignmentLoading && selectableCommodities.length === 0
-                      ? copy.noAssignedCommodities
-                      : undefined
-                  }
-                  onSelectOption={(value) => updateLine(line.key, { commodityId: value })}
-                  options={commodityDropdownOptions}
-                  triggerClassName="h-10 rounded-md dark:bg-[#182334]"
-                />
+              <div key={line.key} className="space-y-2 py-3">
+                <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-12">
+                  <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-3">
+                    <span>{copy.commodity}</span>
+                    <FloatingCombobox
+                      ariaLabel={copy.commodity}
+                      required
+                      mutedPlaceholder
+                      value={line.commodityId}
+                      placeholder={copy.selectCommodity}
+                      emptyMessage={
+                        warehouseId && !assignmentLoading && selectableCommodities.length === 0
+                          ? copy.noAssignedCommodities
+                          : undefined
+                      }
+                      onSelectOption={(value) => updateLine(line.key, { commodityId: value })}
+                      options={commodityDropdownOptions}
+                      triggerClassName="h-10 rounded-md dark:bg-[#182334]"
+                    />
+                  </div>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">{copy.quantityLabel}<input type="number" min="0.001" max="1000000" step="0.001" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.unit}<FloatingSelect ariaLabel={copy.unit} value={line.unit} onChange={(value) => updateLine(line.key, { unit: value as DirectLine['unit'] })} options={[{ value: 'BAG', label: 'BAG' }, { value: 'METRIC_TONNE', label: 'TONNE' }, { value: 'QUINTAL', label: 'QUINTAL' }, { value: 'KG', label: 'KG' }]} triggerClassName="h-10 rounded-md dark:bg-[#182334]" /></label>
+                  {line.unit === 'BAG' ? (
+                    <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.bagWeightLabel}<input type="number" min="0.001" max="10000" step="0.001" value={line.bagWeightKg} onChange={(event) => updateLine(line.key, { bagWeightKg: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
+                  ) : <div className="hidden lg:block lg:col-span-2" />}
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">{copy.pricePerUnit}<input type="number" min="0.0001" step="0.0001" value={line.pricePerUnit} onChange={(event) => updateLine(line.key, { pricePerUnit: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.priceUnit}<FloatingSelect ariaLabel={copy.priceUnit} value={line.priceUnit} placeholder={copy.selectPriceUnit} onChange={(value) => updateLine(line.key, { priceUnit: value as StockPriceUnit | '' })} options={['KG', 'QUINTAL', 'METRIC_TONNE', 'BAG'].map((value) => ({ value, label: value }))} triggerClassName="h-10 rounded-md dark:bg-[#182334]" /></label>
+                  <button type="button" disabled={lines.length === 1} onClick={() => setLines((current) => current.filter((candidate) => candidate.key !== line.key))} aria-label={`${copy.removeLine} ${index + 1}`} className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#64748B] hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-950/40 lg:col-span-1"><Trash2 className="h-4 w-4" /></button>
+                  {line.pricePerUnit.trim() && (!isPositiveDecimal(line.pricePerUnit, 4) || !line.priceUnit) ? <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.priceError}</p> : null}
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
+                    <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalQuantity}</p>
+                    <p className="mt-1 text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                      {lineTotalQuantityKg === null ? '—' : `${(lineTotalQuantityKg / 1000).toFixed(3)} T`}
+                    </p>
+                  </div>
+                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
+                    <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalPrice}</p>
+                    <p className="mt-1 text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                      {lineTotalPrice === null ? '—' : `₹${lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    </p>
+                  </div>
+                </div>
               </div>
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">{copy.quantityLabel}<input type="number" min="0.001" max="1000000" step="0.001" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.unit}<FloatingSelect ariaLabel={copy.unit} value={line.unit} onChange={(value) => updateLine(line.key, { unit: value as DirectLine['unit'] })} options={[{ value: 'BAG', label: 'BAG' }, { value: 'METRIC_TONNE', label: 'TONNE' }, { value: 'QUINTAL', label: 'QUINTAL' }, { value: 'KG', label: 'KG' }]} triggerClassName="h-10 rounded-md dark:bg-[#182334]" /></label>
-              {line.unit === 'BAG' ? (
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.bagWeightLabel}<input type="number" min="0.001" max="10000" step="0.001" value={line.bagWeightKg} onChange={(event) => updateLine(line.key, { bagWeightKg: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
-              ) : <div className="hidden lg:block lg:col-span-2" />}
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">{copy.pricePerUnit}<input type="number" min="0.0001" step="0.0001" value={line.pricePerUnit} onChange={(event) => updateLine(line.key, { pricePerUnit: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.priceUnit}<FloatingSelect ariaLabel={copy.priceUnit} value={line.priceUnit} placeholder={copy.selectPriceUnit} onChange={(value) => updateLine(line.key, { priceUnit: value as StockPriceUnit | '' })} options={['KG', 'QUINTAL', 'METRIC_TONNE', 'BAG'].map((value) => ({ value, label: value }))} triggerClassName="h-10 rounded-md dark:bg-[#182334]" /></label>
-              <button type="button" disabled={lines.length === 1} onClick={() => setLines((current) => current.filter((candidate) => candidate.key !== line.key))} aria-label={`${copy.removeLine} ${index + 1}`} className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#64748B] hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-950/40 lg:col-span-1"><Trash2 className="h-4 w-4" /></button>
-              {line.pricePerUnit.trim() && (!isPositiveDecimal(line.pricePerUnit, 4) || !line.priceUnit) ? <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.priceError}</p> : null}
-            </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
-                <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalQuantity}</p>
-                <p className="mt-1 text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                  {lineTotalQuantityKg === null ? '—' : `${(lineTotalQuantityKg / 1000).toFixed(3)} T`}
-                </p>
-              </div>
-              <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
-                <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalPrice}</p>
-                <p className="mt-1 text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                  {lineTotalPrice === null ? '—' : `₹${lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                </p>
-              </div>
-            </div>
-            </div>
             );
           })}
-                </div>
-                <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#374151] sm:grid-cols-2">
-                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
-                    <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalQuantity}</p>
-                    <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                      {totalQuantityKg === null ? '—' : `${(totalQuantityKg / 1000).toFixed(3)} T`}
-                    </p>
-                  </div>
-                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
-                    <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalPrice}</p>
-                    <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
-                      {totalPrice === null ? '—' : `₹${totalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                    </p>
-                  </div>
-                </div>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">{copy.notesLabel}<textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} className="resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
-                <button type="submit" disabled={!warehouseId || !linesValid || submitting || assignmentLoading || Boolean(assignmentError)} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#15548A] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#258DB1]">
-                  {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{submitting ? copy.directEntrySubmitting : copy.directEntrySubmit}
-                </button>
-              </form>
+        </div>
+        <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#374151] sm:grid-cols-2">
+          <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
+            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalQuantity}</p>
+            <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+              {totalQuantityKg === null ? '—' : `${(totalQuantityKg / 1000).toFixed(3)} T`}
+            </p>
+          </div>
+          <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
+            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalPrice}</p>
+            <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+              {totalPrice === null ? '—' : `₹${totalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            </p>
+          </div>
+        </div>
+        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">{copy.notesLabel}<textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} className="resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
+        <button type="submit" disabled={!warehouseId || !linesValid || submitting || assignmentLoading || Boolean(assignmentError)} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#15548A] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#258DB1]">
+          {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{submitting ? copy.directEntrySubmitting : copy.directEntrySubmit}
+        </button>
+      </form>
     </section>
-        );
+  );
 };

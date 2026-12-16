@@ -693,15 +693,24 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                     />
                   </label>
                   <div className="flex items-end justify-end">
-                    <button
-                      type="button"
-                      onClick={clearFilters}
-                      disabled={Object.values(filters).every((value) => !value)}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#D7DEE7] px-3 text-xs font-semibold text-[#475569] hover:border-[#15548A] disabled:opacity-40 dark:border-[#374151] dark:text-[#CBD5E1] dark:hover:border-[#38BDF8]"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      {t.warehouseHistory.clearFilters}
-                    </button>
+                    {(() => {
+                      const hasActiveFilters = Object.values(filters).some(Boolean);
+                      return (
+                        <button
+                          type="button"
+                          onClick={clearFilters}
+                          disabled={!hasActiveFilters}
+                          className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
+                            hasActiveFilters
+                              ? 'border-[#DC2626] text-[#DC2626] hover:bg-[#DC2626]/12 dark:border-[#F87171] dark:text-[#FB7185] dark:hover:bg-[#F87171]/16'
+                              : 'border-[#D7DEE7] text-[#475569] disabled:opacity-40 dark:border-[#374151] dark:text-[#CBD5E1]'
+                          }`}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          {t.warehouseHistory.clearFilters}
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
                 <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-3 dark:border-[#374151] sm:grid-cols-2 xl:grid-cols-4">
