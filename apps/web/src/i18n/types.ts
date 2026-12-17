@@ -91,6 +91,7 @@ export interface TranslationSchema {
     navCommodities: string;
     navStockApprovals: string;
     navStockHistory: string;
+    navStockReports: string;
     navStockMovement: string;
     navEmployeeDashboard: string;
     navEmployeeWarehouses: string;
@@ -610,6 +611,62 @@ export interface TranslationSchema {
       WITHDRAWN: string;
       REVERSED: string;
     };
+  };
+  stockReports: {
+    title: string;
+    subtitle: string;
+    tabs: {
+      DAILY: string;
+      WEEKLY: string;
+      MONTHLY: string;
+      YEARLY: string;
+    };
+    scheduleDescriptions: {
+      DAILY: string;
+      WEEKLY: string;
+      MONTHLY: string;
+      YEARLY: string;
+    };
+    nextScheduledLabel: string;
+    generateLiveButton: string;
+    generatingLive: string;
+    listTitle: string;
+    detailsTitle: string;
+    selectReport: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    exportExcel: string;
+    exportPdf: string;
+    generatedAtLabel: string;
+    scheduledForLabel: string;
+    triggerLabels: {
+      SCHEDULED: string;
+      CATCHUP: string;
+      MANUAL: string;
+    };
+    approvedMovementsLabel: string;
+    directEntriesLabel: string;
+    openingStockLabel: string;
+    periodInwardLabel: string;
+    periodOutwardLabel: string;
+    netExchangeLabel: string;
+    currentStockLabel: string;
+    balancesSectionTitle: string;
+    movementsSectionTitle: string;
+    noMovements: string;
+    noBalances: string;
+    sourceApproved: string;
+    sourceDirect: string;
+    sourceReversal: string;
+    warehouseHeader: string;
+    commodityHeader: string;
+    openingHeader: string;
+    inwardHeader: string;
+    outwardHeader: string;
+    closingHeader: string;
+    loadError: string;
+    exportError: string;
+    liveGeneratedSuccess: string;
   };
   commodities: {
     pageTitle: string;

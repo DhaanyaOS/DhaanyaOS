@@ -1473,4 +1473,209 @@ export async function exportUnifiedStockHistory(
   return res.blob();
 }
 
+// ============================================================================
+// Stock Reports API Helpers (Scheduled Daily / Weekly / Monthly / Yearly IST)
+// ============================================================================
+
+export type ReportFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
+export type ReportTriggerSource = 'SCHEDULED' | 'CATCHUP' | 'MANUAL';
+export type MovementSourceType = 'APPROVED_MOVEMENT' | 'OWNER_DIRECT_ENTRY' | 'REVERSAL';
+
+export interface ReportScheduleInfo {
+  reportType: ReportFrequency;
+  cronLabel: string;
+  nextRunUtc: string;
+  nextRunIstLabel: string;
+}
+
+export interface StockReportSummary {
+  approvedMovementCount: number;
+  directEntryCount: number;
+  reversalCount: number;
+  totalTransactionCount: number;
+  totalInwardKg: number;
+  totalOutwardKg: number;
+  netChangeKg: number;
+  openingTotalStockKg: number;
+  closingTotalStockKg: number;
+  activeWarehouseCount: number;
+  commodityBalanceCount: number;
+}
+
+export interface StockReportListItem {
+  id: string;
+  slug: string;
+  businessId: string;
+  businessName: string;
+  reportType: ReportFrequency;
+  periodKey: string;
+  periodLabel: string;
+  periodStartDate: string;
+  periodEndDate: string;
+  scheduledForUtc: string;
+  scheduledForIst: string;
+  generatedAtUtc: string;
+  generatedAtIst: string;
+  triggerSource: ReportTriggerSource;
+  isLiveSnapshot: boolean;
+  summary: StockReportSummary;
+}
+
+export interface StockReportMovementItem {
+  id: string;
+  commodityId: string;
+  commodityName: string;
+  entryType: 'OPENING' | 'INWARD' | 'OUTWARD' | 'REVERSAL';
+  direction: 1 | -1;
+  enteredQuantity: number;
+  enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
+  bagWeightKg: number | null;
+  quantityKg: number;
+  signedQuantityKg: number;
+  pricePerUnit: number | null;
+  priceUnit: StockPriceUnit | null;
+  lineTotalPrice: number | null;
+}
+
+export interface StockReportMovement {
+  transactionId: string;
+  documentNumber: string;
+  source: MovementSourceType;
+  submissionId: string | null;
+  submittedAtUtc: string | null;
+  submittedAtIst: string | null;
+  reversalOfDocumentNumber: string | null;
+  transactionType: 'OPENING' | 'INWARD' | 'OUTWARD' | 'REVERSAL';
+  status: 'POSTED' | 'REVERSED';
+  transactionDate: string;
+  postedAtUtc: string;
+  postedAtIst: string;
+  warehouseId: string;
+  warehouseName: string;
+  warehouseCode: string;
+  actorUserId: string;
+  actorRole: 'EMPLOYEE' | 'OWNER_ADMIN';
+  actorName: string;
+  actorEmployeeCode: string | null;
+  supplierName: string | null;
+  supplierCity: string | null;
+  customerName: string | null;
+  customerCity: string | null;
+  partyName: string | null;
+  partyCity: string | null;
+  vehicleNumber: string | null;
+  referenceNumber: string | null;
+  notes: string | null;
+  netQuantityKg: number;
+  totalPrice: number | null;
+  items: StockReportMovementItem[];
+}
+
+export interface StockReportBalanceRow {
+  warehouseId: string;
+  warehouseName: string;
+  warehouseCode: string;
+  commodityId: string;
+  commodityName: string;
+  openingStockKg: number;
+  periodInwardKg: number;
+  periodOutwardKg: number;
+  netChangeKg: number;
+  closingStockKg: number;
+  lastActorName: string | null;
+  lastActorRole: 'EMPLOYEE' | 'OWNER_ADMIN' | null;
+  lastActorEmployeeCode: string | null;
+  lastDocumentNumber: string | null;
+  lastMovedAtIst: string | null;
+}
+
+export interface StockReportActorSummary {
+  actorUserId: string;
+  actorName: string;
+  actorRole: 'EMPLOYEE' | 'OWNER_ADMIN';
+  employeeCode: string | null;
+  approvedMovementCount: number;
+  directEntryCount: number;
+  reversalCount: number;
+  totalTransactions: number;
+  totalInwardKg: number;
+  totalOutwardKg: number;
+  netChangeKg: number;
+}
+
+export interface StockReportDetail extends StockReportListItem {
+  movements: StockReportMovement[];
+  warehouseBalances: StockReportBalanceRow[];
+  actorSummaries?: StockReportActorSummary[];
+}
+
+export interface StockReportsPageResponse {
+  reports: StockReportListItem[];
+  schedules: Record<ReportFrequency, ReportScheduleInfo>;
+  pagination: {
+    limit: number;
+    offset: number;
+    total: number;
+  };
+}
+
+export async function getStockReports(
+  type: ReportFrequency,
+  limit = 10,
+  offset = 0
+): Promise<StockReportsPageResponse> {
+  const params = new URLSearchParams({
+    type,
+    limit: String(limit),
+    offset: String(offset),
+  });
+  const res = await fetchWithAuth(`/api/stock/reports?${params.toString()}`);
+  const json = await res.json();
+  if (!res.ok || !json.success) {
+    throw new Error(json?.error?.message || `Failed to load stock reports: HTTP ${res.status}`);
+  }
+  return json.data as StockReportsPageResponse;
+}
+
+export async function getStockReportDetail(reportId: string): Promise<StockReportDetail> {
+  const res = await fetchWithAuth(`/api/stock/reports/${encodeURIComponent(reportId)}`);
+  const json = await res.json();
+  if (!res.ok || !json.success) {
+    throw new Error(json?.error?.message || `Failed to load stock report details: HTTP ${res.status}`);
+  }
+  return json.data.report as StockReportDetail;
+}
+
+export async function generateStockReport(
+  type: ReportFrequency,
+  mode: 'CURRENT' | 'CATCHUP' = 'CURRENT'
+): Promise<StockReportDetail | null> {
+  const res = await fetchWithAuth('/api/stock/reports/generate', {
+    method: 'POST',
+    body: JSON.stringify({ type, mode }),
+  });
+  const json = await res.json();
+  if (!res.ok || !json.success) {
+    throw new Error(json?.error?.message || `Failed to generate stock report: HTTP ${res.status}`);
+  }
+  return (json.data.report as StockReportDetail | null) || null;
+}
+
+export async function exportStockReport(
+  reportId: string,
+  format: 'xlsx' | 'pdf'
+): Promise<Blob> {
+  const params = new URLSearchParams({ format });
+  const res = await fetchWithAuth(
+    `/api/stock/reports/${encodeURIComponent(reportId)}/export?${params.toString()}`,
+    { method: 'GET' }
+  );
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error(json?.error?.message || `Failed to export stock report: HTTP ${res.status}`);
+  }
+  return res.blob();
+}
+
+
 
