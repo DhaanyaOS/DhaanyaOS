@@ -24,7 +24,7 @@ export const FormInput: React.FC<FormInputProps> = ({
       <div className="flex items-center justify-between mb-1.5">
         <label
           htmlFor={id}
-          className="block text-xs font-semibold uppercase tracking-wider text-[#202B36] dark:text-[#F3F4F6]"
+          className="block text-xs font-semibold uppercase tracking-wider text-[#202B36] dark:text-[#ECEEF2]"
         >
           {label}
         </label>
@@ -32,7 +32,7 @@ export const FormInput: React.FC<FormInputProps> = ({
 
       <div className="relative rounded-lg shadow-2xs">
         {leftIcon && (
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#64748B] dark:text-[#AAB5C2]">
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#64748B] dark:text-[#9CA3AF]">
             {leftIcon}
           </div>
         )}
@@ -40,10 +40,10 @@ export const FormInput: React.FC<FormInputProps> = ({
         <input
           id={id}
           disabled={disabled}
-          className={`block w-full rounded-lg text-sm font-medium transition-colors duration-150 bg-white dark:bg-[#182334] placeholder-[#64748B]/60 dark:placeholder-[#AAB5C2]/50 text-[#202B36] dark:text-[#F3F4F6] border ${
+          className={`block w-full rounded-lg text-sm font-medium transition-colors duration-150 bg-white dark:bg-[#13161B] placeholder-[#64748B]/60 dark:placeholder-[#AAB5C2]/50 text-[#202B36] dark:text-[#ECEEF2] border ${
             error
               ? 'border-red-400 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-200 dark:focus:ring-red-900/40'
-              : 'border-[#E5E9EF] dark:border-[#374151] focus:border-[#15548A] dark:focus:border-[#258DB1] focus:ring-2 focus:ring-[#15548A]/15 dark:focus:ring-[#258DB1]/20'
+              : 'border-[#E5E9EF] dark:border-[#2A2F38] focus:border-[#15548A] dark:focus:border-[#258DB1] focus:ring-2 focus:ring-[#15548A]/15 dark:focus:ring-[#258DB1]/20'
           } ${leftIcon ? 'pl-9' : 'pl-3.5'} ${
             rightAction ? 'pr-11' : 'pr-3.5'
           } py-2.5 focus:outline-hidden disabled:bg-[#F7F8F7] dark:disabled:bg-[#111827] disabled:text-[#64748B] dark:disabled:text-[#64748B] disabled:cursor-not-allowed ${className}`}

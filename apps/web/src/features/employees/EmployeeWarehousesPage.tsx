@@ -52,14 +52,14 @@ export const EmployeeWarehousesPage: React.FC = () => {
   const combinedError = accessError || dataError;
 
   const headerIcon = useMemo(
-    () => <WarehouseIcon className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    () => <WarehouseIcon className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />,
     []
   );
 
   const headerBadge = useMemo(
     () =>
       !isLoading && !combinedError ? (
-        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
+        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#2A2F38] text-[#15548A] dark:text-[#E5E7EB]">
           {warehouses.length}
         </span>
       ) : null,
@@ -73,7 +73,7 @@ export const EmployeeWarehousesPage: React.FC = () => {
           type="button"
           onClick={() => void loadWarehouses()}
           disabled={isLoadingData || isAccessLoading}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-xs font-semibold text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] text-xs font-semibold text-[#202B36] dark:text-[#ECEEF2] hover:border-[#15548A] dark:hover:border-[#525B6B] transition-colors disabled:opacity-50"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${isLoadingData || isAccessLoading ? 'animate-spin' : ''}`}
@@ -98,7 +98,7 @@ export const EmployeeWarehousesPage: React.FC = () => {
         {isLoading ? (
           <WarehouseCardsSkeleton count={2} />
         ) : combinedError ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 shadow-xs space-y-4">
+          <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-8 shadow-xs space-y-4">
             <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs sm:text-sm text-red-700 dark:text-red-300">
               <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
               <div className="space-y-1">
@@ -114,7 +114,7 @@ export const EmployeeWarehousesPage: React.FC = () => {
                 if (accessError) void retryAccess();
                 else void loadWarehouses();
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm transition-colors"
             >
               <RefreshCw className="w-4 h-4" />
               <span>{t.employeeHome.retryButton}</span>
@@ -124,15 +124,15 @@ export const EmployeeWarehousesPage: React.FC = () => {
           <>
 
           {warehouses.length === 0 ? (
-            <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 sm:p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-[#F4B51B]">
+            <section className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-8 sm:p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-[#D4A039]">
                 <Clock className="w-7 h-7" />
               </div>
               <div className="max-w-md space-y-1.5">
-                <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
                   {t.employeeHome.pendingWarehouseTitle}
                 </h2>
-                <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+                <p className="text-sm text-[#64748B] dark:text-[#9CA3AF] leading-relaxed">
                   {t.employeeHome.pendingWarehouseDesc}
                 </p>
               </div>
@@ -151,14 +151,14 @@ export const EmployeeWarehousesPage: React.FC = () => {
                 return (
                   <div
                     key={wh.id}
-                    className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] hover:border-[#15548A] dark:hover:border-[#38BDF8] rounded-2xl p-5 sm:p-6 shadow-xs hover:shadow-md flex flex-col gap-4 transition-all duration-150"
+                    className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] hover:border-[#15548A] dark:hover:border-[#525B6B] rounded-2xl p-5 sm:p-6 shadow-xs hover:shadow-md flex flex-col gap-4 transition-all duration-150"
                   >
                     <Link
                       to={`/employee/warehouses/${encodeURIComponent(wh.id)}`}
                       className="group space-y-3 block focus:outline-hidden"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#E5E7EB]">
                           <Hash className="w-3 h-3" />
                           <span>{wh.warehouseCode}</span>
                         </span>
@@ -179,7 +179,7 @@ export const EmployeeWarehousesPage: React.FC = () => {
                         </span>
                       </div>
 
-                      <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] group-hover:text-[#15548A] dark:group-hover:text-[#38BDF8] transition-colors truncate">
+                      <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2] group-hover:text-[#15548A] dark:group-hover:text-[#38BDF8] transition-colors truncate">
                         {wh.name}
                       </h2>
 
@@ -196,19 +196,19 @@ export const EmployeeWarehousesPage: React.FC = () => {
                         </span>
                       </div>
 
-                      <div className="space-y-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                      <div className="space-y-1 text-xs text-[#64748B] dark:text-[#9CA3AF]">
                         <div className="flex items-center gap-1.5">
                           <MapPin className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
-                          <span className="font-medium text-[#202B36] dark:text-[#F3F4F6] truncate">
+                          <span className="font-medium text-[#202B36] dark:text-[#ECEEF2] truncate">
                             {locationText}
                           </span>
                         </div>
                         {wh.address && <p className="pl-5 text-[11px] line-clamp-2">{wh.address}</p>}
                       </div>
 
-                      <div className="pt-2 border-t border-[#E5E9EF]/70 dark:border-[#374151]/70 space-y-1.5">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
-                          <Package className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                      <div className="pt-2 border-t border-[#E5E9EF]/70 dark:border-[#2A2F38]/70 space-y-1.5">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF] flex items-center gap-1.5">
+                          <Package className="w-3.5 h-3.5 text-[#15548A] dark:text-[#E5E7EB]" />
                           <span>{t.warehouses.assignedCommoditiesLabel}</span>
                         </span>
                         {wh.commodities.length > 0 ? (
@@ -216,36 +216,36 @@ export const EmployeeWarehousesPage: React.FC = () => {
                             {visibleCommodities.map((comm) => (
                               <span
                                 key={comm.commodityId}
-                                className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-semibold text-[#202B36] dark:text-[#F3F4F6]"
+                                className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] text-[11px] font-semibold text-[#202B36] dark:text-[#ECEEF2]"
                               >
                                 {comm.name}
                               </span>
                             ))}
                             {extraCount > 0 && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#15548A]/10 dark:bg-[#38BDF8]/15 text-[11px] font-bold text-[#15548A] dark:text-[#38BDF8]">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#15548A]/10 dark:bg-[#4B5563]/15 text-[11px] font-bold text-[#15548A] dark:text-[#E5E7EB]">
                                 {t.warehouses.moreCommodities.replace('{count}', String(extraCount))}
                               </span>
                             )}
                           </div>
                         ) : (
-                          <p className="text-[11px] italic text-[#64748B] dark:text-[#AAB5C2]">
+                          <p className="text-[11px] italic text-[#64748B] dark:text-[#9CA3AF]">
                             {t.warehouses.noCommoditiesAssigned}
                           </p>
                         )}
                       </div>
                     </Link>
 
-                    <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] flex flex-wrap items-center justify-between gap-2">
+                    <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#2A2F38] flex flex-wrap items-center justify-between gap-2">
                       <Link
                         to={`/employee/warehouses/${encodeURIComponent(wh.id)}`}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#15548A] dark:text-[#38BDF8] hover:underline"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#15548A] dark:text-[#E5E7EB] hover:underline"
                       >
                         <span>{portal.viewWarehouseStock}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </Link>
                       <Link
                         to={`/employee/stock-movement?warehouseId=${encodeURIComponent(wh.id)}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-xs font-bold text-white transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-xs font-bold text-white transition-colors"
                       >
                         <ArrowLeftRight className="w-3.5 h-3.5" />
                         <span>{portal.manageStock}</span>

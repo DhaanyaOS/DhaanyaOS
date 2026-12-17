@@ -68,17 +68,17 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         aria-labelledby={titleId}
         aria-describedby={hasDescription ? descriptionId : undefined}
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#38BDF8]/15"
+        className="w-full max-w-md rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
       >
         <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#F4B51B]/45 bg-[#F4B51B]/15 text-[#9A6700] dark:border-[#F4B51B]/40 dark:bg-[#F4B51B]/15 dark:text-[#F4B51B]">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#F4B51B]/45 bg-[#F4B51B]/15 text-[#9A6700] dark:border-[#B8892D]/40 dark:bg-[#C99738]/15 dark:text-[#D4A039]">
             <AlertTriangle className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="mb-1.5 h-1 w-7 rounded-full bg-[#F4B51B]" aria-hidden="true" />
             <h3
               id={titleId}
-              className="text-base font-extrabold leading-snug tracking-tight text-[#202B36] dark:text-[#F3F4F6]"
+              className="text-base font-extrabold leading-snug tracking-tight text-[#202B36] dark:text-[#ECEEF2]"
             >
               {title}
             </h3>
@@ -88,12 +88,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         {hasDescription && (
           <div id={descriptionId} className="mt-4 space-y-2.5">
             {detail && (
-              <div className="rounded-xl border border-[#15548A]/20 bg-[#F7F8F7] px-3.5 py-2.5 text-sm sm:text-[15px] font-bold text-[#15548A] break-words dark:border-[#38BDF8]/25 dark:bg-[#182334] dark:text-[#38BDF8]">
+              <div className="rounded-xl border border-[#15548A]/20 bg-[#F7F8F7] px-3.5 py-2.5 text-sm sm:text-[15px] font-bold text-[#15548A] break-words dark:border-[#4B5563]/25 dark:bg-[#13161B] dark:text-[#E5E7EB]">
                 {detail}
               </div>
             )}
             {message && (
-              <p className="text-xs sm:text-sm leading-relaxed text-[#64748B] dark:text-[#AAB5C2]">
+              <p className="text-xs sm:text-sm leading-relaxed text-[#64748B] dark:text-[#9CA3AF]">
                 {message}
               </p>
             )}
@@ -106,7 +106,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             type="button"
             disabled={isConfirming}
             onClick={onCancel}
-            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#D7DEE7] bg-white px-4 text-xs font-semibold text-[#202B36] transition-colors hover:bg-[#F7F8F7] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6] dark:hover:bg-[#1F2937] dark:focus:ring-[#258DB1]/30"
+            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#D7DEE7] bg-white px-4 text-xs font-semibold text-[#202B36] transition-colors hover:bg-[#F7F8F7] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#ECEEF2] dark:hover:bg-[#222730] dark:focus:ring-[#4B5563]/40"
           >
             {cancelLabel}
           </button>
@@ -114,7 +114,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             type="button"
             disabled={isConfirming}
             onClick={onConfirm}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#15548A] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#10426e] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 dark:bg-[#258DB1] dark:hover:bg-[#1f7796] dark:focus:ring-[#38BDF8]/40"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#15548A] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#10426e] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 dark:bg-[#2C313A] dark:hover:bg-[#363C47] dark:focus:ring-[#38BDF8]/40"
           >
             {isConfirming && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
             <span>{confirmLabel}</span>

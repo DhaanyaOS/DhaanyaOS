@@ -178,9 +178,9 @@ export const AcceptInvitationPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8F7] dark:bg-[#111827] text-[#202B36] dark:text-[#F3F4F6] flex flex-col justify-between transition-colors duration-200">
+    <div className="min-h-screen bg-[#F7F8F7] dark:bg-[#0F1115] text-[#202B36] dark:text-[#ECEEF2] flex flex-col justify-between transition-colors duration-200">
       {/* Mobile Header */}
-      <header className="lg:hidden w-full bg-white dark:bg-[#1F2937] border-b border-[#E5E9EF] dark:border-[#374151] px-4 py-3 sticky top-0 z-40 shadow-2xs">
+      <header className="lg:hidden w-full bg-white dark:bg-[#181B20] border-b border-[#E5E9EF] dark:border-[#2A2F38] px-4 py-3 sticky top-0 z-40 shadow-2xs">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="p-1 bg-[#F7F8F7] rounded-lg border border-[#E5E9EF] dark:border-slate-700">
             <img
@@ -201,7 +201,7 @@ export const AcceptInvitationPage: React.FC = () => {
         <BrandingPanel />
 
         <section
-          className="flex-1 flex flex-col justify-center px-4 sm:px-8 lg:px-12 xl:px-16 py-8 sm:py-12 bg-[#F7F8F7] dark:bg-[#111827] lg:bg-white lg:dark:bg-[#111827]"
+          className="flex-1 flex flex-col justify-center px-4 sm:px-8 lg:px-12 xl:px-16 py-8 sm:py-12 bg-[#F7F8F7] dark:bg-[#0F1115] lg:bg-white lg:dark:bg-[#0F1115]"
           aria-label="Accept Employee Invitation"
         >
           <div className="w-full max-w-md mx-auto flex flex-col justify-between h-full py-4">
@@ -211,7 +211,7 @@ export const AcceptInvitationPage: React.FC = () => {
               <ThemeToggle />
             </div>
 
-            <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200">
+            <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200">
               {isVerifying ? (
                 <FormCardSkeleton label={t.acceptInvitation.verifying} />
               ) : verifyError || !invitation ? (
@@ -219,16 +219,16 @@ export const AcceptInvitationPage: React.FC = () => {
                   <div className="w-12 h-12 mx-auto rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 flex items-center justify-center text-red-600 dark:text-red-400">
                     <AlertTriangle className="w-6 h-6" />
                   </div>
-                  <h2 className="text-xl font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                  <h2 className="text-xl font-bold text-[#202B36] dark:text-[#ECEEF2]">
                     {t.acceptInvitation.invalidTitle}
                   </h2>
-                  <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+                  <p className="text-sm text-[#64748B] dark:text-[#9CA3AF] leading-relaxed">
                     {verifyError || t.acceptInvitation.invalidDesc}
                   </p>
                   <div className="pt-2">
                     <Link
                       to="/login"
-                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-sm transition-colors"
+                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-sm transition-colors"
                     >
                       <span>{t.acceptInvitation.backToLogin}</span>
                       <ArrowRight className="w-4 h-4" />
@@ -239,41 +239,41 @@ export const AcceptInvitationPage: React.FC = () => {
                 <>
                   <div className="mb-5">
                     <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-3" />
-                    <h2 className="text-2xl font-bold tracking-tight text-[#202B36] dark:text-[#F3F4F6]">
+                    <h2 className="text-2xl font-bold tracking-tight text-[#202B36] dark:text-[#ECEEF2]">
                       {t.acceptInvitation.title}
                     </h2>
-                    <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                    <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#9CA3AF]">
                       {t.acceptInvitation.subtitle}
                     </p>
                   </div>
 
                   {/* Business & Employee Summary */}
-                  <div className="mb-5 p-4 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] space-y-2.5 text-xs">
+                  <div className="mb-5 p-4 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] space-y-2.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
-                        <Building2 className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                      <span className="font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF] flex items-center gap-1.5">
+                        <Building2 className="w-3.5 h-3.5 text-[#15548A] dark:text-[#E5E7EB]" />
                         <span>{t.acceptInvitation.businessLabel}</span>
                       </span>
-                      <span className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                      <span className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
                         {invitation.businessName}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
+                      <span className="font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF] flex items-center gap-1.5">
                         <User className="w-3.5 h-3.5 text-[#258DB1]" />
                         <span>{t.acceptInvitation.employeeLabel}</span>
                       </span>
-                      <span className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                      <span className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
                         {invitation.fullName}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E5E9EF] dark:border-[#374151]">
-                      <span className="font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]">
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E5E9EF] dark:border-[#2A2F38]">
+                      <span className="font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF]">
                         {t.employees.roleBadgeLabel}
                       </span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#15548A]/10 dark:bg-[#2A2F38] text-[#15548A] dark:text-[#E5E7EB]">
                         <ShieldCheck className="w-3 h-3" />
                         <span>{invitation.invitedRole}</span>
                       </span>
@@ -300,15 +300,15 @@ export const AcceptInvitationPage: React.FC = () => {
                     {/* Mobile Number: locked if supplied by owner, required input otherwise */}
                     {invitation.hasPhone ? (
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-[#202B36] dark:text-[#F3F4F6]">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-[#202B36] dark:text-[#ECEEF2]">
                           {t.acceptInvitation.phoneLabel}
                         </label>
-                        <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] text-sm font-mono font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                        <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border border-[#E5E9EF] dark:border-[#2A2F38] bg-[#F7F8F7] dark:bg-[#13161B] text-sm font-mono font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                           <Phone className="w-4 h-4 text-[#64748B] shrink-0" />
                           <span>{invitation.phone}</span>
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 ml-auto shrink-0" />
                         </div>
-                        <p className="text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
+                        <p className="text-[11px] text-[#64748B] dark:text-[#9CA3AF]">
                           {t.acceptInvitation.phoneLockedNote}
                         </p>
                       </div>
@@ -366,7 +366,7 @@ export const AcceptInvitationPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="p-1 text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6] rounded-md"
+                          className="p-1 text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2] rounded-md"
                           aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -401,7 +401,7 @@ export const AcceptInvitationPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                          className="p-1 text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6] rounded-md"
+                          className="p-1 text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2] rounded-md"
                           aria-label={
                             showConfirmPassword ? t.auth.hidePassword : t.auth.showPassword
                           }
@@ -419,7 +419,7 @@ export const AcceptInvitationPage: React.FC = () => {
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-sm shadow-sm transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-70 disabled:cursor-not-allowed group"
+                        className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-sm shadow-sm transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-70 disabled:cursor-not-allowed group"
                       >
                         {isSubmitting ? (
                           <>
@@ -439,7 +439,7 @@ export const AcceptInvitationPage: React.FC = () => {
               )}
             </div>
 
-            <div className="mt-8 pt-4 text-center text-xs text-[#64748B] dark:text-[#AAB5C2] space-y-1">
+            <div className="mt-8 pt-4 text-center text-xs text-[#64748B] dark:text-[#9CA3AF] space-y-1">
               <p>{t.footer.copyright}</p>
               <p className="text-[11px] opacity-80">{t.footer.securityNote}</p>
             </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Package,
   Plus,
@@ -262,7 +262,7 @@ export const CommoditiesPage: React.FC = () => {
   };
 
   const headerIcon = useMemo(
-    () => <Package className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    () => <Package className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />,
     []
   );
 
@@ -272,7 +272,7 @@ export const CommoditiesPage: React.FC = () => {
         <button
           type="button"
           onClick={openAddModal}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>{t.commodities.addCommodity}</span>
@@ -294,7 +294,7 @@ export const CommoditiesPage: React.FC = () => {
         {/* Summary Counts + Search Bar (stays mounted while catalogue loads) */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-            <span className="px-3 py-1.5 rounded-full bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-[#202B36] dark:text-[#F3F4F6]">
+            <span className="px-3 py-1.5 rounded-full bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] text-[#202B36] dark:text-[#ECEEF2]">
               {t.commodities.totalCount}: {isLoading ? '—' : summaryCounts.total}
             </span>
             <span className="px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
@@ -306,14 +306,14 @@ export const CommoditiesPage: React.FC = () => {
           </div>
 
           <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 text-[#64748B] dark:text-[#AAB5C2] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#64748B] dark:text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder={t.commodities.searchPlaceholder}
               aria-label={t.commodities.searchPlaceholder}
-              className="w-full pl-10 pr-9 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-sm text-[#202B36] dark:text-[#F3F4F6] placeholder-[#64748B]/70 dark:placeholder-[#AAB5C2]/60 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#38BDF8]/30 focus:border-[#15548A] dark:focus:border-[#38BDF8]"
+              className="w-full pl-10 pr-9 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] text-sm text-[#202B36] dark:text-[#ECEEF2] placeholder-[#64748B]/70 dark:placeholder-[#AAB5C2]/60 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#38BDF8]/30 focus:border-[#15548A] dark:focus:border-[#38BDF8]"
             />
             {searchInput && (
               <button
@@ -323,7 +323,7 @@ export const CommoditiesPage: React.FC = () => {
                   setDebouncedSearch('');
                 }}
                 aria-label={t.commodities.clearSearch}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2]"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -377,15 +377,15 @@ export const CommoditiesPage: React.FC = () => {
         {isLoading ? (
           <CommoditiesPageSkeleton />
         ) : commodities.length === 0 ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#258DB1]/20 flex items-center justify-center text-[#15548A] dark:text-[#38BDF8]">
+          <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#2A2F38] flex items-center justify-center text-[#15548A] dark:text-[#E5E7EB]">
               <Package className="w-7 h-7" />
             </div>
             <div className="max-w-md space-y-1.5">
-              <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+              <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
                 {debouncedSearch ? t.commodities.emptySearchTitle : t.commodities.emptyTitle}
               </h2>
-              <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+              <p className="text-sm text-[#64748B] dark:text-[#9CA3AF] leading-relaxed">
                 {debouncedSearch ? t.commodities.emptySearchDesc : t.commodities.emptyDesc}
               </p>
             </div>
@@ -396,7 +396,7 @@ export const CommoditiesPage: React.FC = () => {
                   setSearchInput('');
                   setDebouncedSearch('');
                 }}
-                className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] text-xs sm:text-sm font-semibold text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8]"
+                className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-[#F7F8F7] dark:bg-[#13161B] text-xs sm:text-sm font-semibold text-[#202B36] dark:text-[#ECEEF2] hover:border-[#15548A] dark:hover:border-[#525B6B]"
               >
                 <X className="w-4 h-4" />
                 <span>{t.commodities.clearSearch}</span>
@@ -405,7 +405,7 @@ export const CommoditiesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={openAddModal}
-                className="mt-1 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors"
+                className="mt-1 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 <span>{t.commodities.addCommodity}</span>
@@ -415,8 +415,8 @@ export const CommoditiesPage: React.FC = () => {
         ) : (
           <div className="relative space-y-3">
             {isSearching && (
-              <div className="flex items-center gap-2 text-xs text-[#64748B] dark:text-[#AAB5C2]">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
+              <div className="flex items-center gap-2 text-xs text-[#64748B] dark:text-[#9CA3AF]">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#15548A] dark:text-[#E5E7EB]" />
                 <span>{t.commodities.loadingList}</span>
               </div>
             )}
@@ -425,43 +425,49 @@ export const CommoditiesPage: React.FC = () => {
               {commodities.map((commodity) => {
                 const isToggling = togglingId === commodity.id;
                 return (
-                  <div
+                  <article
                     key={commodity.id}
-                    className={`bg-white dark:bg-[#1F2937] border rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-4 transition-colors duration-200 ${
+                    className={`group bg-white dark:bg-[#181B20] border rounded-2xl shadow-xs flex flex-col justify-between transition-[border-color,box-shadow] duration-200 hover:border-[#15548A]/45 hover:shadow-sm dark:hover:border-[#525B6B]/45 ${
                       commodity.isActive
-                        ? 'border-[#E5E9EF] dark:border-[#374151]'
+                        ? 'border-[#E5E9EF] dark:border-[#2A2F38]'
                         : 'border-slate-200/80 dark:border-slate-700/70 opacity-85'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1.5 min-w-0">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                            commodity.isActive
-                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
+                    <Link
+                      to={`${ROUTES.OWNER.COMMODITIES}/${encodeURIComponent(commodity.id)}`}
+                      aria-label={`${t.commodities.viewDetails}: ${commodity.name}`}
+                      className="flex-1 p-5 pb-4 rounded-t-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#258DB1]"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1.5 min-w-0">
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              commodity.isActive ? 'bg-emerald-500' : 'bg-slate-400'
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                              commodity.isActive
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                             }`}
-                          />
-                          <span>
-                            {commodity.isActive
-                              ? t.commodities.statusActive
-                              : t.commodities.statusInactive}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                commodity.isActive ? 'bg-emerald-500' : 'bg-slate-400'
+                              }`}
+                            />
+                            <span>
+                              {commodity.isActive
+                                ? t.commodities.statusActive
+                                : t.commodities.statusInactive}
+                            </span>
                           </span>
-                        </span>
 
-                        <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] truncate pt-0.5">
-                          {commodity.name}
-                        </h3>
+                          <h3 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2] group-hover:text-[#15548A] dark:group-hover:text-[#38BDF8] transition-colors truncate pt-0.5">
+                            {commodity.name}
+                          </h3>
+                        </div>
                       </div>
-                    </div>
+                    </Link>
 
-                    <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                    <div className="px-5 pb-5 pt-3 border-t border-[#E5E9EF] dark:border-[#2A2F38] flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#9CA3AF]">
                         <Calendar className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
                         <span>
                           {t.commodities.createdOn}: {formatDate(commodity.createdAt)}
@@ -473,7 +479,7 @@ export const CommoditiesPage: React.FC = () => {
                           type="button"
                           onClick={() => openEditModal(commodity)}
                           disabled={isToggling}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8] hover:text-[#15548A] dark:hover:text-[#38BDF8] transition-colors disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E5E9EF] dark:border-[#2A2F38] bg-[#F7F8F7] dark:bg-[#13161B] text-[#202B36] dark:text-[#ECEEF2] hover:border-[#15548A] dark:hover:border-[#525B6B] hover:text-[#15548A] dark:hover:text-white transition-colors disabled:opacity-50"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                           <span>{t.commodities.editAction}</span>
@@ -506,7 +512,7 @@ export const CommoditiesPage: React.FC = () => {
                         )}
                       </div>
                     </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>
@@ -522,19 +528,19 @@ export const CommoditiesPage: React.FC = () => {
           aria-modal="true"
           aria-labelledby="commodity-form-modal-title"
         >
-          <div className="w-full max-w-md bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200">
+          <div className="w-full max-w-md bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200">
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
                 <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
                 <h2
                   id="commodity-form-modal-title"
-                  className="text-xl font-bold text-[#202B36] dark:text-[#F3F4F6]"
+                  className="text-xl font-bold text-[#202B36] dark:text-[#ECEEF2]"
                 >
                   {editingCommodity
                     ? t.commodities.editModalTitle
                     : t.commodities.addModalTitle}
                 </h2>
-                <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#9CA3AF]">
                   {editingCommodity
                     ? t.commodities.editModalSubtitle
                     : t.commodities.addModalSubtitle}
@@ -544,7 +550,7 @@ export const CommoditiesPage: React.FC = () => {
                 type="button"
                 onClick={closeFormModal}
                 disabled={isSubmittingForm}
-                className="p-1.5 rounded-lg text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334] disabled:opacity-50"
+                className="p-1.5 rounded-lg text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] disabled:opacity-50"
                 aria-label={t.commodities.cancelButton}
               >
                 <X className="w-4 h-4" />
@@ -589,14 +595,14 @@ export const CommoditiesPage: React.FC = () => {
                   type="button"
                   onClick={closeFormModal}
                   disabled={isSubmittingForm}
-                  className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#1F2937] transition-colors disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#13161B] text-[#202B36] dark:text-[#ECEEF2] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#222730] transition-colors disabled:opacity-50"
                 >
                   {t.commodities.cancelButton}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingForm}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSubmittingForm ? (
                     <>

@@ -36,15 +36,15 @@ export const WithdrawSubmissionSummary: React.FC<WithdrawSubmissionSummaryProps>
 
   return (
     <div className="space-y-2.5 text-left font-normal">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-        <span className="rounded-md bg-[#15548A]/10 px-2 py-0.5 font-bold text-[#15548A] dark:bg-[#258DB1]/20 dark:text-[#38BDF8]">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
+        <span className="rounded-md bg-[#15548A]/10 px-2 py-0.5 font-bold text-[#15548A] dark:bg-[#2A2F38] dark:text-[#E5E7EB]">
           {movementLabel}
         </span>
         <span>{submission.transaction_date}</span>
         {warehouseName && (
           <>
             <span aria-hidden="true">·</span>
-            <span className="font-bold text-[#202B36] dark:text-[#F3F4F6]">
+            <span className="font-bold text-[#202B36] dark:text-[#ECEEF2]">
               {warehouseName}
             </span>
           </>
@@ -58,7 +58,7 @@ export const WithdrawSubmissionSummary: React.FC<WithdrawSubmissionSummaryProps>
       </div>
 
       {resolvedItems.length > 0 && (
-        <ul className="divide-y divide-[#E5E9EF] border-t border-[#E5E9EF] pt-2 dark:divide-[#374151] dark:border-[#374151]">
+        <ul className="divide-y divide-[#E5E9EF] border-t border-[#E5E9EF] pt-2 dark:divide-[#2A2F38] dark:border-[#2A2F38]">
           {resolvedItems.map((item) => {
             const name =
               commodityNames.get(item.commodity_id) || item.commodity_id.slice(0, 8);
@@ -73,14 +73,14 @@ export const WithdrawSubmissionSummary: React.FC<WithdrawSubmissionSummaryProps>
                 key={item.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0 text-sm"
               >
-                <span className="font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                <span className="font-bold text-[#202B36] dark:text-[#ECEEF2]">
                   {name}
                 </span>
-                <span className="shrink-0 font-bold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                <span className="shrink-0 font-bold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
                   {qtyLabel}
                 </span>
                 {item.price_per_unit !== null && item.price_unit ? (
-                  <span className="shrink-0 text-xs font-semibold tabular-nums text-[#475569] dark:text-[#CBD5E1]">
+                  <span className="shrink-0 text-xs font-semibold tabular-nums text-[#475569] dark:text-[#D1D5DB]">
                     ₹{Number(item.price_per_unit).toFixed(4)} / {item.price_unit}
                   </span>
                 ) : null}
@@ -91,11 +91,11 @@ export const WithdrawSubmissionSummary: React.FC<WithdrawSubmissionSummaryProps>
       )}
 
       {resolvedItems.length > 1 && (
-        <div className="flex items-center justify-between border-t border-[#E5E9EF] pt-2 text-xs font-bold dark:border-[#374151]">
-          <span className="text-[#64748B] dark:text-[#AAB5C2]">
+        <div className="flex items-center justify-between border-t border-[#E5E9EF] pt-2 text-xs font-bold dark:border-[#2A2F38]">
+          <span className="text-[#64748B] dark:text-[#9CA3AF]">
             {t.employeePortal.totalSubmittedKgLabel}
           </span>
-          <span className="tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+          <span className="tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
             {formatStockTonnes(totalKg)}
           </span>
         </div>

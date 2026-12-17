@@ -412,7 +412,7 @@ export const WarehousesPage: React.FC = () => {
   );
 
   const headerIcon = useMemo(
-    () => <WarehouseIcon className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    () => <WarehouseIcon className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />,
     []
   );
 
@@ -443,7 +443,7 @@ export const WarehousesPage: React.FC = () => {
       <div className="flex flex-wrap items-center gap-3">
         {!isLoading && (
           <div className="flex items-center gap-2 text-xs font-semibold">
-            <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-[#202B36] dark:text-[#F3F4F6]">
+            <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] text-[#202B36] dark:text-[#ECEEF2]">
               {t.warehouses.totalLabel}: {totalCount}
             </span>
             <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
@@ -456,7 +456,7 @@ export const WarehousesPage: React.FC = () => {
           <button
             type="button"
             onClick={openCreateForm}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40"
           >
             <Plus className="w-4 h-4" />
             <span>{t.warehouses.addWarehouse}</span>
@@ -578,7 +578,7 @@ export const WarehousesPage: React.FC = () => {
           <div className="space-y-1.5">
             <label
               htmlFor="warehouse-capacity-unit"
-              className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]"
+              className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF]"
             >
               {t.warehouses.capacityUnitLabel}
             </label>
@@ -593,11 +593,11 @@ export const WarehousesPage: React.FC = () => {
                 { value: 'QUINTAL', label: 'QUINTAL' },
                 { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
               ]}
-              triggerClassName="h-[46px] dark:bg-[#182334]"
+              triggerClassName="h-[46px] dark:bg-[#13161B]"
             />
           </div>
         </div>
-        <p className="text-[11px] text-[#64748B] dark:text-[#AAB5C2] -mt-2">
+        <p className="text-[11px] text-[#64748B] dark:text-[#9CA3AF] -mt-2">
           {t.warehouses.capacityHelp}
         </p>
 
@@ -620,14 +620,14 @@ export const WarehousesPage: React.FC = () => {
             type="button"
             disabled={isSubmitting}
             onClick={closeForm}
-            className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#1F2937] transition-colors disabled:opacity-50"
+            className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#13161B] text-[#202B36] dark:text-[#ECEEF2] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#222730] transition-colors disabled:opacity-50"
           >
             {t.warehouses.cancelButton}
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed group"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed group"
           >
             {isSubmitting ? (
               <>
@@ -725,15 +725,15 @@ export const WarehousesPage: React.FC = () => {
         {isLoading ? (
           <OwnerWarehouseCardsSkeleton count={4} />
         ) : warehouses.length === 0 ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#258DB1]/20 flex items-center justify-center text-[#15548A] dark:text-[#38BDF8]">
+          <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#2A2F38] flex items-center justify-center text-[#15548A] dark:text-[#E5E7EB]">
               <WarehouseIcon className="w-7 h-7" />
             </div>
             <div className="max-w-md space-y-1.5">
-              <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+              <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
                 {t.warehouses.emptyTitle}
               </h2>
-              <p className="text-sm text-[#64748B] dark:text-[#AAB5C2]">
+              <p className="text-sm text-[#64748B] dark:text-[#9CA3AF]">
                 {t.warehouses.emptyDesc}
               </p>
             </div>
@@ -741,7 +741,7 @@ export const WarehousesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={openCreateForm}
-                className="mt-2 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all"
+                className="mt-2 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all"
               >
                 <Plus className="w-4 h-4" />
                 <span>{t.warehouses.addWarehouse}</span>
@@ -774,7 +774,7 @@ export const WarehousesPage: React.FC = () => {
               return (
                 <article
                   key={warehouse.id}
-                  className="group relative h-full overflow-hidden rounded-2xl border border-[#D7DEE7] bg-white shadow-xs transition-[border-color,box-shadow] duration-200 hover:border-[#15548A]/45 hover:shadow-sm dark:border-[#4B5563] dark:bg-[#1F2937] dark:hover:border-[#38BDF8]/45"
+                  className="group relative h-full overflow-hidden rounded-2xl border border-[#D7DEE7] bg-white shadow-xs transition-[border-color,box-shadow] duration-200 hover:border-[#15548A]/45 hover:shadow-sm dark:border-[#323843] dark:bg-[#181B20] dark:hover:border-[#525B6B]/45"
                 >
                   <Link
                     to={`${ROUTES.OWNER.WAREHOUSES}/${encodeURIComponent(warehouse.id)}`}
@@ -784,20 +784,20 @@ export const WarehousesPage: React.FC = () => {
                     <div className="flex min-w-0 items-start justify-between gap-2 pr-12">
                       <div className="min-w-0 flex-1">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <h3 className="min-w-0 break-words text-base font-bold text-[#202B36] transition-colors group-hover:text-[#15548A] dark:text-[#F3F4F6] dark:group-hover:text-[#38BDF8] sm:text-lg">
+                          <h3 className="min-w-0 break-words text-base font-bold text-[#202B36] transition-colors group-hover:text-[#15548A] dark:text-[#ECEEF2] dark:group-hover:text-[#38BDF8] sm:text-lg">
                             {warehouse.name}
                           </h3>
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E5E9EF] bg-[#F7F8F7] px-2 py-1 text-[11px] font-mono font-bold text-[#15548A] dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8]">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E5E9EF] bg-[#F7F8F7] px-2 py-1 text-[11px] font-mono font-bold text-[#15548A] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#E5E7EB]">
                             <Hash className="h-3 w-3" />
                             {warehouse.warehouseCode}
                           </span>
                         </div>
                         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-                          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#9CA3AF]">
                             <MapPin className="h-3.5 w-3.5 shrink-0 text-[#258DB1]" />
                             <span className="break-words">{locationText}</span>
                           </span>
-                          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#9CA3AF]">
                             <Package className="h-3.5 w-3.5 shrink-0 text-[#258DB1]" />
                             <span className="break-words">{stockedCommoditiesLabel}</span>
                           </span>
@@ -822,19 +822,19 @@ export const WarehousesPage: React.FC = () => {
                     <div className="grid gap-4 md:grid-cols-[minmax(0,1.85fr)_minmax(13rem,1fr)] md:items-start">
                       <section
                         aria-label={t.warehouses.stockDistributionLabel}
-                        className="hidden min-w-0 rounded-xl border border-[#E5E9EF] bg-[#FAFBFC] px-3 py-3 dark:border-[#374151] dark:bg-[#182334]/70 md:block"
+                        className="hidden min-w-0 rounded-xl border border-[#E5E9EF] bg-[#FAFBFC] px-3 py-3 dark:border-[#2A2F38] dark:bg-[#13161B]/70 md:block"
                       >
-                        <h4 className="mb-3 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                        <h4 className="mb-3 text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                           {t.warehouses.stockDistributionLabel}
                         </h4>
                         {isStockOverviewLoading ? (
                           <CurrentStockBarsSkeleton count={2} />
                         ) : stockOverviewError || !stockSummary ? (
-                          <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                          <p className="text-xs text-[#64748B] dark:text-[#9CA3AF]">
                             {t.warehouses.stockOverviewError}
                           </p>
                         ) : stockedCommodities.length === 0 ? (
-                          <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                          <p className="text-xs text-[#64748B] dark:text-[#9CA3AF]">
                             {t.warehouses.noCurrentStock}
                           </p>
                         ) : (
@@ -848,7 +848,7 @@ export const WarehousesPage: React.FC = () => {
                               return (
                                 <div key={commodity.commodityId} className="min-w-0">
                                   <div className="mb-1 flex min-w-0 items-baseline justify-between gap-3 text-xs">
-                                    <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#202B36] dark:text-[#F3F4F6]">
+                                    <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#202B36] dark:text-[#ECEEF2]">
                                       <span
                                         className="h-2 w-2 shrink-0 rounded-full"
                                         style={{ backgroundColor: levelColors.solid }}
@@ -864,7 +864,7 @@ export const WarehousesPage: React.FC = () => {
                                     </span>
                                   </div>
                                   <div
-                                    className="h-1.5 overflow-hidden rounded-full bg-[#E5E9EF] dark:bg-[#374151]"
+                                    className="h-1.5 overflow-hidden rounded-full bg-[#E5E9EF] dark:bg-[#2A2F38]"
                                     role="presentation"
                                   >
                                     <div
@@ -883,28 +883,28 @@ export const WarehousesPage: React.FC = () => {
                       </section>
 
                       <div className="grid grid-cols-2 gap-2.5 md:grid-cols-1">
-                        <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2.5 dark:border-[#374151] dark:bg-[#182334]">
-                          <span className="flex min-w-0 items-center gap-2 text-[11px] font-semibold leading-4 text-[#64748B] dark:text-[#AAB5C2] sm:text-xs">
-                            <Users className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]" />
+                        <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2.5 dark:border-[#2A2F38] dark:bg-[#13161B]">
+                          <span className="flex min-w-0 items-center gap-2 text-[11px] font-semibold leading-4 text-[#64748B] dark:text-[#9CA3AF] sm:text-xs">
+                            <Users className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#E5E7EB]" />
                             <span>{t.warehouses.assignedEmployeesLabel}</span>
                           </span>
-                          <span className="shrink-0 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                          <span className="shrink-0 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                             {assignedEmployeeCount}
                           </span>
                         </div>
-                        <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2.5 dark:border-[#374151] dark:bg-[#182334]">
-                          <span className="flex min-w-0 items-center gap-2 text-[11px] font-semibold leading-4 text-[#64748B] dark:text-[#AAB5C2] sm:text-xs">
-                            <Package className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]" />
+                        <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2.5 dark:border-[#2A2F38] dark:bg-[#13161B]">
+                          <span className="flex min-w-0 items-center gap-2 text-[11px] font-semibold leading-4 text-[#64748B] dark:text-[#9CA3AF] sm:text-xs">
+                            <Package className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#E5E7EB]" />
                             <span>{t.warehouses.assignedCommoditiesLabel}</span>
                           </span>
-                          <span className="shrink-0 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                          <span className="shrink-0 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                             {assignedCommodityCount}
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    <span className="inline-flex items-center gap-2 border-t border-[#E5E9EF]/80 pt-3 text-xs font-bold text-[#15548A] transition-colors group-hover:text-[#258DB1] dark:border-[#374151]/80 dark:text-[#38BDF8] dark:group-hover:text-sky-300">
+                    <span className="inline-flex items-center gap-2 border-t border-[#E5E9EF]/80 pt-3 text-xs font-bold text-[#15548A] transition-colors group-hover:text-[#258DB1] dark:border-[#2A2F38]/80 dark:text-[#E5E7EB] dark:group-hover:text-sky-300">
                       <span>{t.warehouses.viewDetails}</span>
                       <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
                     </span>
@@ -920,7 +920,7 @@ export const WarehousesPage: React.FC = () => {
                       }}
                       aria-label={`${t.warehouses.editWarehouse} ${warehouse.name}`}
                       title={t.warehouses.editWarehouse}
-                      className="absolute right-3 top-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#E5E9EF] bg-white/95 text-[#202B36] shadow-xs transition-colors hover:border-[#15548A] hover:text-[#15548A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#258DB1] dark:border-[#374151] dark:bg-[#1F2937]/95 dark:text-[#F3F4F6] dark:hover:border-[#38BDF8] dark:hover:text-[#38BDF8]"
+                      className="absolute right-3 top-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#E5E9EF] bg-white/95 text-[#202B36] shadow-xs transition-colors hover:border-[#15548A] hover:text-[#15548A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#258DB1] dark:border-[#2A2F38] dark:bg-[#181B20]/95 dark:text-[#ECEEF2] dark:hover:border-[#525B6B] dark:hover:text-white"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
@@ -947,18 +947,18 @@ export const WarehousesPage: React.FC = () => {
               aria-modal="true"
               aria-labelledby="add-warehouse-modal-title"
               onClick={(event) => event.stopPropagation()}
-              className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#38BDF8]/15"
+              className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
             >
-              <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E5E9EF] px-5 py-4 dark:border-[#374151] sm:px-6">
+              <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E5E9EF] px-5 py-4 dark:border-[#2A2F38] sm:px-6">
                 <div className="min-w-0">
                   <div className="mb-1.5 h-1 w-7 rounded-full bg-[#F4B51B]" aria-hidden="true" />
                   <h2
                     id="add-warehouse-modal-title"
-                    className="text-lg font-extrabold tracking-tight text-[#202B36] dark:text-[#F3F4F6] sm:text-xl"
+                    className="text-lg font-extrabold tracking-tight text-[#202B36] dark:text-[#ECEEF2] sm:text-xl"
                   >
                     {t.warehouses.formTitle}
                   </h2>
-                  <p className="mt-1 text-xs text-[#64748B] dark:text-[#AAB5C2] sm:text-sm">
+                  <p className="mt-1 text-xs text-[#64748B] dark:text-[#9CA3AF] sm:text-sm">
                     {t.warehouses.formSubtitle}
                   </p>
                 </div>
@@ -967,7 +967,7 @@ export const WarehousesPage: React.FC = () => {
                   disabled={isSubmitting}
                   onClick={closeForm}
                   aria-label={t.warehouses.cancelButton}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 dark:border-[#374151] dark:bg-[#182334] dark:text-[#AAB5C2] dark:hover:bg-[#374151] dark:hover:text-[#F3F4F6] dark:focus:ring-[#38BDF8]/30"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#9CA3AF] dark:hover:bg-[#282D37] dark:hover:text-[#ECEEF2] dark:focus:ring-[#38BDF8]/30"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>

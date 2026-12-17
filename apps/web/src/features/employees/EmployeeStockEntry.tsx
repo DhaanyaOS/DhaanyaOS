@@ -393,10 +393,10 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
 
   return (
     <div className="space-y-6">
-      <section id="employee-stock-entry-form" className="scroll-mt-24 bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-7 shadow-xs space-y-5">
+      <section id="employee-stock-entry-form" className="scroll-mt-24 bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-5 sm:p-7 shadow-xs space-y-5">
         <header className="space-y-1">
-          <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">{copy.entryTitle}</h2>
-          <p className="text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.entryDescription}</p>
+          <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">{copy.entryTitle}</h2>
+          <p className="text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.entryDescription}</p>
         </header>
 
         {message && (
@@ -416,8 +416,8 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <fieldset className="sm:col-span-2">
-                <legend className="mb-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">{copy.transactionTypeLabel}</legend>
-                <div className="grid grid-cols-2 gap-1 rounded-lg border border-[#D7DEE7] bg-[#F7F8F7] p-1 dark:border-[#374151] dark:bg-[#182334]">
+                <legend className="mb-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">{copy.transactionTypeLabel}</legend>
+                <div className="grid grid-cols-2 gap-1 rounded-lg border border-[#D7DEE7] bg-[#F7F8F7] p-1 dark:border-[#2A2F38] dark:bg-[#13161B]">
                   {(['INWARD', 'OUTWARD'] as const).map((type) => {
                     const selected = transactionType === type;
                     const Icon = type === 'INWARD' ? ArrowDownToLine : ArrowUpFromLine;
@@ -428,8 +428,8 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                         aria-pressed={selected}
                         onClick={() => setTransactionType(type)}
                         className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition-colors ${selected
-                          ? 'bg-white text-[#15548A] shadow-xs dark:bg-[#263548] dark:text-[#7DD3FC]'
-                          : 'text-[#64748B] hover:text-[#202B36] dark:text-[#AAB5C2] dark:hover:text-white'
+                          ? 'bg-white text-[#15548A] shadow-xs dark:bg-[#20242C] dark:text-[#D1D5DB]'
+                          : 'text-[#64748B] hover:text-[#202B36] dark:text-[#9CA3AF] dark:hover:text-white'
                           }`}
                       >
                         <Icon className="h-4 w-4" />
@@ -440,7 +440,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                 </div>
               </fieldset>
 
-              <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+              <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                 <span>{copy.transactionDateLabel}</span>
                 <FloatingDatePicker
                   required
@@ -452,62 +452,62 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                 />
               </div>
 
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                 {copy.referenceNumberLabel}
                 <input
                   value={referenceNumber}
                   onChange={(event) => setReferenceNumber(event.target.value)}
                   placeholder={copy.referenceNumberPlaceholder}
-                  className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none placeholder:text-[#94A3B8] focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                  className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none placeholder:text-[#94A3B8] focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
                 />
               </label>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                 {copy.vehicleNumberLabel}
                 <input
                   value={vehicleNumber}
                   onChange={(event) => setVehicleNumber(event.target.value)}
                   placeholder={copy.vehicleNumberPlaceholder}
-                  className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none placeholder:text-[#94A3B8] focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                  className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none placeholder:text-[#94A3B8] focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
                 />
               </label>
               {transactionType === 'INWARD' ? (
                 <>
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                     {copy.supplierNameLabel}
                     <input
                       value={senderName}
                       onChange={(event) => setSenderName(event.target.value)}
-                      className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                      className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
                     />
                   </label>
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                     {copy.supplierCityLabel}
                     <input
                       value={senderCity}
                       onChange={(event) => setSenderCity(event.target.value)}
-                      className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                      className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
                     />
                   </label>
                 </>
               ) : (
                 <>
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                     {copy.customerNameLabel}
                     <input
                       value={receiverName}
                       onChange={(event) => setReceiverName(event.target.value)}
-                      className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                      className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
                     />
                   </label>
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                     {copy.customerCityLabel}
                     <input
                       value={receiverCity}
                       onChange={(event) => setReceiverCity(event.target.value)}
-                      className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                      className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
                     />
                   </label>
                 </>
@@ -516,29 +516,29 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
 
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                <h3 className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
                   {copy.lineItemsTitle} ({lines.length}/{MAX_SUBMISSION_LINES})
                 </h3>
                 <button
                   type="button"
                   disabled={lines.length >= MAX_SUBMISSION_LINES || Boolean(operation)}
                   onClick={() => setLines((current) => [...current, createLine(activeCommodities[0]?.commodityId)])}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#374151] dark:text-[#7DD3FC] dark:hover:bg-[#182334]"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#2A2F38] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229]"
                 >
                   <Plus className="h-4 w-4" />{copy.addLineButton}
                 </button>
               </div>
 
-              <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+              <div className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
                 {lines.map((line, index) => {
                   const normalized = normalizeLineToMilliKg(line);
                   const quantityMilli = decimalToMilli(line.quantity);
                   const bagWeightMilli = decimalToMilli(line.bagWeightKg);
                   const lineTotalPrice = calculateStockEntryLineTotalPrice(mapLineToInput(line));
                   return (
-                    <article key={line.key} className="space-y-3 rounded-xl border border-[#E5E9EF] p-3 dark:border-[#374151] sm:p-4">
+                    <article key={line.key} className="space-y-3 rounded-xl border border-[#E5E9EF] p-3 dark:border-[#2A2F38] sm:p-4">
                       <header className="flex items-center justify-between gap-3">
-                        <h4 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                        <h4 className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
                           {copy.commodityLabel} {index + 1}
                         </h4>
                         <button
@@ -553,7 +553,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                         </button>
                       </header>
                       <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">
                           <label htmlFor={`commodity-${line.key}`}>{copy.commodityLabel}</label>
                           <FloatingCombobox
                             id={`commodity-${line.key}`}
@@ -572,10 +572,10 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                               value: commodity.commodityId,
                               label: commodity.name,
                             }))}
-                            triggerClassName="h-10 rounded-md dark:bg-[#182334]"
+                            triggerClassName="h-10 rounded-md dark:bg-[#13161B]"
                           />
                         </div>
-                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                           {copy.bagWeightLabel}
                           <input
                             required
@@ -586,18 +586,18 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                             inputMode="decimal"
                             value={line.bagWeightKg}
                             onChange={(event) => updateLine(line.key, { bagWeightKg: event.target.value })}
-                            className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                            className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
                           />
                         </label>
                       ) : (
-                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                           <span>{copy.bagWeightLabel}</span>
-                          <span className="flex h-10 items-center text-xs font-normal text-[#64748B] dark:text-[#AAB5C2]">{copy.notApplicable}</span>
+                          <span className="flex h-10 items-center text-xs font-normal text-[#64748B] dark:text-[#9CA3AF]">{copy.notApplicable}</span>
                         </div>
                       )
                       </div>
                       <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-8">
-                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">
                           {copy.pricePerUnitLabel}
                           <input
                             type="number"
@@ -606,10 +606,10 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                             inputMode="decimal"
                             value={line.pricePerUnit}
                             onChange={(event) => updateLine(line.key, { pricePerUnit: event.target.value })}
-                            className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                            className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
                           />
                         </label>
-                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">
+                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">
                           <label htmlFor={`price-unit-${line.key}`}>{copy.priceUnitLabel}</label>
                           <FloatingSelect
                             id={`price-unit-${line.key}`}
@@ -623,18 +623,18 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                               { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
                               { value: 'BAG', label: 'BAG' },
                             ]}
-                            triggerClassName="h-10 min-w-0 rounded-md dark:bg-[#182334]"
+                            triggerClassName="h-10 min-w-0 rounded-md dark:bg-[#13161B]"
                           />
                         </div>
-                        <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334] lg:col-span-2">
-                          <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalQuantity}</span>
-                          <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                        <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B] lg:col-span-2">
+                          <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.lineTotalQuantity}</span>
+                          <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                             {normalized === null ? '—' : `${formatMilliTonnes(normalized)} T`}
                           </span>
                         </div>
-                        <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334] lg:col-span-2">
-                          <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalPrice}</span>
-                          <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                        <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B] lg:col-span-2">
+                          <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.lineTotalPrice}</span>
+                          <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                             {lineTotalPrice === null
                               ? '—'
                               : `₹${lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
@@ -658,26 +658,26 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                 })}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-3 dark:border-[#374151] sm:grid-cols-2 lg:grid-cols-4">
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] sm:col-span-2 lg:col-span-2">
+              <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-3 dark:border-[#2A2F38] sm:grid-cols-2 lg:grid-cols-4">
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] sm:col-span-2 lg:col-span-2">
                   {copy.notesLabel}
                   <textarea
                     rows={2}
                     value={notes}
                     onChange={(event) => setNotes(event.target.value)}
                     placeholder={copy.notesPlaceholder}
-                    className="min-h-16 resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] outline-none placeholder:text-[#94A3B8] focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                    className="min-h-16 resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] outline-none placeholder:text-[#94A3B8] focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
                   />
                 </label>
-                <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
-                  <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalNormalizedKg}</p>
-                  <p className="text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
+                  <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.totalNormalizedKg}</p>
+                  <p className="text-base font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                     {quantitiesAreValid ? `${formatMilliTonnes(totalMilliKg)} T` : '—'}
                   </p>
                 </div>
-                <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
-                  <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalPrice}</p>
-                  <p className="text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
+                  <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.totalPrice}</p>
+                  <p className="text-base font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                     {totalPrice === null ? '—' : `₹${totalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                   </p>
                 </div>
@@ -689,7 +689,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                     type="button"
                     disabled={Boolean(operation)}
                     onClick={() => { resetForm(); setMessage(null); }}
-                    className="min-h-10 rounded-md border border-[#D7DEE7] px-4 text-sm font-semibold text-[#475569] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#CBD5E1] dark:hover:bg-[#182334]"
+                    className="min-h-10 rounded-md border border-[#D7DEE7] px-4 text-sm font-semibold text-[#475569] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#2A2F38] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229]"
                   >
                     {copy.cancelEditButton}
                   </button>
@@ -697,7 +697,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                 <button
                   type="submit"
                   disabled={!canSubmit}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#15548A] px-4 text-sm font-semibold text-white hover:bg-[#10426e] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#258DB1] dark:hover:bg-[#1f7796]"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#15548A] px-4 text-sm font-semibold text-white hover:bg-[#10426e] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#2C313A] dark:hover:bg-[#363C47]"
                 >
                   {operation === 'submit' || operation === 'edit'
                     ? <Loader2 className="h-4 w-4 animate-spin" />
@@ -710,11 +710,11 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
         )}
       </section>
 
-      <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-7 shadow-xs space-y-4">
+      <section className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-5 sm:p-7 shadow-xs space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">{copy.historyTitle}</h2>
-            <p className="text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.historyDescription}</p>
+            <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">{copy.historyTitle}</h2>
+            <p className="text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.historyDescription}</p>
           </div>
           <button
             type="button"
@@ -722,7 +722,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
             onClick={() => void loadHistory(0, false)}
             aria-label={copy.refreshHistory}
             title={copy.refreshHistory}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#D7DEE7] text-[#475569] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#CBD5E1] dark:hover:bg-[#182334]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#D7DEE7] text-[#475569] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#2A2F38] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229]"
           >
             {historyLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           </button>
@@ -732,9 +732,9 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
         {historyLoading && submissions.length === 0 ? (
           <SubmissionListRowsSkeleton count={3} />
         ) : submissions.length === 0 ? (
-          <p className="py-4 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.historyEmpty}</p>
+          <p className="py-4 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.historyEmpty}</p>
         ) : (
-          <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+          <div className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
             {submissions.map((submission) => (
               <article key={submission.id} className="space-y-2 py-4 first:pt-1">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -743,13 +743,13 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                       <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusClasses(submission.status)}`}>
                         {copy.statusLabels[submission.status]}
                       </span>
-                      <span className="text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                      <span className="text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                         {submission.transaction_type === 'INWARD' ? copy.inwardOption : copy.outwardOption}
                       </span>
-                      <span className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{submission.transaction_date}</span>
+                      <span className="text-xs text-[#64748B] dark:text-[#9CA3AF]">{submission.transaction_date}</span>
                     </div>
                     {submission.reference_number && (
-                      <p className="text-sm font-semibold text-[#202B36] dark:text-[#F3F4F6]">{submission.reference_number}</p>
+                      <p className="text-sm font-semibold text-[#202B36] dark:text-[#ECEEF2]">{submission.reference_number}</p>
                     )}
                     {submission.status === 'REJECTED' && submission.rejection_reason && (
                       <p className="text-sm text-red-700 dark:text-red-300">
@@ -763,7 +763,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                         type="button"
                         disabled={Boolean(operation)}
                         onClick={() => void startEditing(submission.id)}
-                        className="min-h-9 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#7DD3FC] dark:hover:bg-[#182334]"
+                        className="min-h-9 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#2A2F38] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229]"
                       >
                         {copy.editButton}
                       </button>
@@ -781,7 +781,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                     </div>
                   )}
                 </div>
-                {submission.notes && <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{submission.notes}</p>}
+                {submission.notes && <p className="text-xs text-[#64748B] dark:text-[#9CA3AF]">{submission.notes}</p>}
               </article>
             ))}
           </div>
@@ -793,7 +793,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
               type="button"
               disabled={historyLoading}
               onClick={() => void loadHistory(historyOffset, true)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#475569] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#CBD5E1] dark:hover:bg-[#182334]"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#475569] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#2A2F38] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229]"
             >
               {historyLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

@@ -26,12 +26,12 @@
 
 .dark {
   color-scheme: dark;
-  --brand-bg: #111827;
-  --brand-surface: #1F2937;
-  --brand-secondary-bg: #182334;
-  --brand-text: #F3F4F6;
-  --brand-muted: #AAB5C2;
-  --brand-border: #374151;
+  --brand-bg: #0F1115;
+  --brand-surface: #181B20;
+  --brand-secondary-bg: #13161B;
+  --brand-text: #ECEEF2;
+  --brand-muted: #9CA3AF;
+  --brand-border: #2A2F38;
 }
 
 html {
@@ -64,16 +64,16 @@ html {
 }
 
 .dark .dashboard-scrollbar {
-  scrollbar-color: #64748B transparent;
+  scrollbar-color: #3E4552 transparent;
 }
 
 .dark .dashboard-scrollbar::-webkit-scrollbar-thumb {
-  background: #64748B;
+  background: #3E4552;
   background-clip: content-box;
 }
 
 .dark .dashboard-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #555E6E;
   background-clip: content-box;
 }
 
@@ -117,15 +117,15 @@ body {
 }
 
 .dark .dhaanya-shimmer {
-  background-color: #263244;
+  background-color: #20242C;
 }
 
 .dark .dhaanya-shimmer::after {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(56, 189, 248, 0.12) 45%,
-    rgba(244, 181, 27, 0.08) 55%,
+    rgba(255, 255, 255, 0.04) 45%,
+    rgba(255, 255, 255, 0.07) 55%,
     transparent 100%
   );
 }

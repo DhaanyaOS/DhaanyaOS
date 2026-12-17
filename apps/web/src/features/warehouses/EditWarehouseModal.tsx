@@ -457,18 +457,18 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
             aria-modal="true"
             aria-labelledby="edit-warehouse-modal-title"
             onClick={(event) => event.stopPropagation()}
-            className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#38BDF8]/15"
+            className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
           >
-            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E5E9EF] px-5 py-4 dark:border-[#374151] sm:px-6">
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E5E9EF] px-5 py-4 dark:border-[#2A2F38] sm:px-6">
               <div className="min-w-0">
                 <div className="mb-1.5 h-1 w-7 rounded-full bg-[#F4B51B]" aria-hidden="true" />
                 <h2
                   id="edit-warehouse-modal-title"
-                  className="text-lg font-extrabold tracking-tight text-[#202B36] dark:text-[#F3F4F6] sm:text-xl"
+                  className="text-lg font-extrabold tracking-tight text-[#202B36] dark:text-[#ECEEF2] sm:text-xl"
                 >
                   {t.warehouses.editFormTitle}
                 </h2>
-                <p className="mt-1 text-xs text-[#64748B] dark:text-[#AAB5C2] sm:text-sm">
+                <p className="mt-1 text-xs text-[#64748B] dark:text-[#9CA3AF] sm:text-sm">
                   {t.warehouses.editFormSubtitle}
                 </p>
               </div>
@@ -477,18 +477,18 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
                 disabled={isSubmitting}
                 onClick={onClose}
                 aria-label={t.warehouses.cancelButton}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 dark:border-[#374151] dark:bg-[#182334] dark:text-[#AAB5C2] dark:hover:bg-[#374151] dark:hover:text-[#F3F4F6] dark:focus:ring-[#38BDF8]/30"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#9CA3AF] dark:hover:bg-[#282D37] dark:hover:text-[#ECEEF2] dark:focus:ring-[#38BDF8]/30"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="dashboard-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6">
-              <div className="mb-5 p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]">
+              <div className="mb-5 p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] flex items-center justify-between gap-3">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF]">
                   {t.warehouses.codeInputLabel}
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-xs font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] text-xs font-mono font-bold text-[#15548A] dark:text-[#E5E7EB]">
                   <Hash className="w-3.5 h-3.5" />
                   <span>{warehouse.warehouseCode}</span>
                 </span>
@@ -588,7 +588,7 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="edit-warehouse-capacity-unit"
-                      className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]"
+                      className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF]"
                     >
                       {t.warehouses.capacityUnitLabel}
                     </label>
@@ -603,11 +603,11 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
                         { value: 'QUINTAL', label: 'QUINTAL' },
                         { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
                       ]}
-                      triggerClassName="h-[46px] dark:bg-[#182334]"
+                      triggerClassName="h-[46px] dark:bg-[#13161B]"
                     />
                   </div>
                 </div>
-                <p className="text-[11px] text-[#64748B] dark:text-[#AAB5C2] -mt-2">
+                <p className="text-[11px] text-[#64748B] dark:text-[#9CA3AF] -mt-2">
                   {t.warehouses.capacityHelp}
                 </p>
 
@@ -634,14 +634,14 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
                     type="button"
                     disabled={isSubmitting}
                     onClick={onClose}
-                    className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#1F2937] transition-colors disabled:opacity-50"
+                    className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#13161B] text-[#202B36] dark:text-[#ECEEF2] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#222730] transition-colors disabled:opacity-50"
                   >
                     {t.warehouses.cancelButton}
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting || isLoadingCommodities}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed group"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed group"
                   >
                     {isSubmitting ? (
                       <>
@@ -669,12 +669,12 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
         detail={
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs px-2 py-0.5 rounded bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151]">
+              <span className="font-mono text-xs px-2 py-0.5 rounded bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38]">
                 {warehouse.warehouseCode}
               </span>
               <span>{values.name.trim() || warehouse.name}</span>
             </div>
-            <div className="text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+            <div className="text-xs font-medium text-[#64748B] dark:text-[#9CA3AF]">
               {[
                 values.city.trim() || values.state.trim()
                   ? [values.city.trim(), values.state.trim()].filter(Boolean).join(', ')

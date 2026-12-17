@@ -136,14 +136,14 @@ export const LoginForm: React.FC = () => {
       </div>
 
       {/* Main card / form container */}
-      <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200">
+      <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200">
         {/* Header */}
         <div className="mb-6">
           <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-3" />
-          <h2 className="text-2xl font-bold tracking-tight text-[#202B36] dark:text-[#F3F4F6]">
+          <h2 className="text-2xl font-bold tracking-tight text-[#202B36] dark:text-[#ECEEF2]">
             {t.auth.welcomeBack}
           </h2>
-          <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+          <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#9CA3AF] leading-relaxed">
             {t.auth.subtitle}
           </p>
         </div>
@@ -184,7 +184,7 @@ export const LoginForm: React.FC = () => {
         {/* Form */}
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {/* Email vs Mobile Number Toggle */}
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38]">
             <button
               type="button"
               onClick={() => {
@@ -194,8 +194,8 @@ export const LoginForm: React.FC = () => {
               }}
               className={`py-1.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
                 loginMode === 'email'
-                  ? 'bg-white dark:bg-[#1F2937] text-[#15548A] dark:text-[#38BDF8] shadow-2xs'
-                  : 'text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6]'
+                  ? 'bg-white dark:bg-[#181B20] text-[#15548A] dark:text-[#E5E7EB] shadow-2xs'
+                  : 'text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2]'
               }`}
             >
               <Mail className="w-3.5 h-3.5" />
@@ -210,8 +210,8 @@ export const LoginForm: React.FC = () => {
               }}
               className={`py-1.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
                 loginMode === 'phone'
-                  ? 'bg-white dark:bg-[#1F2937] text-[#15548A] dark:text-[#38BDF8] shadow-2xs'
-                  : 'text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6]'
+                  ? 'bg-white dark:bg-[#181B20] text-[#15548A] dark:text-[#E5E7EB] shadow-2xs'
+                  : 'text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2]'
               }`}
             >
               <Phone className="w-3.5 h-3.5" />
@@ -292,7 +292,7 @@ export const LoginForm: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="p-1 text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6] rounded-md transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/20 dark:focus:ring-[#258DB1]/20"
+                className="p-1 text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2] rounded-md transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/20 dark:focus:ring-[#258DB1]/20"
                 aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
               >
                 {showPassword ? (
@@ -308,7 +308,7 @@ export const LoginForm: React.FC = () => {
             <button
               type="button"
               onClick={handleForgotPasswordClick}
-              className="text-xs font-semibold text-[#15548A] dark:text-[#258DB1] hover:text-[#258DB1] dark:hover:text-[#38BDF8] transition-colors focus:outline-hidden focus:underline"
+              className="text-xs font-semibold text-[#15548A] dark:text-[#E5E7EB] hover:text-[#258DB1] dark:hover:text-white transition-colors focus:outline-hidden focus:underline"
             >
               {t.auth.forgotPassword}
             </button>
@@ -318,7 +318,7 @@ export const LoginForm: React.FC = () => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#15548A] hover:bg-[#10426e] active:bg-[#0c3356] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] dark:active:bg-[#1a6680] text-white font-semibold text-sm shadow-sm transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 dark:focus:ring-[#258DB1]/40 focus:ring-offset-2 dark:focus:ring-offset-[#1F2937] disabled:opacity-70 disabled:cursor-not-allowed group"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#15548A] hover:bg-[#10426e] active:bg-[#0c3356] dark:bg-[#2C313A] dark:hover:bg-[#363C47] dark:active:bg-[#1a6680] text-white font-semibold text-sm shadow-sm transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 dark:focus:ring-[#258DB1]/40 focus:ring-offset-2 dark:focus:ring-offset-[#1F2937] disabled:opacity-70 disabled:cursor-not-allowed group"
             >
               {isLoading ? (
                 <>
@@ -334,10 +334,10 @@ export const LoginForm: React.FC = () => {
             </button>
           </div>
 
-          <div className="mt-5 text-center pt-2 border-t border-[#E5E9EF] dark:border-[#374151]">
+          <div className="mt-5 text-center pt-2 border-t border-[#E5E9EF] dark:border-[#2A2F38]">
             <Link
               to="/register"
-              className="text-xs font-semibold text-[#15548A] dark:text-[#38BDF8] hover:text-[#258DB1] dark:hover:text-sky-300 transition-colors focus:outline-hidden focus:underline"
+              className="text-xs font-semibold text-[#15548A] dark:text-[#E5E7EB] hover:text-[#258DB1] dark:hover:text-sky-300 transition-colors focus:outline-hidden focus:underline"
             >
               {t.auth.createAccountLink}
             </Link>
@@ -346,9 +346,9 @@ export const LoginForm: React.FC = () => {
       </div>
 
       {/* Footer */}
-      <div className="mt-8 pt-4 text-center text-xs text-[#64748B] dark:text-[#AAB5C2] space-y-1">
+      <div className="mt-8 pt-4 text-center text-xs text-[#64748B] dark:text-[#9CA3AF] space-y-1">
         <p>{t.footer.copyright}</p>
-        <p className="text-[11px] text-[#64748B]/80 dark:text-[#AAB5C2]/80">{t.footer.securityNote}</p>
+        <p className="text-[11px] text-[#64748B]/80 dark:text-[#9CA3AF]/80">{t.footer.securityNote}</p>
       </div>
     </div>
   );

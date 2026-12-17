@@ -201,14 +201,14 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
     activeCommodities.length > 0 || preselectedInactiveCommodities.length > 0;
 
   return (
-    <div className="pt-2 border-t border-[#E5E9EF] dark:border-[#374151] space-y-3">
+    <div className="pt-2 border-t border-[#E5E9EF] dark:border-[#2A2F38] space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6] flex items-center gap-2">
-            <Package className="w-4 h-4 text-[#15548A] dark:text-[#38BDF8]" />
+          <h3 className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2] flex items-center gap-2">
+            <Package className="w-4 h-4 text-[#15548A] dark:text-[#E5E7EB]" />
             <span>{t.warehouses.assignCommoditiesTitle}</span>
           </h3>
-          <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+          <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#9CA3AF]">
             {t.warehouses.assignCommoditiesDesc}
           </p>
         </div>
@@ -218,13 +218,13 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
               type="button"
               disabled={disabled || isLoading}
               onClick={openInlineCreate}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#15548A]/30 dark:border-[#38BDF8]/40 bg-[#15548A]/5 dark:bg-[#38BDF8]/10 text-[#15548A] dark:text-[#38BDF8] hover:bg-[#15548A]/10 dark:hover:bg-[#38BDF8]/20 text-[11px] font-semibold transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#15548A]/30 dark:border-[#4B5563]/40 bg-[#15548A]/5 dark:bg-[#4B5563]/10 text-[#15548A] dark:text-[#E5E7EB] hover:bg-[#15548A]/10 dark:hover:bg-[#4B5563]/20 text-[11px] font-semibold transition-colors disabled:opacity-50"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{t.warehouses.createNewCommodityBtn.replace(/^\+\s*/, '')}</span>
             </button>
           )}
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[#15548A] dark:text-[#38BDF8]">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] text-[#15548A] dark:text-[#E5E7EB]">
             {selectedCountLabel}
           </span>
         </div>
@@ -232,11 +232,11 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
 
       {/* Inline Commodity Creation Panel */}
       {showInlineCreate && canCreateInline && onCreateInlineCommodity && (
-        <div className="p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#15548A]/25 dark:border-[#38BDF8]/30 space-y-3">
+        <div className="p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#15548A]/25 dark:border-[#4B5563]/30 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="inline-commodity-name-input"
-              className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6]"
+              className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2]"
             >
               {t.warehouses.inlineCommodityNameLabel}
             </label>
@@ -244,7 +244,7 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
               type="button"
               disabled={isCreatingInline}
               onClick={closeInlineCreate}
-              className="p-1 rounded-md text-[#64748B] dark:text-[#AAB5C2] hover:bg-white dark:hover:bg-[#1F2937] disabled:opacity-50"
+              className="p-1 rounded-md text-[#64748B] dark:text-[#9CA3AF] hover:bg-white dark:hover:bg-[#222730] disabled:opacity-50"
               aria-label={t.warehouses.cancelButton}
             >
               <X className="w-3.5 h-3.5" />
@@ -278,14 +278,14 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
                   void handleInlineCreateSubmit();
                 }
               }}
-              className="flex-1 px-3 py-2 rounded-lg border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-xs sm:text-sm text-[#202B36] dark:text-[#F3F4F6] placeholder-[#64748B] dark:placeholder-[#AAB5C2] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 dark:focus:ring-[#38BDF8]/40"
+              className="flex-1 px-3 py-2 rounded-lg border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] text-xs sm:text-sm text-[#202B36] dark:text-[#ECEEF2] placeholder-[#64748B] dark:placeholder-[#AAB5C2] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 dark:focus:ring-[#38BDF8]/40"
             />
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 disabled={disabled || isCreatingInline}
                 onClick={closeInlineCreate}
-                className="px-3 py-2 rounded-lg border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-[#202B36] dark:text-[#F3F4F6] text-xs font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#182334] disabled:opacity-50"
+                className="px-3 py-2 rounded-lg border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] text-[#202B36] dark:text-[#ECEEF2] text-xs font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] disabled:opacity-50"
               >
                 {t.warehouses.cancelButton}
               </button>
@@ -293,7 +293,7 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
                 type="button"
                 disabled={disabled || isCreatingInline}
                 onClick={() => void handleInlineCreateSubmit()}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white text-xs font-semibold disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white text-xs font-semibold disabled:opacity-60"
               >
                 {isCreatingInline ? (
                   <>
@@ -345,7 +345,7 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
               type="button"
               disabled={disabled || isRetryingAssign}
               onClick={() => void handleRetryAssignment()}
-              className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#1F2937] border border-amber-300 dark:border-amber-700 font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100/60 dark:hover:bg-amber-950/60 shrink-0 disabled:opacity-50"
+              className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#181B20] border border-amber-300 dark:border-amber-700 font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100/60 dark:hover:bg-amber-950/60 shrink-0 disabled:opacity-50"
             >
               {isRetryingAssign ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -360,7 +360,7 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
 
       {/* Selected Commodity Chips */}
       {selectedIds.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5 p-2.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
+        <div className="flex flex-wrap gap-1.5 p-2.5 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38]">
           {selectedIds.map((id) => {
             const info = commodityNameMap.get(id);
             const displayName = info?.name || id;
@@ -369,7 +369,7 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
             return (
               <span
                 key={id}
-                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-white dark:bg-[#1F2937] border border-[#15548A]/25 dark:border-[#38BDF8]/30 text-xs font-semibold text-[#202B36] dark:text-[#F3F4F6] shadow-2xs"
+                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-white dark:bg-[#181B20] border border-[#15548A]/25 dark:border-[#4B5563]/30 text-xs font-semibold text-[#202B36] dark:text-[#ECEEF2] shadow-2xs"
               >
                 <span>{displayName}</span>
                 {isInactive && (
@@ -385,7 +385,7 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
                     '{name}',
                     displayName
                   )}
-                  className="p-0.5 rounded-md text-[#64748B] dark:text-[#AAB5C2] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors disabled:opacity-50"
+                  className="p-0.5 rounded-md text-[#64748B] dark:text-[#9CA3AF] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors disabled:opacity-50"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -394,15 +394,15 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
           })}
         </div>
       ) : (
-        <p className="text-xs italic text-[#64748B] dark:text-[#AAB5C2]">
+        <p className="text-xs italic text-[#64748B] dark:text-[#9CA3AF]">
           {t.warehouses.noCommoditiesSelected}
         </p>
       )}
 
       {/* Loading / Error / Empty / Searchable Multi-Select List */}
       {isLoading ? (
-        <div className="p-6 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] flex items-center justify-center gap-2.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
-          <Loader2 className="w-4 h-4 animate-spin text-[#15548A] dark:text-[#38BDF8]" />
+        <div className="p-6 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-[#F7F8F7] dark:bg-[#13161B] flex items-center justify-center gap-2.5 text-xs font-medium text-[#64748B] dark:text-[#9CA3AF]">
+          <Loader2 className="w-4 h-4 animate-spin text-[#15548A] dark:text-[#E5E7EB]" />
           <span>{t.warehouses.loadingCommodities}</span>
         </div>
       ) : error ? (
@@ -416,7 +416,7 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
               type="button"
               disabled={disabled}
               onClick={onRetry}
-              className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#1F2937] border border-red-200 dark:border-red-800 font-semibold hover:bg-red-50 dark:hover:bg-red-950/60 transition-colors shrink-0"
+              className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#181B20] border border-red-200 dark:border-red-800 font-semibold hover:bg-red-50 dark:hover:bg-red-950/60 transition-colors shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>{t.warehouses.retryLoadCommodities}</span>
@@ -424,11 +424,11 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
           )}
         </div>
       ) : !hasAnyCommodities ? (
-        <div className="p-5 rounded-xl border border-dashed border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] text-center space-y-2">
-          <p className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6]">
+        <div className="p-5 rounded-xl border border-dashed border-[#E5E9EF] dark:border-[#2A2F38] bg-[#F7F8F7] dark:bg-[#13161B] text-center space-y-2">
+          <p className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2]">
             {t.warehouses.emptyCatalogueTitle}
           </p>
-          <p className="text-xs text-[#64748B] dark:text-[#AAB5C2] max-w-md mx-auto">
+          <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] max-w-md mx-auto">
             {t.warehouses.emptyCatalogueDesc}
           </p>
           {onNavigateToCatalogue && (
@@ -436,7 +436,7 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
               type="button"
               disabled={disabled}
               onClick={onNavigateToCatalogue}
-              className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white text-xs font-semibold transition-colors"
+              className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white text-xs font-semibold transition-colors"
             >
               <span>{t.warehouses.goToCommodityCatalogue}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -444,24 +444,24 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
           )}
         </div>
       ) : (
-        <div className="rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] overflow-hidden">
+        <div className="rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#13161B] overflow-hidden">
           {/* Search Input */}
-          <div className="relative border-b border-[#E5E9EF] dark:border-[#374151]">
-            <Search className="w-4 h-4 text-[#64748B] dark:text-[#AAB5C2] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative border-b border-[#E5E9EF] dark:border-[#2A2F38]">
+            <Search className="w-4 h-4 text-[#64748B] dark:text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               disabled={disabled}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t.warehouses.commoditySearchPlaceholder}
-              className="w-full pl-9 pr-8 py-2.5 text-xs sm:text-sm bg-transparent text-[#202B36] dark:text-[#F3F4F6] placeholder-[#64748B] dark:placeholder-[#AAB5C2] focus:outline-hidden"
+              className="w-full pl-9 pr-8 py-2.5 text-xs sm:text-sm bg-transparent text-[#202B36] dark:text-[#ECEEF2] placeholder-[#64748B] dark:placeholder-[#AAB5C2] focus:outline-hidden"
             />
             {searchQuery && (
               <button
                 type="button"
                 disabled={disabled}
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2]"
                 aria-label="Clear search"
               >
                 <X className="w-3.5 h-3.5" />
@@ -470,10 +470,10 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
           </div>
 
           {/* Options List */}
-          <div className="max-h-52 overflow-y-auto divide-y divide-[#E5E9EF]/60 dark:divide-[#374151]/60">
+          <div className="max-h-52 overflow-y-auto divide-y divide-[#E5E9EF]/60 dark:divide-[#2A2F38]/60">
             {filteredActiveCommodities.length === 0 &&
             filteredInactivePreselected.length === 0 ? (
-              <div className="p-4 text-center text-xs text-[#64748B] dark:text-[#AAB5C2]">
+              <div className="p-4 text-center text-xs text-[#64748B] dark:text-[#9CA3AF]">
                 {t.warehouses.noMatchingCommodities}
               </div>
             ) : (
@@ -490,16 +490,16 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
                       aria-checked={isChecked}
                       className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left text-xs sm:text-sm transition-colors disabled:opacity-50 ${
                         isChecked
-                          ? 'bg-[#15548A]/5 dark:bg-[#38BDF8]/10 text-[#202B36] dark:text-[#F3F4F6] font-semibold'
-                          : 'hover:bg-[#F7F8F7] dark:hover:bg-[#1F2937] text-[#202B36] dark:text-[#F3F4F6]'
+                          ? 'bg-[#15548A]/5 dark:bg-[#4B5563]/10 text-[#202B36] dark:text-[#ECEEF2] font-semibold'
+                          : 'hover:bg-[#F7F8F7] dark:hover:bg-[#222730] text-[#202B36] dark:text-[#ECEEF2]'
                       }`}
                     >
                       <span className="truncate">{commodity.name}</span>
                       <span
                         className={`w-4.5 h-4.5 rounded flex items-center justify-center border shrink-0 transition-colors ${
                           isChecked
-                            ? 'bg-[#15548A] dark:bg-[#258DB1] border-[#15548A] dark:border-[#258DB1] text-white'
-                            : 'border-[#CBD5E1] dark:border-[#4B5563] bg-white dark:bg-[#1F2937]'
+                            ? 'bg-[#15548A] dark:bg-[#2C313A] border-[#15548A] dark:border-[#4B5563] text-white'
+                            : 'border-[#CBD5E1] dark:border-[#323843] bg-white dark:bg-[#181B20]'
                         }`}
                       >
                         {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
@@ -520,8 +520,8 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
                       aria-checked={isChecked}
                       className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left text-xs sm:text-sm transition-colors ${
                         isChecked
-                          ? 'bg-slate-50 dark:bg-slate-800/60 text-[#202B36] dark:text-[#F3F4F6] font-semibold'
-                          : 'opacity-50 cursor-not-allowed text-[#64748B] dark:text-[#AAB5C2]'
+                          ? 'bg-slate-50 dark:bg-slate-800/60 text-[#202B36] dark:text-[#ECEEF2] font-semibold'
+                          : 'opacity-50 cursor-not-allowed text-[#64748B] dark:text-[#9CA3AF]'
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0">
@@ -534,7 +534,7 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
                         className={`w-4.5 h-4.5 rounded flex items-center justify-center border shrink-0 ${
                           isChecked
                             ? 'bg-slate-500 border-slate-500 text-white'
-                            : 'border-[#CBD5E1] dark:border-[#4B5563] bg-white dark:bg-[#1F2937]'
+                            : 'border-[#CBD5E1] dark:border-[#323843] bg-white dark:bg-[#181B20]'
                         }`}
                       >
                         {isChecked && <Check className="w-3 h-3 stroke-[3]" />}

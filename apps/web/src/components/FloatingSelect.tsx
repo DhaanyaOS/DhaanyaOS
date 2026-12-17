@@ -124,19 +124,19 @@ export const FloatingSelect: React.FC<FloatingSelectProps> = ({
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        className={`relative flex w-full items-center justify-between gap-2 rounded-xl border border-[#D7DEE7] bg-white px-3 text-left text-sm font-medium text-[#202B36] shadow-2xs transition-all duration-150 focus:border-[#15548A] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#374151] dark:bg-[#1F2937] dark:text-[#F3F4F6] dark:focus:border-[#38BDF8] dark:focus:ring-[#258DB1]/25 ${
-          isOpen ? 'border-[#15548A] ring-2 ring-[#15548A]/20 dark:border-[#38BDF8] dark:ring-[#258DB1]/25' : ''
+        className={`relative flex w-full items-center justify-between gap-2 rounded-xl border border-[#D7DEE7] bg-white px-3 text-left text-sm font-medium text-[#202B36] shadow-2xs transition-all duration-150 focus:border-[#15548A] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#2A2F38] dark:bg-[#181B20] dark:text-[#ECEEF2] dark:focus:border-[#38BDF8] dark:focus:ring-[#258DB1]/25 ${
+          isOpen ? 'border-[#15548A] ring-2 ring-[#15548A]/20 dark:border-[#4B5563] dark:ring-[#4B5563]/25' : ''
         } ${triggerClassName}`}
       >
         <span
           className={`truncate ${
-            isPlaceholder ? 'font-normal text-[#64748B] dark:text-[#AAB5C2]' : ''
+            isPlaceholder ? 'font-normal text-[#64748B] dark:text-[#9CA3AF]' : ''
           }`}
         >
           {displayLabel}
         </span>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[#15548A] transition-transform duration-150 dark:text-[#38BDF8] ${
+          className={`h-4 w-4 shrink-0 text-[#15548A] transition-transform duration-150 dark:text-[#E5E7EB] ${
             isOpen ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
@@ -153,7 +153,7 @@ export const FloatingSelect: React.FC<FloatingSelectProps> = ({
         <div
           role="listbox"
           aria-label={ariaLabel}
-          className={`absolute z-50 min-w-full w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-[#CBD5E1] bg-white p-1.5 shadow-[0_14px_34px_-6px_rgba(21,84,138,0.22),0_6px_14px_-4px_rgba(15,23,42,0.12)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_18px_38px_-6px_rgba(0,0,0,0.65),0_4px_14px_-2px_rgba(0,0,0,0.45)] dark:ring-[#38BDF8]/15 ${
+          className={`absolute z-50 min-w-full w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-[#CBD5E1] bg-white p-1.5 shadow-[0_14px_34px_-6px_rgba(21,84,138,0.22),0_6px_14px_-4px_rgba(15,23,42,0.12)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_18px_38px_-6px_rgba(0,0,0,0.65),0_4px_14px_-2px_rgba(0,0,0,0.45)] dark:ring-[#4B5563]/15 ${
             openUpward ? 'bottom-full mb-2' : 'top-full mt-2'
           } ${alignRight ? 'right-0' : 'left-0'} ${menuClassName}`}
         >
@@ -167,10 +167,10 @@ export const FloatingSelect: React.FC<FloatingSelectProps> = ({
                   role="option"
                   aria-selected={isSelected}
                   onClick={() => handleSelect(option.value)}
-                  className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#258DB1]/30 ${
+                  className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#4B5563]/40 ${
                     isSelected
-                      ? 'bg-[#15548A] text-white shadow-2xs dark:bg-[#258DB1]'
-                      : 'text-[#202B36] hover:bg-[#F7F8F7] dark:text-[#F3F4F6] dark:hover:bg-[#182334]'
+                      ? 'bg-[#15548A] text-white shadow-2xs dark:bg-[#2C313A]'
+                      : 'text-[#202B36] hover:bg-[#F7F8F7] dark:text-[#ECEEF2] dark:hover:bg-[#1E2229]'
                   }`}
                 >
                   <span className="truncate">{option.label}</span>
