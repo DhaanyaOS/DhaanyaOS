@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Warehouse as WarehouseIcon,
@@ -402,7 +403,27 @@ export const WarehousesPage: React.FC = () => {
     []
   );
 
-  const isCreateFormOpen = showForm;
+  const isCreateModalOpen = showForm && canManageWarehouses;
+
+  useEffect(() => {
+    if (!isCreateModalOpen) return;
+
+    const { body } = document;
+    const prevOverflow = body.style.overflow;
+    body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSubmitting) {
+        closeForm();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isCreateModalOpen, isSubmitting, closeForm]);
 
   const headerActions = useMemo(
     () => (
@@ -421,26 +442,11 @@ export const WarehousesPage: React.FC = () => {
         {canManageWarehouses && !loadError && (
           <button
             type="button"
-            onClick={() => {
-              if (isCreateFormOpen) {
-                closeForm();
-              } else {
-                openCreateForm();
-              }
-            }}
+            onClick={openCreateForm}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40"
           >
-            {isCreateFormOpen ? (
-              <>
-                <X className="w-4 h-4" />
-                <span>{t.warehouses.cancelButton}</span>
-              </>
-            ) : (
-              <>
-                <Plus className="w-4 h-4" />
-                <span>{t.warehouses.addWarehouse}</span>
-              </>
-            )}
+            <Plus className="w-4 h-4" />
+            <span>{t.warehouses.addWarehouse}</span>
           </button>
         )}
       </div>
@@ -448,14 +454,11 @@ export const WarehousesPage: React.FC = () => {
     [
       activeCount,
       canManageWarehouses,
-      closeForm,
-      isCreateFormOpen,
       isLoading,
       loadError,
       openCreateForm,
       t.warehouses.activeLabel,
       t.warehouses.addWarehouse,
-      t.warehouses.cancelButton,
       t.warehouses.totalLabel,
       totalCount,
     ]
@@ -705,32 +708,6 @@ export const WarehousesPage: React.FC = () => {
           </div>
         )}
 
-        {/* Inline Create Warehouse Form */}
-        {isCreateFormOpen && canManageWarehouses && (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200">
-            <div className="flex items-start justify-between gap-4 mb-5">
-              <div>
-                <h2 className="text-lg sm:text-xl font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                  {t.warehouses.formTitle}
-                </h2>
-                <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                  {t.warehouses.formSubtitle}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closeForm}
-                className="p-1.5 rounded-lg text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334]"
-                aria-label={t.warehouses.cancelButton}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {renderWarehouseFormBody()}
-          </div>
-        )}
-
         {/* Warehouse List / Loading / Empty State */}
         {isLoading ? (
           <WarehouseCardsSkeleton count={4} columns="single" />
@@ -747,7 +724,7 @@ export const WarehousesPage: React.FC = () => {
                 {t.warehouses.emptyDesc}
               </p>
             </div>
-            {canManageWarehouses && !isCreateFormOpen && (
+            {canManageWarehouses && (
               <button
                 type="button"
                 onClick={openCreateForm}
@@ -939,6 +916,55 @@ export const WarehousesPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Centered Floating Add Warehouse Container (All Screen Sizes) */}
+      {isCreateModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px] overscroll-contain"
+            onClick={() => {
+              if (!isSubmitting) closeForm();
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="add-warehouse-modal-title"
+              onClick={(event) => event.stopPropagation()}
+              className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#38BDF8]/15"
+            >
+              <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E5E9EF] px-5 py-4 dark:border-[#374151] sm:px-6">
+                <div className="min-w-0">
+                  <div className="mb-1.5 h-1 w-7 rounded-full bg-[#F4B51B]" aria-hidden="true" />
+                  <h2
+                    id="add-warehouse-modal-title"
+                    className="text-lg font-extrabold tracking-tight text-[#202B36] dark:text-[#F3F4F6] sm:text-xl"
+                  >
+                    {t.warehouses.formTitle}
+                  </h2>
+                  <p className="mt-1 text-xs text-[#64748B] dark:text-[#AAB5C2] sm:text-sm">
+                    {t.warehouses.formSubtitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={closeForm}
+                  aria-label={t.warehouses.cancelButton}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 dark:border-[#374151] dark:bg-[#182334] dark:text-[#AAB5C2] dark:hover:bg-[#374151] dark:hover:text-[#F3F4F6] dark:focus:ring-[#38BDF8]/30"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="dashboard-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6">
+                {renderWarehouseFormBody()}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Centered Floating Edit Warehouse Container (All Screen Sizes) */}
       <EditWarehouseModal
