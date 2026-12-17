@@ -3,6 +3,7 @@ import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { FloatingSelect } from '../../components/FloatingSelect';
 import { FloatingCombobox } from '../../components/FloatingCombobox';
 import { FloatingDatePicker } from '../../components/FloatingDatePicker';
+import { ChipRowSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   BusinessCommodity,
@@ -326,7 +327,11 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
           )}
         </div>
 
-        {assignmentLoading ? <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{copy.loadingCommodities}</p> : null}
+        {assignmentLoading ? (
+          <div role="status" aria-label={copy.loadingCommodities} className="py-1">
+            <ChipRowSkeleton />
+          </div>
+        ) : null}
         {assignmentError ? <p role="alert" className="text-xs text-red-700 dark:text-red-300">{assignmentError}</p> : null}
         {!assignmentLoading && warehouseId && selectableCommodities.length === 0 && !assignmentError ? (
           <p className="text-xs text-amber-700 dark:text-amber-300">{copy.noAssignedCommodities}</p>

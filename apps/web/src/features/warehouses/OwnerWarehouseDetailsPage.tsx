@@ -30,6 +30,10 @@ import {
   resolveEffectiveWarehouseCapacity,
   WarehouseStockDonut,
 } from '../../components/WarehouseStockDonut';
+import {
+  OwnerWarehouseDetailSkeleton,
+  WarehouseTransactionHistorySkeleton,
+} from '../../components/ShimmerSkeletons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { getStockLevelColors } from '../../lib/colorPalette';
@@ -101,7 +105,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
   const [draftFilters, setDraftFilters] = useState<WarehouseHistoryFilters>(EMPTY_FILTERS);
   const [offset, setOffset] = useState(0);
   const [isLoadingDetails, setIsLoadingDetails] = useState(true);
-  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [isExporting, setIsExporting] = useState<'xlsx' | 'pdf' | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -139,19 +143,27 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
           return;
         }
         setBusiness(currentBusiness);
+        setDetailsReady(true);
 
-        const [warehouseResult, stockResult, commodityResult, actorResult] = await Promise.all([
+        // Stage 2 (progressive, non-blocking): fetch transaction history filter actors
+        void getWarehouseHistoryActors(warehouseId)
+          .then((actorResult) => {
+            if (active) setActors(actorResult);
+          })
+          .catch(() => {
+            // Keep actors empty if optional actor filter lookup fails
+          });
+
+        // Stage 1 (priority above-the-fold): warehouse details, live stock donut, and commodity balances
+        const [warehouseResult, stockResult, commodityResult] = await Promise.all([
           getWarehouseById(warehouseId),
           getWarehouseStockDetail(warehouseId),
           getWarehouseCommodities(warehouseId),
-          getWarehouseHistoryActors(warehouseId),
         ]);
         if (!active) return;
         setWarehouse(warehouseResult.warehouse);
         setStockDetail(stockResult);
         setAssignedCommodities(commodityResult.commodities);
-        setActors(actorResult);
-        setDetailsReady(true);
       } catch (error) {
         if (!active) return;
         setPageError(error instanceof Error ? error.message : t.employeeWarehouse.accessDeniedDesc);
@@ -182,6 +194,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
   useEffect(() => {
     if (!warehouseId || !detailsReady) return;
     const requestId = ++historyRequestIdRef.current;
+    const delay = filters.supplier || filters.customer ? 250 : 0;
     const timer = window.setTimeout(() => {
       setIsLoadingHistory(true);
       setHistoryError(null);
@@ -199,7 +212,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
         .finally(() => {
           if (historyRequestIdRef.current === requestId) setIsLoadingHistory(false);
         });
-    }, 250);
+    }, delay);
     return () => window.clearTimeout(timer);
   }, [detailsReady, filters, offset, t.stockApprovals.stockHistoryError, warehouseId]);
 
@@ -392,9 +405,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
         </div>
 
         {isLoadingDetails ? (
-          <div role="status" className="rounded-2xl border border-[#E5E9EF] bg-white p-8 text-sm text-[#64748B] dark:border-[#374151] dark:bg-[#1F2937] dark:text-[#AAB5C2]">
-            {t.stockApprovals.loading}
-          </div>
+          <OwnerWarehouseDetailSkeleton />
         ) : pageError || !warehouse || !stockDetail ? (
           <div
             role="alert"
@@ -908,9 +919,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
               )}
 
               {isLoadingHistory ? (
-                <p role="status" className="py-5 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                  {t.stockApprovals.stockHistoryLoading}
-                </p>
+                <WarehouseTransactionHistorySkeleton count={4} />
               ) : historyError ? (
                 <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-200">
                   {t.stockApprovals.stockHistoryError} {historyError}

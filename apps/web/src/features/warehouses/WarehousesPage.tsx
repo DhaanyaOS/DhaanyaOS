@@ -25,7 +25,8 @@ import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
 import { FloatingSelect } from '../../components/FloatingSelect';
 import {
-  WarehouseCardsSkeleton,
+  CurrentStockBarsSkeleton,
+  OwnerWarehouseCardsSkeleton,
 } from '../../components/ShimmerSkeletons';
 import {
   CommodityMultiSelect,
@@ -75,6 +76,7 @@ export const WarehousesPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [isLoading, setIsLoading] = useState(true);
+  const [isStockOverviewLoading, setIsStockOverviewLoading] = useState(true);
   const loadRequestIdRef = useRef(0);
   const [business, setBusiness] = useState<BusinessData | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -127,36 +129,47 @@ export const WarehousesPage: React.FC = () => {
       }
 
       setUserRole(role);
+      setIsStockOverviewLoading(true);
+      setStockOverviewError(null);
 
-      const [warehouseResult, stockResult] = await Promise.allSettled([
-        getWarehouses(),
-        getStockOverview({ includeInactive: true }),
-      ]);
-      if (loadRequestIdRef.current !== requestId) return;
-      if (warehouseResult.status === 'rejected') {
-        throw warehouseResult.reason;
-      }
+      // Priority Stage 1: render warehouse cards as soon as getWarehouses resolves
+      const warehousesPromise = getWarehouses().then((warehouseRes) => {
+        if (loadRequestIdRef.current !== requestId) return;
+        const loadedWarehouses = warehouseRes.warehouses || [];
+        setWarehouses(loadedWarehouses);
+        if (warehouseRes.role) {
+          setUserRole(warehouseRes.role);
+        }
+        setIsLoading(false);
+      });
 
-      const warehouseRes = warehouseResult.value;
-      const loadedWarehouses = warehouseRes.warehouses || [];
-      setWarehouses(loadedWarehouses);
-      if (warehouseRes.role) {
-        setUserRole(warehouseRes.role);
-      }
-      if (stockResult.status === 'fulfilled') {
-        setStockOverview(stockResult.value);
-        setStockOverviewError(null);
-      } else {
-        setStockOverview(null);
-        setStockOverviewError(
-          stockResult.reason instanceof Error ? stockResult.reason.message : t.auth.genericError
-        );
-      }
-      setIsLoading(false);
+      // Stage 2: progressively enrich cards with live stock distribution
+      const stockPromise = getStockOverview({ includeInactive: true })
+        .then((overview) => {
+          if (loadRequestIdRef.current !== requestId) return;
+          setStockOverview(overview);
+          setStockOverviewError(null);
+        })
+        .catch((stockErr: unknown) => {
+          if (loadRequestIdRef.current !== requestId) return;
+          setStockOverview(null);
+          setStockOverviewError(
+            stockErr instanceof Error ? stockErr.message : t.auth.genericError
+          );
+        })
+        .finally(() => {
+          if (loadRequestIdRef.current === requestId) {
+            setIsStockOverviewLoading(false);
+          }
+        });
+
+      await warehousesPromise;
+      await stockPromise;
     } catch (err) {
       if (loadRequestIdRef.current !== requestId) return;
       setLoadError(err instanceof Error ? err.message : t.auth.genericError);
       setIsLoading(false);
+      setIsStockOverviewLoading(false);
     }
   }, [navigate, t.auth.genericError]);
 
@@ -696,7 +709,7 @@ export const WarehousesPage: React.FC = () => {
           </div>
         )}
 
-        {stockOverviewError && !isLoading && (
+        {stockOverviewError && !isLoading && !isStockOverviewLoading && (
           <div
             className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs sm:text-sm text-amber-800 dark:text-amber-200 flex items-start gap-3"
             role="alert"
@@ -710,7 +723,7 @@ export const WarehousesPage: React.FC = () => {
 
         {/* Warehouse List / Loading / Empty State */}
         {isLoading ? (
-          <WarehouseCardsSkeleton count={4} columns="single" />
+          <OwnerWarehouseCardsSkeleton count={4} />
         ) : warehouses.length === 0 ? (
           <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#258DB1]/20 flex items-center justify-center text-[#15548A] dark:text-[#38BDF8]">
@@ -814,7 +827,9 @@ export const WarehousesPage: React.FC = () => {
                         <h4 className="mb-3 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
                           {t.warehouses.stockDistributionLabel}
                         </h4>
-                        {stockOverviewError || !stockSummary ? (
+                        {isStockOverviewLoading ? (
+                          <CurrentStockBarsSkeleton count={2} />
+                        ) : stockOverviewError || !stockSummary ? (
                           <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
                             {t.warehouses.stockOverviewError}
                           </p>

@@ -20,9 +20,9 @@ import { FloatingCombobox, FloatingComboboxOption } from '../../components/Float
 import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
 import {
-  SubmissionDetailSkeleton,
+  ReviewHistoryRowsSkeleton,
+  StockHistoryPageSkeleton,
   SubmissionListRowsSkeleton,
-  SubmissionsMasterDetailSkeleton,
 } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
@@ -813,7 +813,7 @@ export const StockHistoryPage: React.FC = () => {
             {approvalsCopy.reviewHistory}
           </h3>
           {reviewsLoading ? (
-            <SubmissionDetailSkeleton />
+            <ReviewHistoryRowsSkeleton count={2} />
           ) : reviewsError ? (
             <p role="alert" className="text-xs text-red-700 dark:text-red-300">
               {reviewsError}
@@ -905,7 +905,7 @@ export const StockHistoryPage: React.FC = () => {
         />
 
         {pageLoading ? (
-          <SubmissionsMasterDetailSkeleton />
+          <StockHistoryPageSkeleton />
         ) : pageError ? (
           <div
             role="alert"

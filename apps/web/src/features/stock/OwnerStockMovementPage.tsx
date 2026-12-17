@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { OwnerStockMovementSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   BusinessCommodity,
@@ -77,9 +78,7 @@ export const OwnerStockMovementPage: React.FC = () => {
           subtitle={t.stockApprovals.directEntryDescription}
         />
         {pageLoading ? (
-          <p role="status" className="text-sm text-[#64748B] dark:text-[#AAB5C2]">
-            {t.workspace.loadingBusiness}
-          </p>
+          <OwnerStockMovementSkeleton />
         ) : pageError ? (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
             {pageError}

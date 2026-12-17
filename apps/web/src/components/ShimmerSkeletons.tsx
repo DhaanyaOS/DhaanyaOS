@@ -96,6 +96,76 @@ export const OwnerDashboardSkeleton: React.FC = () => (
 );
 
 /**
+ * Compact inline bars shimmer for progressive stock distribution loading inside owner warehouse cards.
+ */
+export const CurrentStockBarsSkeleton: React.FC<{ count?: number }> = ({ count = 2 }) => (
+  <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading stock distribution">
+    {Array.from({ length: count }).map((_, idx) => (
+      <div key={idx} className="space-y-1.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5">
+            <SkeletonBox className="h-2 w-2 rounded-full shrink-0" />
+            <SkeletonBox className="h-3.5 w-24" />
+          </div>
+          <SkeletonBox className="h-3.5 w-16" />
+        </div>
+        <SkeletonBox className="h-1.5 w-full rounded-full" />
+      </div>
+    ))}
+  </div>
+);
+
+/**
+ * Owner Warehouses directory horizontal card list skeleton matching WarehousesPage.
+ */
+export const OwnerWarehouseCardsSkeleton: React.FC<{ count?: number }> = ({ count = 4 }) => (
+  <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading warehouses">
+    {Array.from({ length: count }).map((_, idx) => (
+      <div
+        key={idx}
+        className="rounded-2xl border border-[#D7DEE7] bg-white p-4 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-5 space-y-4"
+      >
+        <div className="flex items-start justify-between gap-3 pr-12">
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <SkeletonBox className="h-6 w-36" />
+              <SkeletonBox className="h-6 w-20 rounded-md" />
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <SkeletonBox className="h-4 w-32" />
+              <SkeletonBox className="h-4 w-28" />
+            </div>
+          </div>
+          <SkeletonBox className="h-6 w-16 rounded-full shrink-0" />
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1.85fr)_minmax(13rem,1fr)] md:items-start">
+          <div className="hidden md:block rounded-xl border border-[#E5E9EF] bg-[#FAFBFC] px-3 py-3 dark:border-[#374151] dark:bg-[#182334]/70 space-y-3">
+            <SkeletonBox className="h-3.5 w-24" />
+            <CurrentStockBarsSkeleton count={2} />
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-1">
+            {[0, 1].map((stat) => (
+              <div
+                key={stat}
+                className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2.5 dark:border-[#374151] dark:bg-[#182334]"
+              >
+                <SkeletonBox className="h-4 w-28" />
+                <SkeletonBox className="h-5 w-6" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="border-t border-[#E5E9EF]/80 pt-3 dark:border-[#374151]/80">
+          <SkeletonBox className="h-4 w-36" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+/**
  * Warehouse card grid skeleton; supports owner and employee warehouse layouts.
  */
 export const WarehouseCardsSkeleton: React.FC<{
@@ -297,15 +367,45 @@ export const SubmissionDetailSkeleton: React.FC = () => (
 );
 
 /**
+ * Compact review timeline shimmer while fetching submission review history.
+ */
+export const ReviewHistoryRowsSkeleton: React.FC<{ count?: number }> = ({ count = 2 }) => (
+  <div className="space-y-2.5 py-1" role="status" aria-busy="true" aria-label="Loading review history">
+    {Array.from({ length: count }).map((_, idx) => (
+      <div
+        key={idx}
+        className="flex items-center justify-between gap-3 border-l-2 border-[#258DB1]/30 pl-3"
+      >
+        <SkeletonBox className="h-3.5 w-28" />
+        <SkeletonBox className="h-3 w-24" />
+      </div>
+    ))}
+  </div>
+);
+
+/**
  * Full master-detail skeleton for initial load on StockApprovalsPage and EmployeeSubmissionsPage.
  */
-export const SubmissionsMasterDetailSkeleton: React.FC = () => (
+export const SubmissionsMasterDetailSkeleton: React.FC<{
+  variant?: 'approvals' | 'submissions';
+}> = ({ variant = 'submissions' }) => (
   <div className="space-y-5" role="status" aria-busy="true" aria-label="Loading submissions workspace">
-    <div className="flex flex-wrap items-center gap-2.5 border-b border-[#E5E9EF] dark:border-[#374151] pb-4">
-      <SkeletonBox className="h-9 w-40 rounded-lg" />
-      <SkeletonBox className="h-9 w-36 rounded-lg" />
-      <SkeletonBox className="h-9 w-36 rounded-lg" />
-    </div>
+    {variant === 'approvals' ? (
+      <div className="flex flex-wrap items-center gap-3 border-b border-[#E5E9EF] pb-3 dark:border-[#374151]">
+        <SkeletonBox className="h-9 w-36 rounded-md" />
+        <div className="ml-auto flex flex-wrap gap-2">
+          <SkeletonBox className="h-9 w-44 rounded-md" />
+          <SkeletonBox className="h-9 w-36 rounded-md" />
+        </div>
+      </div>
+    ) : (
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-[#E5E9EF] dark:border-[#374151] pb-4">
+        <SkeletonBox className="h-9 w-44 rounded-lg" />
+        <SkeletonBox className="h-9 w-36 rounded-lg" />
+        <SkeletonBox className="h-9 w-36 rounded-lg" />
+        <SkeletonBox className="ml-auto h-4 w-24" />
+      </div>
+    )}
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.95fr)] lg:items-start">
       <div className="rounded-2xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] overflow-hidden">
         <div className="flex items-center justify-between border-b border-[#E5E9EF] dark:border-[#374151] px-4 py-3">
@@ -321,6 +421,238 @@ export const SubmissionsMasterDetailSkeleton: React.FC = () => (
         <SubmissionDetailSkeleton />
       </div>
     </div>
+  </div>
+);
+
+/**
+ * Unified Stock History skeleton matching StockHistoryPage desktop filters, mobile filter bar, and split entries view.
+ */
+export const StockHistoryPageSkeleton: React.FC = () => (
+  <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading stock history">
+    {/* Mobile & Medium Filter Bar Skeleton (< lg) */}
+    <div className="lg:hidden">
+      <SkeletonBox className="h-10 w-28 rounded-xl" />
+    </div>
+
+    {/* Desktop Multi-Row Filters Panel Skeleton (lg+) */}
+    <div className="hidden lg:block space-y-4 rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937]">
+      <div className="grid grid-cols-3 xl:grid-cols-6 gap-3">
+        {[0, 1, 2, 3, 4, 5].map((idx) => (
+          <div key={idx} className="space-y-1.5">
+            <SkeletonBox className="h-3.5 w-20" />
+            <SkeletonBox className="h-10 w-full rounded-lg" />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-5 gap-3 border-t border-[#E5E9EF] pt-3 dark:border-[#374151]">
+        {[0, 1, 2, 3].map((idx) => (
+          <div key={idx} className="space-y-1.5">
+            <SkeletonBox className="h-3.5 w-20" />
+            <SkeletonBox className="h-10 w-full rounded-lg" />
+          </div>
+        ))}
+        <div className="flex items-end justify-end">
+          <SkeletonBox className="h-10 w-28 rounded-lg" />
+        </div>
+      </div>
+    </div>
+
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)] lg:items-start">
+      <div className="rounded-2xl border border-[#D7DEE7] dark:border-[#4B5563] bg-white dark:bg-[#1F2937] overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[#E5E9EF] dark:border-[#374151] px-4 py-3">
+          <SkeletonBox className="h-4 w-28" />
+          <SkeletonBox className="h-4 w-8" />
+        </div>
+        <SubmissionListRowsSkeleton count={5} />
+      </div>
+      <div className="hidden lg:block rounded-2xl border border-[#D7DEE7] dark:border-[#4B5563] bg-white dark:bg-[#1F2937] overflow-hidden">
+        <div className="border-b border-[#E5E9EF] dark:border-[#374151] px-4 py-3">
+          <SkeletonBox className="h-4 w-32" />
+        </div>
+        <SubmissionDetailSkeleton />
+      </div>
+    </div>
+  </div>
+);
+
+/**
+ * Warehouse transaction history cards skeleton used inside OwnerWarehouseDetailsPage during Stage 2 loading and filter updates.
+ */
+export const WarehouseTransactionHistorySkeleton: React.FC<{ count?: number }> = ({ count = 4 }) => (
+  <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading stock transaction history">
+    {Array.from({ length: count }).map((_, idx) => (
+      <div
+        key={idx}
+        className="rounded-xl border border-[#E5E9EF] bg-white p-4 dark:border-[#374151] dark:bg-[#1F2937] space-y-3"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <SkeletonBox className="h-4 w-24" />
+              <SkeletonBox className="h-5 w-20 rounded-full" />
+              <SkeletonBox className="h-5 w-16 rounded-full" />
+            </div>
+            <SkeletonBox className="h-3.5 w-24" />
+          </div>
+          <div className="space-y-1.5 text-right">
+            <SkeletonBox className="h-3.5 w-28 ml-auto" />
+            <SkeletonBox className="h-3 w-20 ml-auto" />
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <SkeletonBox className="h-4 w-28" />
+          <SkeletonBox className="h-4 w-32" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+/**
+ * Owner single-warehouse stock details + progressive transaction history skeleton matching OwnerWarehouseDetailsPage.
+ */
+export const OwnerWarehouseDetailSkeleton: React.FC = () => (
+  <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading warehouse stock details">
+    {/* Warehouse Stock Details + Storage Capacity Donut Card */}
+    <section className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <div className="space-y-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-2.5 flex-1">
+              <SkeletonBox className="h-7 w-40" />
+              <div className="flex flex-wrap items-center gap-2">
+                <SkeletonBox className="h-6 w-20 rounded-md" />
+                <SkeletonBox className="h-6 w-16 rounded-full" />
+                <SkeletonBox className="h-4 w-32" />
+              </div>
+              <SkeletonBox className="h-4 w-48 max-w-full" />
+            </div>
+            <SkeletonBox className="h-10 w-10 rounded-lg shrink-0" />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {[0, 1].map((idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] p-3.5 dark:border-[#374151] dark:bg-[#182334] space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <SkeletonBox className="h-3.5 w-28" />
+                  <SkeletonBox className="h-5 w-6" />
+                </div>
+                <SkeletonBox className="h-3.5 w-24" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="border-t border-[#E5E9EF] pt-4 dark:border-[#374151] lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 space-y-4">
+          <SkeletonBox className="h-5 w-36" />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+            <div
+              aria-hidden="true"
+              className="relative w-28 h-28 shrink-0 rounded-full p-3 dhaanya-shimmer mx-auto sm:mx-0"
+            >
+              <div className="w-full h-full rounded-full bg-white dark:bg-[#1F2937]" />
+            </div>
+            <div className="flex-1 grid grid-cols-1 gap-2.5">
+              {[0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334] space-y-1.5"
+                >
+                  <SkeletonBox className="h-3 w-28" />
+                  <SkeletonBox className="h-5 w-20" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {/* Current Stock Distribution Card */}
+    <section className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-6 space-y-4">
+      <div className="flex items-center gap-2.5">
+        <SkeletonBox className="h-5 w-5 rounded" />
+        <SkeletonBox className="h-5 w-36" />
+      </div>
+      <CurrentStockBarsSkeleton count={3} />
+    </section>
+
+    {/* Stock Transaction History Card */}
+    <section className="rounded-2xl border border-[#D7DEE7] bg-white p-4 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1.5">
+          <SkeletonBox className="h-5 w-48" />
+          <SkeletonBox className="h-3.5 w-64 max-w-full" />
+        </div>
+        <div className="flex gap-2">
+          <SkeletonBox className="h-9 w-28 rounded-lg" />
+          <SkeletonBox className="h-9 w-28 rounded-lg" />
+        </div>
+      </div>
+      <div className="lg:hidden">
+        <SkeletonBox className="h-10 w-28 rounded-xl" />
+      </div>
+      <div className="hidden lg:grid grid-cols-4 gap-3">
+        <SkeletonBox className="h-10 w-full rounded-lg" />
+        <SkeletonBox className="h-10 w-full rounded-lg" />
+        <SkeletonBox className="h-10 w-full rounded-lg" />
+        <SkeletonBox className="h-10 w-28 rounded-lg ml-auto" />
+      </div>
+      <WarehouseTransactionHistorySkeleton count={3} />
+    </section>
+  </div>
+);
+
+/**
+ * Owner Stock Movement direct entry skeleton matching StockDirectEntryForm card layout.
+ */
+export const OwnerStockMovementSkeleton: React.FC = () => (
+  <div
+    className="rounded-2xl border border-[#E5E9EF] bg-white p-5 shadow-xs dark:border-[#374151] dark:bg-[#1F2937] sm:p-6 space-y-5"
+    role="status"
+    aria-busy="true"
+    aria-label="Loading stock movement form"
+  >
+    <div className="space-y-1.5">
+      <SkeletonBox className="h-5 w-40" />
+      <SkeletonBox className="h-3.5 w-72 max-w-full" />
+    </div>
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {[0, 1, 2, 3].map((idx) => (
+        <div key={idx} className="space-y-1.5">
+          <SkeletonBox className="h-3.5 w-24" />
+          <SkeletonBox className="h-10 w-full rounded-lg" />
+        </div>
+      ))}
+    </div>
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {[0, 1, 2].map((idx) => (
+        <div key={idx} className="space-y-1.5">
+          <SkeletonBox className="h-3.5 w-28" />
+          <SkeletonBox className="h-10 w-full rounded-lg" />
+        </div>
+      ))}
+    </div>
+    <div className="border-t border-[#E5E9EF] pt-4 dark:border-[#374151] space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <SkeletonBox className="h-4 w-32" />
+        <SkeletonBox className="h-8 w-24 rounded-lg" />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+        {[0, 1, 2, 3, 4].map((idx) => (
+          <SkeletonBox key={idx} className="h-10 w-full rounded-lg" />
+        ))}
+      </div>
+    </div>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <SkeletonBox className="h-16 w-full rounded-xl" />
+      <SkeletonBox className="h-16 w-full rounded-xl" />
+    </div>
+    <SkeletonBox className="h-20 w-full rounded-lg" />
+    <SkeletonBox className="h-10 w-36 rounded-lg" />
   </div>
 );
 
@@ -346,45 +678,54 @@ export const EmployeeDashboardSkeleton: React.FC = () => (
 );
 
 /**
- * Employee single-warehouse stock dashboard skeleton.
+ * Employee single-warehouse stock dashboard skeleton matching EmployeeWarehouseDashboardPage layout.
  */
 export const EmployeeWarehouseDetailSkeleton: React.FC = () => (
   <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading warehouse stock">
-    <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-6 shadow-xs grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6">
-      <div className="space-y-4">
+    <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="space-y-3 flex-1">
         <div className="flex items-center gap-2">
           <SkeletonBox className="h-6 w-20 rounded-md" />
           <SkeletonBox className="h-6 w-16 rounded-full" />
         </div>
         <SkeletonBox className="h-7 w-56" />
         <SkeletonBox className="h-4 w-64 max-w-full" />
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
-          {[0, 1, 2].map((idx) => (
-            <div
-              key={idx}
-              className="p-3 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] space-y-2"
-            >
-              <SkeletonBox className="h-3 w-20" />
-              <SkeletonBox className="h-5 w-24" />
-            </div>
-          ))}
-        </div>
       </div>
-      <DonutSummarySkeleton />
+      <div className="flex items-center gap-2.5 shrink-0">
+        <SkeletonBox className="h-10 w-24 rounded-xl" />
+        <SkeletonBox className="h-10 w-36 rounded-xl" />
+      </div>
     </div>
 
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-3">
-        <SkeletonBox className="h-5 w-40" />
-        <SkeletonBox className="h-12 w-full rounded-xl" />
-        <SkeletonBox className="h-12 w-full rounded-xl" />
-        <SkeletonBox className="h-12 w-full rounded-xl" />
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      {[0, 1, 2, 3, 4].map((idx) => (
+        <div
+          key={idx}
+          className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-2"
+        >
+          <SkeletonBox className="h-3.5 w-24" />
+          <SkeletonBox className="h-7 w-24" />
+        </div>
+      ))}
+    </div>
+
+    <DonutSummarySkeleton />
+
+    <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <SkeletonBox className="h-9 w-9 rounded-xl shrink-0" />
+          <div className="space-y-1.5">
+            <SkeletonBox className="h-5 w-44" />
+            <SkeletonBox className="h-3.5 w-56 max-w-full" />
+          </div>
+        </div>
+        <SkeletonBox className="h-8 w-28 rounded-lg" />
       </div>
-      <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-3">
-        <SkeletonBox className="h-5 w-40" />
-        <SkeletonBox className="h-14 w-full rounded-xl" />
-        <SkeletonBox className="h-14 w-full rounded-xl" />
-        <SkeletonBox className="h-14 w-full rounded-xl" />
+      <div className="space-y-2.5">
+        <SkeletonBox className="h-11 w-full rounded-xl" />
+        <SkeletonBox className="h-11 w-full rounded-xl" />
+        <SkeletonBox className="h-11 w-full rounded-xl" />
       </div>
     </div>
   </div>
