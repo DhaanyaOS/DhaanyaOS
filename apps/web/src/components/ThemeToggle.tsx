@@ -7,17 +7,17 @@ export const ThemeToggle: React.FC<{ className?: string }> = React.memo(({ class
 
   return (
     <div
-      className={`inline-flex items-center gap-0.5 p-1 bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-lg shadow-2xs transition-colors duration-200 ${className}`}
+      className={`inline-flex items-center gap-0.5 p-1 bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-lg shadow-2xs transition-colors duration-200 ${className}`}
       role="group"
       aria-label="Theme selector"
     >
       <button
         type="button"
         onClick={() => setTheme('light')}
-        className={`relative p-1.5 rounded-md transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#258DB1]/30 ${
+        className={`relative p-1.5 rounded-md transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#4B5563]/40 ${
           theme === 'light'
             ? 'bg-[#15548A] text-white shadow-xs'
-            : 'text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6] hover:bg-[#F7F8F7] dark:hover:bg-[#182334]'
+            : 'text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229]'
         }`}
         aria-pressed={theme === 'light'}
         aria-label="Switch to light theme"
@@ -35,10 +35,10 @@ export const ThemeToggle: React.FC<{ className?: string }> = React.memo(({ class
       <button
         type="button"
         onClick={() => setTheme('dark')}
-        className={`relative p-1.5 rounded-md transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#258DB1]/30 ${
+        className={`relative p-1.5 rounded-md transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#4B5563]/40 ${
           theme === 'dark'
             ? 'bg-[#258DB1] text-white shadow-xs'
-            : 'text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6] hover:bg-[#F7F8F7] dark:hover:bg-[#182334]'
+            : 'text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229]'
         }`}
         aria-pressed={theme === 'dark'}
         aria-label="Switch to dark theme"

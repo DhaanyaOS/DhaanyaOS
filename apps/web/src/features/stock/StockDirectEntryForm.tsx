@@ -251,10 +251,10 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
   };
 
   return (
-    <section className="space-y-4 rounded-lg border border-[#E5E9EF] bg-white p-4 dark:border-[#374151] dark:bg-[#1F2937] sm:p-5">
+    <section className="space-y-4 rounded-lg border border-[#E5E9EF] bg-white p-4 dark:border-[#2A2F38] dark:bg-[#181B20] sm:p-5">
       <header>
-        <h2 className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">{copy.directEntryTitle}</h2>
-        <p className="mt-1 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.directEntryDescription}</p>
+        <h2 className="text-base font-bold text-[#202B36] dark:text-[#ECEEF2]">{copy.directEntryTitle}</h2>
+        <p className="mt-1 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.directEntryDescription}</p>
       </header>
       {message && (
         <p role={message.kind === 'error' ? 'alert' : 'status'} className={`rounded-md px-3 py-2 text-sm ${message.kind === 'success' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200' : 'bg-red-50 text-red-800 dark:bg-red-950/30 dark:text-red-200'}`}>
@@ -263,7 +263,7 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
       )}
       <form onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+          <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
             <span>{copy.selectWarehouse}</span>
             <FloatingCombobox
               ariaLabel={copy.selectWarehouse}
@@ -280,20 +280,20 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
                 label: warehouse.name,
                 keywords: warehouse.warehouseCode,
               }))}
-              triggerClassName="h-10 rounded-md dark:bg-[#182334]"
+              triggerClassName="h-10 rounded-md dark:bg-[#13161B]"
             />
           </div>
-          <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+          <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
             {copy.transactionTypeLabel}
             <FloatingSelect
               ariaLabel={copy.transactionTypeLabel}
               value={transactionType}
               onChange={(value) => setTransactionType(value as 'INWARD' | 'OUTWARD')}
               options={[{ value: 'INWARD', label: copy.inward }, { value: 'OUTWARD', label: copy.outward }]}
-              triggerClassName="h-10 rounded-md dark:bg-[#182334]"
+              triggerClassName="h-10 rounded-md dark:bg-[#13161B]"
             />
           </label>
-          <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+          <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
             <span>{copy.transactionDate}</span>
             <FloatingDatePicker
               required
@@ -304,25 +304,25 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
               triggerClassName="h-10 rounded-md"
             />
           </div>
-          <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+          <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
             {copy.referenceNumber}
-            <input value={referenceNumber} onChange={(event) => setReferenceNumber(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" />
+            <input value={referenceNumber} onChange={(event) => setReferenceNumber(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" />
           </label>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+          <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
             {copy.vehicleNumberLabel}
-            <input value={vehicleNumber} onChange={(event) => setVehicleNumber(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" />
+            <input value={vehicleNumber} onChange={(event) => setVehicleNumber(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" />
           </label>
           {transactionType === 'INWARD' ? (
             <>
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">{copy.supplierNameLabel}<input value={senderName} onChange={(event) => setSenderName(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">{copy.supplierCityLabel}<input value={senderCity} onChange={(event) => setSenderCity(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">{copy.supplierNameLabel}<input value={senderName} onChange={(event) => setSenderName(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">{copy.supplierCityLabel}<input value={senderCity} onChange={(event) => setSenderCity(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
             </>
           ) : (
             <>
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">{copy.customerNameLabel}<input value={receiverName} onChange={(event) => setReceiverName(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">{copy.customerCityLabel}<input value={receiverCity} onChange={(event) => setReceiverCity(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">{copy.customerNameLabel}<input value={receiverName} onChange={(event) => setReceiverName(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">{copy.customerCityLabel}<input value={receiverCity} onChange={(event) => setReceiverCity(event.target.value)} className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
             </>
           )}
         </div>
@@ -338,12 +338,12 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
         ) : null}
 
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">{copy.commodityLines}</h3>
-          <button type="button" disabled={!warehouseId || lines.length >= 200} onClick={() => setLines((current) => [...current, createLine(selectableCommodities[0]?.commodityId || '')])} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] disabled:opacity-50 dark:border-[#374151] dark:text-[#7DD3FC]">
+          <h3 className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">{copy.commodityLines}</h3>
+          <button type="button" disabled={!warehouseId || lines.length >= 200} onClick={() => setLines((current) => [...current, createLine(selectableCommodities[0]?.commodityId || '')])} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] disabled:opacity-50 dark:border-[#2A2F38] dark:text-[#D1D5DB]">
             <Plus className="h-4 w-4" />{copy.addLine}
           </button>
         </div>
-        <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+        <div className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
           {lines.map((line, index) => {
             const quantityIsValid = isPositiveDecimal(line.quantity, 3)
               && Number(line.quantity) <= 1_000_000
@@ -359,7 +359,7 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
             return (
               <div key={line.key} className="space-y-2 py-3">
                 <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-12">
-                  <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-3">
+                  <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-3">
                     <span>{copy.commodity}</span>
                     <FloatingCombobox
                       ariaLabel={copy.commodity}
@@ -374,29 +374,29 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
                       }
                       onSelectOption={(value) => updateLine(line.key, { commodityId: value })}
                       options={commodityDropdownOptions}
-                      triggerClassName="h-10 rounded-md dark:bg-[#182334]"
+                      triggerClassName="h-10 rounded-md dark:bg-[#13161B]"
                     />
                   </div>
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">{copy.quantityLabel}<input type="number" min="0.001" max="1000000" step="0.001" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.unit}<FloatingSelect ariaLabel={copy.unit} value={line.unit} onChange={(value) => updateLine(line.key, { unit: value as DirectLine['unit'] })} options={[{ value: 'BAG', label: 'BAG' }, { value: 'METRIC_TONNE', label: 'TONNE' }, { value: 'QUINTAL', label: 'QUINTAL' }, { value: 'KG', label: 'KG' }]} triggerClassName="h-10 rounded-md dark:bg-[#182334]" /></label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-1">{copy.quantityLabel}<input type="number" min="0.001" max="1000000" step="0.001" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">{copy.unit}<FloatingSelect ariaLabel={copy.unit} value={line.unit} onChange={(value) => updateLine(line.key, { unit: value as DirectLine['unit'] })} options={[{ value: 'BAG', label: 'BAG' }, { value: 'METRIC_TONNE', label: 'TONNE' }, { value: 'QUINTAL', label: 'QUINTAL' }, { value: 'KG', label: 'KG' }]} triggerClassName="h-10 rounded-md dark:bg-[#13161B]" /></label>
                   {line.unit === 'BAG' ? (
-                    <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.bagWeightLabel}<input type="number" min="0.001" max="10000" step="0.001" value={line.bagWeightKg} onChange={(event) => updateLine(line.key, { bagWeightKg: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
+                    <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">{copy.bagWeightLabel}<input type="number" min="0.001" max="10000" step="0.001" value={line.bagWeightKg} onChange={(event) => updateLine(line.key, { bagWeightKg: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
                   ) : <div className="hidden lg:block lg:col-span-2" />}
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-1">{copy.pricePerUnit}<input type="number" min="0.0001" step="0.0001" value={line.pricePerUnit} onChange={(event) => updateLine(line.key, { pricePerUnit: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] lg:col-span-2">{copy.priceUnit}<FloatingSelect ariaLabel={copy.priceUnit} value={line.priceUnit} placeholder={copy.selectPriceUnit} onChange={(value) => updateLine(line.key, { priceUnit: value as StockPriceUnit | '' })} options={['KG', 'QUINTAL', 'METRIC_TONNE', 'BAG'].map((value) => ({ value, label: value }))} triggerClassName="h-10 rounded-md dark:bg-[#182334]" /></label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-1">{copy.pricePerUnit}<input type="number" min="0.0001" step="0.0001" value={line.pricePerUnit} onChange={(event) => updateLine(line.key, { pricePerUnit: event.target.value })} className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">{copy.priceUnit}<FloatingSelect ariaLabel={copy.priceUnit} value={line.priceUnit} placeholder={copy.selectPriceUnit} onChange={(value) => updateLine(line.key, { priceUnit: value as StockPriceUnit | '' })} options={['KG', 'QUINTAL', 'METRIC_TONNE', 'BAG'].map((value) => ({ value, label: value }))} triggerClassName="h-10 rounded-md dark:bg-[#13161B]" /></label>
                   <button type="button" disabled={lines.length === 1} onClick={() => setLines((current) => current.filter((candidate) => candidate.key !== line.key))} aria-label={`${copy.removeLine} ${index + 1}`} className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#64748B] hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-950/40 lg:col-span-1"><Trash2 className="h-4 w-4" /></button>
                   {line.pricePerUnit.trim() && (!isPositiveDecimal(line.pricePerUnit, 4) || !line.priceUnit) ? <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.priceError}</p> : null}
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
-                    <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalQuantity}</p>
-                    <p className="mt-1 text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
+                    <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.lineTotalQuantity}</p>
+                    <p className="mt-1 text-sm font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                       {lineTotalQuantityKg === null ? '—' : `${(lineTotalQuantityKg / 1000).toFixed(3)} T`}
                     </p>
                   </div>
-                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
-                    <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.lineTotalPrice}</p>
-                    <p className="mt-1 text-sm font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
+                    <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.lineTotalPrice}</p>
+                    <p className="mt-1 text-sm font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                       {lineTotalPrice === null ? '—' : `₹${lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                     </p>
                   </div>
@@ -405,22 +405,22 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
             );
           })}
         </div>
-        <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#374151] sm:grid-cols-2">
-          <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
-            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalQuantity}</p>
-            <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+        <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#2A2F38] sm:grid-cols-2">
+          <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
+            <p className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.totalQuantity}</p>
+            <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
               {totalQuantityKg === null ? '—' : `${(totalQuantityKg / 1000).toFixed(3)} T`}
             </p>
           </div>
-          <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#182334]">
-            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">{copy.totalPrice}</p>
-            <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+          <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
+            <p className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.totalPrice}</p>
+            <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
               {totalPrice === null ? '—' : `₹${totalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
             </p>
           </div>
         </div>
-        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">{copy.notesLabel}<textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} className="resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white" /></label>
-        <button type="submit" disabled={!warehouseId || !linesValid || submitting || assignmentLoading || Boolean(assignmentError)} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#15548A] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#258DB1]">
+        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">{copy.notesLabel}<textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} className="resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
+        <button type="submit" disabled={!warehouseId || !linesValid || submitting || assignmentLoading || Boolean(assignmentError)} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#15548A] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#2C313A]">
           {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{submitting ? copy.directEntrySubmitting : copy.directEntrySubmit}
         </button>
       </form>

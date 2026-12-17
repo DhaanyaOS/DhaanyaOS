@@ -423,15 +423,15 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
         aria-label={ariaLabel}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        className={`relative flex w-full items-center justify-between gap-2 rounded-xl border border-[#D7DEE7] bg-white px-3 text-left text-sm font-medium text-[#202B36] shadow-2xs transition-all duration-150 focus:border-[#15548A] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6] dark:focus:border-[#38BDF8] dark:focus:ring-[#258DB1]/25 ${
+        className={`relative flex w-full items-center justify-between gap-2 rounded-xl border border-[#D7DEE7] bg-white px-3 text-left text-sm font-medium text-[#202B36] shadow-2xs transition-all duration-150 focus:border-[#15548A] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#ECEEF2] dark:focus:border-[#38BDF8] dark:focus:ring-[#258DB1]/25 ${
           isOpen
-            ? 'border-[#15548A] ring-2 ring-[#15548A]/20 dark:border-[#38BDF8] dark:ring-[#258DB1]/25'
+            ? 'border-[#15548A] ring-2 ring-[#15548A]/20 dark:border-[#4B5563] dark:ring-[#4B5563]/25'
             : ''
         } ${triggerClassName}`}
       >
         <span
           className={`truncate tabular-nums ${
-            !displayValue ? 'font-normal text-[#64748B] dark:text-[#AAB5C2]' : ''
+            !displayValue ? 'font-normal text-[#64748B] dark:text-[#9CA3AF]' : ''
           }`}
         >
           {displayValue || placeholder || pickerCopy.placeholder}
@@ -444,13 +444,13 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
               tabIndex={-1}
               aria-label={pickerCopy.clear}
               onClick={handleClear}
-              className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#E5E9EF]/70 hover:text-[#202B36] dark:text-[#AAB5C2] dark:hover:bg-[#374151] dark:hover:text-white"
+              className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#E5E9EF]/70 hover:text-[#202B36] dark:text-[#9CA3AF] dark:hover:bg-[#282D37] dark:hover:text-white"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
           )}
           <Calendar
-            className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]"
+            className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#E5E7EB]"
             aria-hidden="true"
           />
         </span>
@@ -476,12 +476,12 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
               left: `${popoverStyle.left}px`,
               width: `${Math.min(POPOVER_WIDTH, window.innerWidth - 16)}px`,
             }}
-            className="fixed z-[95] rounded-2xl border border-[#CBD5E1] bg-white p-3.5 shadow-[0_18px_42px_-8px_rgba(21,84,138,0.28),0_8px_18px_-4px_rgba(15,23,42,0.14)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_22px_46px_-8px_rgba(0,0,0,0.75)] dark:ring-[#38BDF8]/15"
+            className="fixed z-[95] rounded-2xl border border-[#CBD5E1] bg-white p-3.5 shadow-[0_18px_42px_-8px_rgba(21,84,138,0.28),0_8px_18px_-4px_rgba(15,23,42,0.14)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_22px_46px_-8px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
           >
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <div className="h-1 w-6 rounded-full bg-[#F4B51B]" aria-hidden="true" />
               {parsedSelected && (
-                <span className="text-[11px] font-semibold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                <span className="text-[11px] font-semibold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
                   {displayValue}
                 </span>
               )}
@@ -494,7 +494,7 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                     type="button"
                     onClick={() => setYearRangeEnd((y) => y - YEAR_GRID_SIZE)}
                     aria-label={pickerCopy.previousYears}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#15548A] transition-colors hover:bg-[#E5E9EF]/70 dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8] dark:hover:bg-[#374151]"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#15548A] transition-colors hover:bg-[#E5E9EF]/70 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#E5E7EB] dark:hover:bg-[#282D37]"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -502,12 +502,12 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                   <button
                     type="button"
                     onClick={() => setViewMode('months')}
-                    className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-sm font-extrabold text-[#202B36] hover:bg-[#F7F8F7] dark:text-[#F3F4F6] dark:hover:bg-[#182334]"
+                    className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-sm font-extrabold text-[#202B36] hover:bg-[#F7F8F7] dark:text-[#ECEEF2] dark:hover:bg-[#1E2229]"
                   >
                     <span>
                       {yearRangeStartLabel} – {yearRangeEndLabel}
                     </span>
-                    <ChevronDown className="h-3.5 w-3.5 rotate-180 text-[#15548A] dark:text-[#38BDF8]" />
+                    <ChevronDown className="h-3.5 w-3.5 rotate-180 text-[#15548A] dark:text-[#E5E7EB]" />
                   </button>
 
                   {canGoNextYearPage ? (
@@ -521,7 +521,7 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                         )
                       }
                       aria-label={pickerCopy.nextYears}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#15548A] transition-colors hover:bg-[#E5E9EF]/70 dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8] dark:hover:bg-[#374151]"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#15548A] transition-colors hover:bg-[#E5E9EF]/70 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#E5E7EB] dark:hover:bg-[#282D37]"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -546,8 +546,8 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                         }}
                         className={`h-10 rounded-xl text-xs font-bold tabular-nums transition-colors ${
                           isActiveYear
-                            ? 'bg-[#15548A] text-white shadow-xs dark:bg-[#258DB1]'
-                            : 'text-[#202B36] hover:bg-[#EBF3FA] hover:text-[#15548A] dark:text-[#F3F4F6] dark:hover:bg-[#182334] dark:hover:text-[#38BDF8]'
+                            ? 'bg-[#15548A] text-white shadow-xs dark:bg-[#2C313A]'
+                            : 'text-[#202B36] hover:bg-[#EBF3FA] hover:text-[#15548A] dark:text-[#ECEEF2] dark:hover:bg-[#1E2229] dark:hover:text-white'
                         }`}
                       >
                         {yr}
@@ -563,7 +563,7 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                     type="button"
                     onClick={() => stepYear(-1)}
                     aria-label={pickerCopy.previousYear}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#15548A] transition-colors hover:bg-[#E5E9EF]/70 dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8] dark:hover:bg-[#374151]"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#15548A] transition-colors hover:bg-[#E5E9EF]/70 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#E5E7EB] dark:hover:bg-[#282D37]"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -576,10 +576,10 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                       );
                       setViewMode('years');
                     }}
-                    className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-sm font-extrabold text-[#202B36] hover:bg-[#F7F8F7] dark:text-[#F3F4F6] dark:hover:bg-[#182334]"
+                    className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-sm font-extrabold text-[#202B36] hover:bg-[#F7F8F7] dark:text-[#ECEEF2] dark:hover:bg-[#1E2229]"
                   >
                     <span>{viewYear}</span>
-                    <ChevronDown className="h-3.5 w-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                    <ChevronDown className="h-3.5 w-3.5 text-[#15548A] dark:text-[#E5E7EB]" />
                   </button>
 
                   {canGoNextYear ? (
@@ -587,7 +587,7 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                       type="button"
                       onClick={() => stepYear(1)}
                       aria-label={pickerCopy.nextYear}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#15548A] transition-colors hover:bg-[#E5E9EF]/70 dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8] dark:hover:bg-[#374151]"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#15548A] transition-colors hover:bg-[#E5E9EF]/70 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#E5E7EB] dark:hover:bg-[#282D37]"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -613,8 +613,8 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                         }}
                         className={`h-10 rounded-xl text-xs font-bold transition-colors ${
                           isActiveMonth
-                            ? 'bg-[#15548A] text-white shadow-xs dark:bg-[#258DB1]'
-                            : 'text-[#202B36] hover:bg-[#EBF3FA] hover:text-[#15548A] dark:text-[#F3F4F6] dark:hover:bg-[#182334] dark:hover:text-[#38BDF8]'
+                            ? 'bg-[#15548A] text-white shadow-xs dark:bg-[#2C313A]'
+                            : 'text-[#202B36] hover:bg-[#EBF3FA] hover:text-[#15548A] dark:text-[#ECEEF2] dark:hover:bg-[#1E2229] dark:hover:text-white'
                         }`}
                       >
                         {label}
@@ -630,7 +630,7 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                     type="button"
                     onClick={() => stepMonth(-1)}
                     aria-label={pickerCopy.previousMonth}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#15548A] transition-colors hover:bg-[#E5E9EF]/70 dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8] dark:hover:bg-[#374151]"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#15548A] transition-colors hover:bg-[#E5E9EF]/70 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#E5E7EB] dark:hover:bg-[#282D37]"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -638,10 +638,10 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                   <button
                     type="button"
                     onClick={() => setViewMode('months')}
-                    className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-sm font-extrabold text-[#202B36] transition-colors hover:bg-[#F7F8F7] dark:text-[#F3F4F6] dark:hover:bg-[#182334]"
+                    className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-sm font-extrabold text-[#202B36] transition-colors hover:bg-[#F7F8F7] dark:text-[#ECEEF2] dark:hover:bg-[#1E2229]"
                   >
                     <span>{activeMonthTitle}</span>
-                    <ChevronDown className="h-3.5 w-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                    <ChevronDown className="h-3.5 w-3.5 text-[#15548A] dark:text-[#E5E7EB]" />
                   </button>
 
                   {canGoNextMonth ? (
@@ -649,7 +649,7 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                       type="button"
                       onClick={() => stepMonth(1)}
                       aria-label={pickerCopy.nextMonth}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#15548A] transition-colors hover:bg-[#E5E9EF]/70 dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8] dark:hover:bg-[#374151]"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#15548A] transition-colors hover:bg-[#E5E9EF]/70 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#E5E7EB] dark:hover:bg-[#282D37]"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -662,7 +662,7 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                   {weekdayLabels.map((weekday, idx) => (
                     <span
                       key={`${weekday}-${idx}`}
-                      className="py-1 text-[11px] font-bold uppercase tracking-wide text-[#64748B] dark:text-[#AAB5C2]"
+                      className="py-1 text-[11px] font-bold uppercase tracking-wide text-[#64748B] dark:text-[#9CA3AF]"
                     >
                       {weekday}
                     </span>
@@ -697,15 +697,15 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                             aria-current={isToday ? 'date' : undefined}
                             className={`relative flex h-9 w-full items-center justify-center rounded-xl text-xs font-semibold tabular-nums transition-colors ${
                               isSelected
-                                ? 'bg-[#15548A] font-bold text-white shadow-xs dark:bg-[#258DB1]'
+                                ? 'bg-[#15548A] font-bold text-white shadow-xs dark:bg-[#2C313A]'
                                 : isBlockedByMin
                                   ? 'cursor-not-allowed text-[#94A3B8]/40 dark:text-[#64748B]/40'
                                   : cell.isCurrentMonth
-                                    ? 'text-[#202B36] hover:bg-[#EBF3FA] hover:text-[#15548A] dark:text-[#F3F4F6] dark:hover:bg-[#182334] dark:hover:text-[#38BDF8]'
-                                    : 'text-[#94A3B8] hover:bg-[#F7F8F7] dark:text-[#64748B] dark:hover:bg-[#182334]/60'
+                                    ? 'text-[#202B36] hover:bg-[#EBF3FA] hover:text-[#15548A] dark:text-[#ECEEF2] dark:hover:bg-[#1E2229] dark:hover:text-white'
+                                    : 'text-[#94A3B8] hover:bg-[#F7F8F7] dark:text-[#64748B] dark:hover:bg-[#1E2229]/60'
                             } ${
                               isToday && !isSelected
-                                ? 'ring-1 ring-[#F4B51B] font-bold text-[#15548A] dark:text-[#38BDF8]'
+                                ? 'ring-1 ring-[#F4B51B] font-bold text-[#15548A] dark:text-[#E5E7EB]'
                                 : ''
                             }`}
                           >
@@ -719,13 +719,13 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
               </>
             )}
 
-            <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E5E9EF] pt-2.5 dark:border-[#374151]">
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E5E9EF] pt-2.5 dark:border-[#2A2F38]">
               {allowClear && !required ? (
                 <button
                   type="button"
                   disabled={!value}
                   onClick={() => handleClear()}
-                  className="rounded-lg px-2.5 py-1 text-xs font-semibold text-[#64748B] transition-colors hover:bg-[#F7F8F7] hover:text-[#202B36] disabled:opacity-40 dark:text-[#AAB5C2] dark:hover:bg-[#182334] dark:hover:text-white"
+                  className="rounded-lg px-2.5 py-1 text-xs font-semibold text-[#64748B] transition-colors hover:bg-[#F7F8F7] hover:text-[#202B36] disabled:opacity-40 dark:text-[#9CA3AF] dark:hover:bg-[#1E2229] dark:hover:text-white"
                 >
                   {pickerCopy.clear}
                 </button>
@@ -738,7 +738,7 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSelectDate(yesterdayIso)}
-                    className="rounded-lg border border-[#E5E9EF] bg-[#F7F8F7] px-2.5 py-1 text-xs font-semibold text-[#475569] transition-colors hover:border-[#15548A]/40 hover:text-[#15548A] dark:border-[#374151] dark:bg-[#182334] dark:text-[#CBD5E1] dark:hover:border-[#38BDF8]/40 dark:hover:text-[#38BDF8]"
+                    className="rounded-lg border border-[#E5E9EF] bg-[#F7F8F7] px-2.5 py-1 text-xs font-semibold text-[#475569] transition-colors hover:border-[#15548A]/40 hover:text-[#15548A] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#D1D5DB] dark:hover:border-[#525B6B]/40 dark:hover:text-white"
                   >
                     {pickerCopy.yesterday}
                   </button>
@@ -748,7 +748,7 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSelectDate(todayIso)}
-                    className="rounded-lg bg-[#15548A]/10 px-3 py-1 text-xs font-bold text-[#15548A] transition-colors hover:bg-[#15548A]/20 dark:bg-[#258DB1]/20 dark:text-[#38BDF8] dark:hover:bg-[#258DB1]/30"
+                    className="rounded-lg bg-[#15548A]/10 px-3 py-1 text-xs font-bold text-[#15548A] transition-colors hover:bg-[#15548A]/20 dark:bg-[#2A2F38] dark:text-[#E5E7EB] dark:hover:bg-[#343A46]"
                   >
                     {pickerCopy.today}
                   </button>

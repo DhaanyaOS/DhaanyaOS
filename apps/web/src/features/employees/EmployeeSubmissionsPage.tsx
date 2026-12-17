@@ -82,7 +82,7 @@ const EmployeeSubmissionsFilterBar = React.memo<EmployeeSubmissionsFilterBarProp
     total,
     submissionCountLabel,
   }) => (
-    <div className="flex flex-wrap items-center gap-2.5 border-b border-[#E5E9EF] dark:border-[#374151] pb-4">
+    <div className="flex flex-wrap items-center gap-2.5 border-b border-[#E5E9EF] dark:border-[#2A2F38] pb-4">
       <FloatingCombobox
         ariaLabel={warehouseLabel}
         value={warehouseFilter}
@@ -112,7 +112,7 @@ const EmployeeSubmissionsFilterBar = React.memo<EmployeeSubmissionsFilterBarProp
         triggerClassName="h-9 rounded-lg text-xs"
       />
 
-      <span className="ml-auto text-xs font-semibold tabular-nums text-[#64748B] dark:text-[#AAB5C2]">
+      <span className="ml-auto text-xs font-semibold tabular-nums text-[#64748B] dark:text-[#9CA3AF]">
         {total} {submissionCountLabel}
       </span>
     </div>
@@ -304,11 +304,11 @@ export const EmployeeSubmissionsPage: React.FC = () => {
       {detailError}
     </p>
   ) : !detail || !selectedSubmission ? (
-    <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+    <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">
       {portal.selectSubmissionPrompt}
     </p>
   ) : (
-    <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+    <div className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
       <div className="space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span
@@ -318,69 +318,69 @@ export const EmployeeSubmissionsPage: React.FC = () => {
           >
             {copy.statusLabels[selectedSubmission.status]}
           </span>
-          <span className="text-xs font-bold text-[#334155] dark:text-[#CBD5E1]">
+          <span className="text-xs font-bold text-[#334155] dark:text-[#D1D5DB]">
             {selectedSubmission.transaction_type === 'INWARD'
               ? copy.inwardOption
               : copy.outwardOption}
           </span>
-          <span className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
+          <span className="text-xs text-[#64748B] dark:text-[#9CA3AF]">
             {selectedSubmission.transaction_date}
           </span>
         </div>
 
         <dl className="grid grid-cols-1 gap-x-3 gap-y-2 text-xs sm:grid-cols-2">
           <div>
-            <dt className="text-[#64748B] dark:text-[#AAB5C2]">
+            <dt className="text-[#64748B] dark:text-[#9CA3AF]">
               {portal.warehouseLabel}
             </dt>
-            <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+            <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {warehouseMap.get(selectedSubmission.warehouse_id)?.name ||
                 selectedSubmission.warehouse_id}
             </dd>
           </div>
           <div>
-            <dt className="text-[#64748B] dark:text-[#AAB5C2]">
+            <dt className="text-[#64748B] dark:text-[#9CA3AF]">
               {t.stockApprovals.referenceNumber}
             </dt>
-            <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+            <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {selectedSubmission.reference_number || t.stockApprovals.notProvided}
             </dd>
           </div>
           <div>
-            <dt className="text-[#64748B] dark:text-[#AAB5C2]">{t.stockApprovals.vehicleNumber}</dt>
-            <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.vehicle_number || t.stockApprovals.notProvided}</dd>
+            <dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.vehicleNumber}</dt>
+            <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.vehicle_number || t.stockApprovals.notProvided}</dd>
           </div>
           {selectedSubmission.transaction_type === 'INWARD' ? (
             <>
-              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{t.stockApprovals.supplierName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.sender_name || t.stockApprovals.notProvided}</dd></div>
-              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{t.stockApprovals.supplierCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.sender_city || t.stockApprovals.notProvided}</dd></div>
+              <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.supplierName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.sender_name || t.stockApprovals.notProvided}</dd></div>
+              <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.supplierCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.sender_city || t.stockApprovals.notProvided}</dd></div>
             </>
           ) : (
             <>
-              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{t.stockApprovals.customerName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.receiver_name || t.stockApprovals.notProvided}</dd></div>
-              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{t.stockApprovals.customerCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.receiver_city || t.stockApprovals.notProvided}</dd></div>
+              <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.customerName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.receiver_name || t.stockApprovals.notProvided}</dd></div>
+              <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.customerCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.receiver_city || t.stockApprovals.notProvided}</dd></div>
             </>
           )}
           <div>
-            <dt className="text-[#64748B] dark:text-[#AAB5C2]">
+            <dt className="text-[#64748B] dark:text-[#9CA3AF]">
               {portal.submittedAtLabel}
             </dt>
-            <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+            <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {new Date(selectedSubmission.submitted_at).toLocaleString()}
             </dd>
           </div>
           <div>
-            <dt className="text-[#64748B] dark:text-[#AAB5C2]">
+            <dt className="text-[#64748B] dark:text-[#9CA3AF]">
               {portal.totalSubmittedKgLabel}
             </dt>
-            <dd className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+            <dd className="font-extrabold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
               {formatStockTonnes(selectedDetailTotalKg)}
             </dd>
           </div>
         </dl>
 
         {selectedSubmission.notes && (
-          <p className="whitespace-pre-wrap rounded-lg bg-[#F7F8F7] dark:bg-[#182334] p-2.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
+          <p className="whitespace-pre-wrap rounded-lg bg-[#F7F8F7] dark:bg-[#13161B] p-2.5 text-xs text-[#475569] dark:text-[#D1D5DB]">
             <strong>{t.stockApprovals.notes}: </strong>{selectedSubmission.notes}
           </p>
         )}
@@ -396,12 +396,12 @@ export const EmployeeSubmissionsPage: React.FC = () => {
 
       {/* Commodity Lines */}
       <div className="p-4">
-        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">
+        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#9CA3AF]">
           {t.stockApprovals.commodityLines}
         </h3>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#AAB5C2]">
+            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#9CA3AF]">
               <tr>
                 <th className="py-2 pr-2">{t.stockApprovals.commodity}</th>
                 <th className="py-2 pr-2">{t.stockApprovals.quantity}</th>
@@ -410,10 +410,10 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                 <th className="py-2 pl-2">{t.stockApprovals.pricePerUnit}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+            <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
               {detail.items.map((item) => (
                 <tr key={item.id}>
-                  <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                  <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                     {commodityMap.get(item.commodity_id)?.name ||
                       item.commodity_id.slice(0, 8)}
                   </td>
@@ -454,7 +454,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                 )}&editSubmissionId=${encodeURIComponent(selectedSubmission.id)}`
               )
             }
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] px-3 text-xs font-bold text-white disabled:opacity-50"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] px-3 text-xs font-bold text-white disabled:opacity-50"
           >
             <Pencil className="h-3.5 w-3.5" />
             <span>{portal.editInStockMovement}</span>
@@ -478,11 +478,11 @@ export const EmployeeSubmissionsPage: React.FC = () => {
 
       {/* Review / Audit History */}
       <div className="p-4">
-        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">
+        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#9CA3AF]">
           {portal.reviewTimelineTitle}
         </h3>
         {!reviewHistory?.reviews.length ? (
-          <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
+          <p className="text-xs text-[#64748B] dark:text-[#9CA3AF]">
             {portal.noReviewEvents}
           </p>
         ) : (
@@ -492,10 +492,10 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                 key={review.id}
                 className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#258DB1]/40 pl-3 text-xs"
               >
-                <span className="font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                <span className="font-semibold text-[#334155] dark:text-[#D1D5DB]">
                   {t.stockApprovals.reviewEventLabels[review.event_type]}
                 </span>
-                <time className="text-[#64748B] dark:text-[#AAB5C2]">
+                <time className="text-[#64748B] dark:text-[#9CA3AF]">
                   {new Date(review.created_at).toLocaleString()}
                 </time>
               </li>
@@ -545,7 +545,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   );
 
   const headerIcon = useMemo(
-    () => <ClipboardList className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    () => <ClipboardList className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />,
     []
   );
 
@@ -556,7 +556,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
           type="button"
           disabled={listLoading || isInitialLoading}
           onClick={() => void loadSubmissions(0, false)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-xs font-semibold text-[#202B36] dark:text-[#F3F4F6] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] text-xs font-semibold text-[#202B36] dark:text-[#ECEEF2] hover:border-[#15548A] dark:hover:border-[#525B6B] transition-colors disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${listLoading ? 'animate-spin' : ''}`} />
           <span>{copy.refreshHistory}</span>
@@ -578,7 +578,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
         {isInitialLoading ? (
           <SubmissionsMasterDetailSkeleton />
         ) : combinedError ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 shadow-xs space-y-4">
+          <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-8 shadow-xs space-y-4">
             <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs sm:text-sm text-red-700 dark:text-red-300">
               <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
               <div className="space-y-1">
@@ -594,7 +594,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                 if (accessError) void retryAccess();
                 else void loadMetadata();
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm transition-colors"
             >
               <RefreshCw className="w-4 h-4" />
               <span>{t.employeeHome.retryButton}</span>
@@ -640,12 +640,12 @@ export const EmployeeSubmissionsPage: React.FC = () => {
             {/* Master-Detail Submissions Grid */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.95fr)] lg:items-start">
               {/* Left List */}
-              <section className="min-w-0 flex flex-col max-h-[65dvh] lg:max-h-[calc(100dvh-16rem)] rounded-2xl border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937] shadow-xs overflow-hidden">
-                <div className="flex shrink-0 items-center justify-between border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
-                  <h2 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
+              <section className="min-w-0 flex flex-col max-h-[65dvh] lg:max-h-[calc(100dvh-16rem)] rounded-2xl border border-[#E5E9EF] bg-white dark:border-[#2A2F38] dark:bg-[#181B20] shadow-xs overflow-hidden">
+                <div className="flex shrink-0 items-center justify-between border-b border-[#E5E9EF] px-4 py-3 dark:border-[#2A2F38]">
+                  <h2 className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
                     {portal.mySubmissionsTitle}
                   </h2>
-                  <span className="text-xs tabular-nums text-[#64748B] dark:text-[#AAB5C2]">
+                  <span className="text-xs tabular-nums text-[#64748B] dark:text-[#9CA3AF]">
                     {total}
                   </span>
                 </div>
@@ -654,11 +654,11 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                   {(listLoading || !submissionsLoaded) && submissions.length === 0 ? (
                     <SubmissionListRowsSkeleton count={4} />
                   ) : submissions.length === 0 ? (
-                    <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                    <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">
                       {portal.emptySubmissionsFilter}
                     </p>
                   ) : (
-                    <ul className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+                    <ul className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
                       {submissions.map((submission) => {
                         const wh = warehouseMap.get(submission.warehouse_id);
                         const items = submission.items || [];
@@ -678,7 +678,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                               type="button"
                               onClick={() => void loadDetail(submission.id)}
                               aria-current={selectedId === submission.id ? 'true' : undefined}
-                              className={`w-full px-4 py-3.5 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#182334] ${selectedId === submission.id ? 'bg-sky-50 dark:bg-sky-950/20' : ''
+                              className={`w-full px-4 py-3.5 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] ${selectedId === submission.id ? 'bg-sky-50 dark:bg-[#232730]' : ''
                                 }`}
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -690,42 +690,42 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                                   >
                                     {copy.statusLabels[submission.status]}
                                   </span>
-                                  <span className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                                  <span className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2]">
                                     {submission.transaction_type === 'INWARD'
                                       ? copy.inwardOption
                                       : copy.outwardOption}
                                   </span>
                                 </div>
-                                <time className="text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
+                                <time className="text-[11px] text-[#64748B] dark:text-[#9CA3AF]">
                                   {submission.transaction_date}
                                 </time>
                               </div>
 
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <span className="font-semibold text-[#334155] dark:text-[#CBD5E1] truncate">
+                                <span className="font-semibold text-[#334155] dark:text-[#D1D5DB] truncate">
                                   {wh ? `${wh.warehouseCode} • ${wh.name}` : submission.warehouse_id.slice(0, 8)}
                                 </span>
                                 {items.length > 0 && (
-                                  <span className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                                  <span className="font-extrabold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
                                     {formatStockTonnes(totalKg)}
                                   </span>
                                 )}
                               </div>
 
                               {items.length > 0 && (
-                                <p className="mt-1 text-xs text-[#64748B] dark:text-[#AAB5C2] truncate">
+                                <p className="mt-1 text-xs text-[#64748B] dark:text-[#9CA3AF] truncate">
                                   {previewNames}
                                   {extraItems} ({items.length} {portal.itemsCountLabel})
                                 </p>
                               )}
 
                               {submission.reference_number && (
-                                <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#AAB5C2] truncate">
+                                <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#9CA3AF] truncate">
                                   {t.stockApprovals.referenceNumber}: {submission.reference_number}
                                 </p>
                               )}
                               {(submission.vehicle_number || submission.transaction_type === 'INWARD' && submission.sender_name || submission.transaction_type === 'OUTWARD' && submission.receiver_name) && (
-                                <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#AAB5C2] truncate">
+                                <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#9CA3AF] truncate">
                                   {submission.vehicle_number ? `${t.stockApprovals.vehicleNumber}: ${submission.vehicle_number}` : ''}
                                   {submission.transaction_type === 'INWARD' && submission.sender_name ? ` · ${t.stockApprovals.supplierName}: ${submission.sender_name}` : ''}
                                   {submission.transaction_type === 'OUTWARD' && submission.receiver_name ? ` · ${t.stockApprovals.customerName}: ${submission.receiver_name}` : ''}
@@ -739,7 +739,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                   )}
 
                   {hasMore && (
-                    <div ref={autoLoadSentinelRef} className="border-t border-[#E5E9EF] dark:border-[#374151]">
+                    <div ref={autoLoadSentinelRef} className="border-t border-[#E5E9EF] dark:border-[#2A2F38]">
                       {listLoading ? (
                         <SubmissionListRowsSkeleton count={2} />
                       ) : (
@@ -747,7 +747,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => void loadSubmissions(offset, true)}
-                            className="min-h-9 rounded-md px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F1F5F9] dark:text-[#7DD3FC] dark:hover:bg-[#182334]"
+                            className="min-h-9 rounded-md px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F1F5F9] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229]"
                           >
                             {copy.loadMore}
                           </button>
@@ -759,9 +759,9 @@ export const EmployeeSubmissionsPage: React.FC = () => {
               </section>
 
               {/* Right Detail Panel (Desktop lg+ only; medium/mobile uses FloatingDetailModal) */}
-              <section className="hidden lg:flex lg:flex-col lg:max-h-[calc(100dvh-16rem)] min-w-0 rounded-2xl border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937] shadow-xs overflow-hidden">
-                <div className="shrink-0 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
-                  <h2 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
+              <section className="hidden lg:flex lg:flex-col lg:max-h-[calc(100dvh-16rem)] min-w-0 rounded-2xl border border-[#E5E9EF] bg-white dark:border-[#2A2F38] dark:bg-[#181B20] shadow-xs overflow-hidden">
+                <div className="shrink-0 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#2A2F38]">
+                  <h2 className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
                     {t.stockApprovals.detailsTitle}
                   </h2>
                 </div>

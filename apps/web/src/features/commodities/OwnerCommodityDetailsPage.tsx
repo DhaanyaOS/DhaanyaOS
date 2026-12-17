@@ -133,7 +133,7 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             to={ROUTES.OWNER.COMMODITIES}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#15548A] dark:text-[#38BDF8] hover:underline"
+            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#15548A] dark:text-[#E5E7EB] hover:underline"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{t.commodities.backToCommodities}</span>
@@ -143,15 +143,15 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
         {isLoadingDetails ? (
           <OwnerWarehouseDetailSkeleton />
         ) : pageError || !commodity ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-red-200 dark:border-red-900 rounded-2xl p-8 text-center space-y-4">
+          <div className="bg-white dark:bg-[#181B20] border border-red-200 dark:border-red-900 rounded-2xl p-8 text-center space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">
               <ShieldAlert className="w-6 h-6" />
             </div>
             <div className="space-y-1 max-w-md mx-auto">
-              <h1 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+              <h1 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
                 {t.commodities.notFoundTitle}
               </h1>
-              <p className="text-sm text-[#64748B] dark:text-[#AAB5C2]">
+              <p className="text-sm text-[#64748B] dark:text-[#9CA3AF]">
                 {pageError || t.commodities.notFoundDesc}
               </p>
             </div>
@@ -166,7 +166,7 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
         ) : (
           <>
             <PageHeader
-              icon={<Package className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />}
+              icon={<Package className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />}
               title={commodity.name}
               subtitle={t.commodities.historyDescription}
               badge={
@@ -187,7 +187,7 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
               }
             />
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#64748B] dark:text-[#9CA3AF]">
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-[#258DB1]" />
                 <span>
@@ -195,7 +195,7 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
                 </span>
               </span>
               {commodityStock && (
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#15548A] dark:text-[#38BDF8]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#15548A] dark:text-[#E5E7EB]">
                   <Package className="w-3.5 h-3.5" />
                   <span>
                     {t.workspace.totalAvailableQuantity}:{' '}
@@ -206,22 +206,22 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
             </div>
 
             {/* Warehouse Distribution Summary for this Commodity */}
-            <section className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-6">
+            <section className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#323843] dark:bg-[#181B20] sm:p-6">
               <header className="mb-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <WarehouseIcon className="h-5 w-5 text-[#15548A] dark:text-[#38BDF8]" />
-                  <h2 className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                  <WarehouseIcon className="h-5 w-5 text-[#15548A] dark:text-[#E5E7EB]" />
+                  <h2 className="text-base font-bold text-[#202B36] dark:text-[#ECEEF2]">
                     {t.workspace.warehouseDistributionTitle}
                   </h2>
                 </div>
                 {commodityStock && (
-                  <span className="text-sm font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                  <span className="text-sm font-extrabold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
                     {formatStockTonnes(commodityStock.totalQuantityKg)}
                   </span>
                 )}
               </header>
               {stockedWarehouses.length === 0 ? (
-                <p className="text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                <p className="text-sm text-[#64748B] dark:text-[#9CA3AF]">
                   {t.workspace.noWarehouseDistribution}
                 </p>
               ) : (
@@ -241,7 +241,7 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
                         <div className="mb-1.5 flex min-w-0 items-baseline justify-between gap-3 text-sm">
                           <Link
                             to={`${ROUTES.OWNER.WAREHOUSES}/${encodeURIComponent(wh.warehouseId)}`}
-                            className="flex min-w-0 items-center gap-2 font-semibold text-[#202B36] hover:text-[#15548A] dark:text-[#F3F4F6] dark:hover:text-[#38BDF8]"
+                            className="flex min-w-0 items-center gap-2 font-semibold text-[#202B36] hover:text-[#15548A] dark:text-[#ECEEF2] dark:hover:text-white"
                           >
                             <span
                               className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -250,7 +250,7 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
                             />
                             <span className="min-w-0 break-words">{wh.warehouseName}</span>
                             {wh.warehouseCode && (
-                              <span className="text-xs font-mono text-[#64748B] dark:text-[#AAB5C2]">
+                              <span className="text-xs font-mono text-[#64748B] dark:text-[#9CA3AF]">
                                 ({wh.warehouseCode})
                               </span>
                             )}
@@ -262,7 +262,7 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
                             {formatStockTonnes(wh.availableQuantityKg)} ({share.toFixed(1)}%)
                           </span>
                         </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-[#E5E9EF] dark:bg-[#374151]">
+                        <div className="h-2 overflow-hidden rounded-full bg-[#E5E9EF] dark:bg-[#2A2F38]">
                           <div
                             className="h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
                             style={{

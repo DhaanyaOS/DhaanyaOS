@@ -60,7 +60,7 @@ function replaceTokens(template: string, values: Record<string, string>): string
 function statusClasses(status: UnifiedStockHistoryStatus): string {
   switch (status) {
     case 'POSTED':
-      return 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200';
+      return 'border-sky-200 bg-sky-50 text-sky-800 dark:border-[#3A404C] dark:bg-[#232730] dark:text-[#E5E7EB]';
     case 'APPROVED':
       return 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200';
     case 'PENDING_APPROVAL':
@@ -598,9 +598,9 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
   const endItem = Math.min(offset + entries.length, total);
 
   const detailContent = !selectedEntry ? (
-    <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.selectEntry}</p>
+    <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.selectEntry}</p>
   ) : (
-    <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+    <div className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
       <div className="space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span
@@ -608,23 +608,23 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
           >
             {copy.statusLabels[selectedEntry.status]}
           </span>
-          <span className="text-xs font-bold text-[#334155] dark:text-[#CBD5E1]">
+          <span className="text-xs font-bold text-[#334155] dark:text-[#D1D5DB]">
             {transactionTypeLabel(selectedEntry)}
           </span>
           {selectedEntry.documentNumber && (
-            <span className="rounded-md border border-[#E5E9EF] bg-[#F7F8F7] px-2 py-0.5 font-mono text-[11px] font-bold text-[#15548A] dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8]">
+            <span className="rounded-md border border-[#E5E9EF] bg-[#F7F8F7] px-2 py-0.5 font-mono text-[11px] font-bold text-[#15548A] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#E5E7EB]">
               {selectedEntry.documentNumber}
             </span>
           )}
-          <span className="text-xs text-[#64748B] dark:text-[#AAB5C2]">
+          <span className="text-xs text-[#64748B] dark:text-[#9CA3AF]">
             {selectedEntry.transactionDate}
           </span>
         </div>
 
         <dl className="grid grid-cols-1 gap-x-3 gap-y-2 text-xs sm:grid-cols-2">
           <div>
-            <dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.enteredBy}</dt>
-            <dd className="break-words font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+            <dt className="text-[#64748B] dark:text-[#9CA3AF]">{copy.enteredBy}</dt>
+            <dd className="break-words font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {(() => {
                 const roleLabel =
                   selectedEntry.actorRole === 'EMPLOYEE'
@@ -635,7 +635,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                 ) : (
                   <>
                     {selectedEntry.actorName}{' '}
-                    <span className="ml-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#475569] dark:bg-slate-800 dark:text-[#CBD5E1]">
+                    <span className="ml-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#475569] dark:bg-slate-800 dark:text-[#D1D5DB]">
                       {roleLabel}
                     </span>
                   </>
@@ -644,35 +644,35 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
             </dd>
           </div>
           <div>
-            <dt className="text-[#64748B] dark:text-[#AAB5C2]">{approvalsCopy.warehouse}</dt>
-            <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+            <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.warehouse}</dt>
+            <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {selectedEntry.warehouseName}
               {selectedEntry.warehouseCode ? ` (${selectedEntry.warehouseCode})` : ''}
             </dd>
           </div>
           <div>
-            <dt className="text-[#64748B] dark:text-[#AAB5C2]">{approvalsCopy.referenceNumber}</dt>
-            <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+            <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.referenceNumber}</dt>
+            <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {selectedEntry.referenceNumber || approvalsCopy.notProvided}
             </dd>
           </div>
           <div>
-            <dt className="text-[#64748B] dark:text-[#AAB5C2]">{approvalsCopy.vehicleNumber}</dt>
-            <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+            <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.vehicleNumber}</dt>
+            <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {selectedEntry.vehicleNumber || approvalsCopy.notProvided}
             </dd>
           </div>
           {selectedEntry.transactionType === 'INWARD' || selectedEntry.supplierName ? (
             <>
               <div>
-                <dt className="text-[#64748B] dark:text-[#AAB5C2]">{approvalsCopy.supplierName}</dt>
-                <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.supplierName}</dt>
+                <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                   {selectedEntry.supplierName || selectedEntry.senderName || approvalsCopy.notProvided}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#64748B] dark:text-[#AAB5C2]">{approvalsCopy.supplierCity}</dt>
-                <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.supplierCity}</dt>
+                <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                   {selectedEntry.senderCity || approvalsCopy.notProvided}
                 </dd>
               </div>
@@ -681,29 +681,29 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
           {selectedEntry.transactionType === 'OUTWARD' || selectedEntry.customerName ? (
             <>
               <div>
-                <dt className="text-[#64748B] dark:text-[#AAB5C2]">{approvalsCopy.customerName}</dt>
-                <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.customerName}</dt>
+                <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                   {selectedEntry.customerName || selectedEntry.receiverName || approvalsCopy.notProvided}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#64748B] dark:text-[#AAB5C2]">{approvalsCopy.customerCity}</dt>
-                <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.customerCity}</dt>
+                <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                   {selectedEntry.receiverCity || approvalsCopy.notProvided}
                 </dd>
               </div>
             </>
           ) : null}
           <div>
-            <dt className="text-[#64748B] dark:text-[#AAB5C2]">{approvalsCopy.submittedAt}</dt>
-            <dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+            <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.submittedAt}</dt>
+            <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {new Date(selectedEntry.createdAt).toLocaleString()}
             </dd>
           </div>
         </dl>
 
         {selectedEntry.notes && (
-          <p className="whitespace-pre-wrap text-xs text-[#475569] dark:text-[#CBD5E1]">
+          <p className="whitespace-pre-wrap text-xs text-[#475569] dark:text-[#D1D5DB]">
             <strong>{approvalsCopy.notes}:</strong> {selectedEntry.notes}
           </p>
         )}
@@ -715,12 +715,12 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
       </div>
 
       <div className="p-4">
-        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">
+        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#9CA3AF]">
           {approvalsCopy.commodityLines}
         </h3>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#AAB5C2]">
+            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#9CA3AF]">
               <tr>
                 <th className="py-2 pr-2">{approvalsCopy.commodity}</th>
                 <th className="py-2 pr-2">{approvalsCopy.quantity}</th>
@@ -729,10 +729,10 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                 <th className="py-2 pl-2">{approvalsCopy.pricePerUnit}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+            <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
               {selectedEntry.items.map((item) => (
                 <tr key={item.id}>
-                  <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                  <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                     {item.commodityName}
                   </td>
                   <td className="py-2 pr-2 tabular-nums">{item.enteredQuantity}</td>
@@ -751,7 +751,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                         ₹{Number(item.pricePerUnit).toFixed(4)} / {item.priceUnit}
                       </span>
                     ) : (
-                      <span className="text-[#64748B] dark:text-[#AAB5C2]">
+                      <span className="text-[#64748B] dark:text-[#9CA3AF]">
                         {approvalsCopy.notProvided}
                       </span>
                     )}
@@ -779,7 +779,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
             type="button"
             disabled={restoring}
             onClick={() => void handleRestoreRejected()}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#374151] dark:text-[#7DD3FC] dark:hover:bg-[#182334]"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#2A2F38] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229]"
           >
             {restoring ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -793,7 +793,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
 
       {selectedEntry.submissionId && (
         <div className="p-4">
-          <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">
+          <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#9CA3AF]">
             {approvalsCopy.reviewHistory}
           </h3>
           {reviewsLoading ? (
@@ -803,7 +803,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
               {reviewsError}
             </p>
           ) : !reviewHistory?.reviews.length ? (
-            <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{approvalsCopy.noReviews}</p>
+            <p className="text-xs text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.noReviews}</p>
           ) : (
             <ol className="space-y-2">
               {reviewHistory.reviews.map((review: StockTransactionReview) => (
@@ -811,16 +811,16 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                   key={review.id}
                   className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#258DB1]/40 pl-3 text-xs"
                 >
-                  <span className="font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                  <span className="font-semibold text-[#334155] dark:text-[#D1D5DB]">
                     {approvalsCopy.reviewEventLabels[review.event_type]}
                   </span>
-                  <time className="text-[#64748B] dark:text-[#AAB5C2]">
+                  <time className="text-[#64748B] dark:text-[#9CA3AF]">
                     {new Date(review.created_at).toLocaleString()}
                   </time>
                   {getApprovedPriceChanges(review).map((change) => (
                     <p
                       key={`${review.id}-${change.commodityId}`}
-                      className="w-full text-[#475569] dark:text-[#CBD5E1]"
+                      className="w-full text-[#475569] dark:text-[#D1D5DB]"
                     >
                       {approvalsCopy.priceChanges}:{' '}
                       {commodities.find((commodity) => commodity.id === change.commodityId)?.name ||
@@ -842,15 +842,15 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
 
   return (
     <section className="space-y-4">
-      <div className="rounded-2xl border border-[#D7DEE7] bg-white p-4 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-5 space-y-4">
+      <div className="rounded-2xl border border-[#D7DEE7] bg-white p-4 shadow-xs dark:border-[#323843] dark:bg-[#181B20] sm:p-5 space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
-            <History className="mt-0.5 h-5 w-5 text-[#15548A] dark:text-[#38BDF8]" />
+            <History className="mt-0.5 h-5 w-5 text-[#15548A] dark:text-[#E5E7EB]" />
             <div>
-              <h2 className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
+              <h2 className="text-base font-bold text-[#202B36] dark:text-[#ECEEF2]">
                 {title || historyCopy.title}
               </h2>
-              <p className="mt-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+              <p className="mt-1 text-xs text-[#64748B] dark:text-[#9CA3AF]">
                 {description || copy.description}
               </p>
             </div>
@@ -861,7 +861,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
               type="button"
               onClick={() => void handleExport('xlsx')}
               disabled={isExporting !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
             >
               {isExporting === 'xlsx' ? (
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -874,7 +874,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
               type="button"
               onClick={() => void handleExport('pdf')}
               disabled={isExporting !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 transition-colors hover:bg-rose-100 disabled:opacity-50 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 transition-colors hover:bg-rose-100 disabled:opacity-50 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200 dark:hover:bg-rose-900/50"
             >
               {isExporting === 'pdf' ? (
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -903,14 +903,14 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
               onClick={openFilterModal}
               className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-xs font-bold shadow-2xs transition-colors ${
                 hasActiveFilters
-                  ? 'border-[#15548A] bg-[#15548A]/10 text-[#15548A] dark:border-[#38BDF8] dark:bg-[#258DB1]/20 dark:text-[#38BDF8]'
-                  : 'border-[#CBD5E1] bg-white text-[#202B36] hover:border-[#15548A] dark:border-[#475569] dark:bg-[#1F2937] dark:text-[#F3F4F6] dark:hover:border-[#38BDF8]'
+                  ? 'border-[#15548A] bg-[#15548A]/10 text-[#15548A] dark:border-[#4B5563] dark:bg-[#2A2F38] dark:text-[#E5E7EB]'
+                  : 'border-[#CBD5E1] bg-white text-[#202B36] hover:border-[#15548A] dark:border-[#383F4B] dark:bg-[#181B20] dark:text-[#ECEEF2] dark:hover:border-[#525B6B]'
               }`}
             >
               <SlidersHorizontal className="h-4 w-4 shrink-0" />
               <span>{copy.filtersButton}</span>
               {activeFilterLabels.length > 0 && (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#15548A] px-1.5 text-[10px] font-bold tabular-nums text-white dark:bg-[#258DB1]">
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#15548A] px-1.5 text-[10px] font-bold tabular-nums text-white dark:bg-[#2C313A]">
                   {activeFilterLabels.length}
                 </span>
               )}
@@ -920,7 +920,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
               <button
                 type="button"
                 onClick={clearFilters}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#DC2626] bg-white px-3 text-xs font-semibold text-[#DC2626] shadow-2xs transition-colors hover:bg-[#DC2626]/12 dark:border-[#F87171] dark:bg-[#1F2937] dark:text-[#FB7185] dark:hover:bg-[#F87171]/16"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#DC2626] bg-white px-3 text-xs font-semibold text-[#DC2626] shadow-2xs transition-colors hover:bg-[#DC2626]/12 dark:border-[#C84B55] dark:bg-[#181B20] dark:text-[#D96B73] dark:hover:bg-[#C84B55]/16"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>{historyCopy.clearFilters}</span>
@@ -930,13 +930,13 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
 
           {activeFilterLabels.length > 0 && (
             <div aria-live="polite" className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+              <span className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                 {historyCopy.activeFilters}
               </span>
               {activeFilterLabels.map((label) => (
                 <span
                   key={label}
-                  className="max-w-full break-words rounded-full border border-[#D7DEE7] bg-[#F7F8F7] px-2.5 py-1 text-[11px] font-medium text-[#475569] dark:border-[#374151] dark:bg-[#182334] dark:text-[#CBD5E1]"
+                  className="max-w-full break-words rounded-full border border-[#D7DEE7] bg-[#F7F8F7] px-2.5 py-1 text-[11px] font-medium text-[#475569] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#D1D5DB]"
                 >
                   {label}
                 </span>
@@ -949,7 +949,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
         <div className="hidden space-y-4 lg:block">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {!lockedWarehouseId && (
-              <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+              <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                 <span>{approvalsCopy.warehouse}</span>
                 <FloatingCombobox
                   ariaLabel={approvalsCopy.warehouse}
@@ -961,7 +961,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
               </div>
             )}
             {!lockedCommodityId && (
-              <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+              <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                 <span>{historyCopy.commodityFilter}</span>
                 <FloatingCombobox
                   ariaLabel={historyCopy.commodityFilter}
@@ -974,7 +974,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
             )}
             {!lockedActorUserId && (
               <>
-                <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                   <span>{copy.enteredByFilter}</span>
                   <FloatingCombobox
                     ariaLabel={copy.enteredByFilter}
@@ -984,7 +984,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                     triggerClassName="h-10 rounded-lg"
                   />
                 </div>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                   {copy.roleFilter}
                   <FloatingSelect
                     ariaLabel={copy.roleFilter}
@@ -998,7 +998,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                 </label>
               </>
             )}
-            <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
               {approvalsCopy.transactionTypeFilter}
               <FloatingSelect
                 ariaLabel={approvalsCopy.transactionTypeFilter}
@@ -1010,7 +1010,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                 triggerClassName="h-10 rounded-lg"
               />
             </label>
-            <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
               {copy.statusFilter}
               <FloatingSelect
                 ariaLabel={copy.statusFilter}
@@ -1024,8 +1024,8 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
             </label>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-3 dark:border-[#374151] sm:grid-cols-2 lg:grid-cols-5">
-            <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+          <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-3 dark:border-[#2A2F38] sm:grid-cols-2 lg:grid-cols-5">
+            <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
               <span>{historyCopy.fromDate}</span>
               <FloatingDatePicker
                 ariaLabel={historyCopy.fromDate}
@@ -1035,7 +1035,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                 triggerClassName="h-10 rounded-lg"
               />
             </div>
-            <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+            <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
               <span>{historyCopy.toDate}</span>
               <FloatingDatePicker
                 ariaLabel={historyCopy.toDate}
@@ -1045,24 +1045,24 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                 triggerClassName="h-10 rounded-lg"
               />
             </div>
-            <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
               {historyCopy.supplierFilter}
               <input
                 type="search"
                 maxLength={100}
                 value={filters.supplier || ''}
                 onChange={(event) => updateFilter('supplier', event.target.value)}
-                className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#ECEEF2]"
               />
             </label>
-            <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
               {historyCopy.customerFilter}
               <input
                 type="search"
                 maxLength={100}
                 value={filters.customer || ''}
                 onChange={(event) => updateFilter('customer', event.target.value)}
-                className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#ECEEF2]"
               />
             </label>
             <div className="flex items-end justify-end">
@@ -1072,8 +1072,8 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                 disabled={!hasActiveFilters}
                 className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors lg:w-auto ${
                   hasActiveFilters
-                    ? 'border-[#DC2626] text-[#DC2626] hover:bg-[#DC2626]/12 dark:border-[#F87171] dark:text-[#FB7185] dark:hover:bg-[#F87171]/16'
-                    : 'border-[#D7DEE7] text-[#475569] disabled:opacity-40 dark:border-[#374151] dark:text-[#CBD5E1]'
+                    ? 'border-[#DC2626] text-[#DC2626] hover:bg-[#DC2626]/12 dark:border-[#C84B55] dark:text-[#D96B73] dark:hover:bg-[#C84B55]/16'
+                    : 'border-[#D7DEE7] text-[#475569] disabled:opacity-40 dark:border-[#2A2F38] dark:text-[#D1D5DB]'
                 }`}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -1084,13 +1084,13 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
 
           {activeFilterLabels.length > 0 && (
             <div aria-live="polite" className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+              <span className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                 {historyCopy.activeFilters}
               </span>
               {activeFilterLabels.map((label) => (
                 <span
                   key={label}
-                  className="max-w-full break-words rounded-full border border-[#D7DEE7] bg-[#F7F8F7] px-2.5 py-1 text-[11px] font-medium text-[#475569] dark:border-[#374151] dark:bg-[#182334] dark:text-[#CBD5E1]"
+                  className="max-w-full break-words rounded-full border border-[#D7DEE7] bg-[#F7F8F7] px-2.5 py-1 text-[11px] font-medium text-[#475569] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#D1D5DB]"
                 >
                   {label}
                 </span>
@@ -1113,10 +1113,10 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
 
       {/* Master-Detail Split Layout: Desktop Split Grid + Mobile FloatingDetailModal */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)] lg:items-start">
-        <section className="min-w-0 flex flex-col max-h-[65dvh] lg:max-h-[calc(100dvh-16rem)] rounded-2xl border border-[#D7DEE7] bg-white shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] overflow-hidden">
-          <div className="flex shrink-0 items-center justify-between border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
-            <h3 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">{copy.listTitle}</h3>
-            <span className="text-xs font-semibold tabular-nums text-[#64748B] dark:text-[#AAB5C2]">
+        <section className="min-w-0 flex flex-col max-h-[65dvh] lg:max-h-[calc(100dvh-16rem)] rounded-2xl border border-[#D7DEE7] bg-white shadow-xs dark:border-[#323843] dark:bg-[#181B20] overflow-hidden">
+          <div className="flex shrink-0 items-center justify-between border-b border-[#E5E9EF] px-4 py-3 dark:border-[#2A2F38]">
+            <h3 className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">{copy.listTitle}</h3>
+            <span className="text-xs font-semibold tabular-nums text-[#64748B] dark:text-[#9CA3AF]">
               {total}
             </span>
           </div>
@@ -1125,17 +1125,17 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
             {(listLoading || !entriesLoaded) && entries.length === 0 ? (
               <SubmissionListRowsSkeleton count={5} />
             ) : entries.length === 0 ? (
-              <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.emptyList}</p>
+              <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.emptyList}</p>
             ) : (
-              <ul className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+              <ul className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
                 {entries.map((entry) => (
                   <li key={entry.id}>
                     <button
                       type="button"
                       onClick={() => handleSelectEntry(entry)}
                       aria-current={selectedId === entry.id ? 'true' : undefined}
-                      className={`w-full px-4 py-3 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#182334] ${
-                        selectedId === entry.id ? 'bg-sky-50 dark:bg-sky-950/20' : ''
+                      className={`w-full px-4 py-3 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] ${
+                        selectedId === entry.id ? 'bg-sky-50 dark:bg-[#232730]' : ''
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1145,22 +1145,22 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                           >
                             {copy.statusLabels[entry.status]}
                           </span>
-                          <span className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                          <span className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2]">
                             {transactionTypeLabel(entry)}
                           </span>
                           {entry.documentNumber && (
-                            <span className="rounded border border-[#E5E9EF] bg-[#F7F8F7] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#15548A] dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8]">
+                            <span className="rounded border border-[#E5E9EF] bg-[#F7F8F7] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#15548A] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#E5E7EB]">
                               {entry.documentNumber}
                             </span>
                           )}
                         </div>
-                        <time className="text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
+                        <time className="text-[11px] text-[#64748B] dark:text-[#9CA3AF]">
                           {entry.transactionDate}
                         </time>
                       </div>
 
                       <div className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 text-xs sm:grid-cols-2">
-                        <span className="truncate text-[#334155] dark:text-[#CBD5E1]">
+                        <span className="truncate text-[#334155] dark:text-[#D1D5DB]">
                           {(() => {
                             const roleLabel =
                               entry.actorRole === 'EMPLOYEE'
@@ -1171,25 +1171,25 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                             ) : (
                               <>
                                 {copy.enteredBy}: {entry.actorName}{' '}
-                                <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                                <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                                   ({roleLabel})
                                 </span>
                               </>
                             );
                           })()}
                         </span>
-                        <span className="truncate text-[#334155] dark:text-[#CBD5E1]">
+                        <span className="truncate text-[#334155] dark:text-[#D1D5DB]">
                           {approvalsCopy.warehouse}: {entry.warehouseName}
                         </span>
                         {entry.items.length > 0 && (
-                          <span className="truncate text-[#15548A] dark:text-[#38BDF8] font-medium">
+                          <span className="truncate text-[#15548A] dark:text-[#E5E7EB] font-medium">
                             {entry.items
                               .map((item) => `${item.commodityName} (${item.enteredQuantity} ${item.enteredUnit})`)
                               .join(', ')}
                           </span>
                         )}
                         {entry.referenceNumber && (
-                          <span className="truncate text-[#64748B] dark:text-[#AAB5C2]">
+                          <span className="truncate text-[#64748B] dark:text-[#9CA3AF]">
                             {entry.referenceNumber}
                           </span>
                         )}
@@ -1202,18 +1202,18 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
           </div>
 
           {total > 0 && !listError && (
-            <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#E5E9EF] px-4 py-2.5 dark:border-[#374151]">
+            <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#E5E9EF] px-4 py-2.5 dark:border-[#2A2F38]">
               <button
                 type="button"
                 onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
                 disabled={listLoading || offset === 0}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-40 dark:text-[#38BDF8] dark:hover:bg-[#182334]"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-40 dark:text-[#E5E7EB] dark:hover:bg-[#1E2229]"
               >
                 <ChevronLeft className="h-4 w-4" />
                 <span>{approvalsCopy.stockHistoryPrevious}</span>
               </button>
 
-              <span className="text-center text-xs text-[#64748B] dark:text-[#AAB5C2]">
+              <span className="text-center text-xs text-[#64748B] dark:text-[#9CA3AF]">
                 {replaceTokens(historyCopy.resultsSummary, {
                   start: String(startItem),
                   end: String(endItem),
@@ -1230,7 +1230,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                 type="button"
                 onClick={() => setOffset(offset + PAGE_SIZE)}
                 disabled={listLoading || offset + PAGE_SIZE >= total}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-40 dark:text-[#38BDF8] dark:hover:bg-[#182334]"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-40 dark:text-[#E5E7EB] dark:hover:bg-[#1E2229]"
               >
                 <span>{approvalsCopy.stockHistoryNext}</span>
                 <ChevronRight className="h-4 w-4" />
@@ -1239,9 +1239,9 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
           )}
         </section>
 
-        <section className="hidden lg:flex lg:flex-col lg:max-h-[calc(100dvh-16rem)] min-w-0 rounded-2xl border border-[#D7DEE7] bg-white shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] overflow-hidden">
-          <div className="shrink-0 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
-            <h3 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
+        <section className="hidden lg:flex lg:flex-col lg:max-h-[calc(100dvh-16rem)] min-w-0 rounded-2xl border border-[#D7DEE7] bg-white shadow-xs dark:border-[#323843] dark:bg-[#181B20] overflow-hidden">
+          <div className="shrink-0 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#2A2F38]">
+            <h3 className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
               {copy.detailsTitle}
             </h3>
           </div>
@@ -1273,14 +1273,14 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
               aria-modal="true"
               aria-labelledby="scoped-history-filters-modal-title"
               onClick={(event) => event.stopPropagation()}
-              className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#38BDF8]/15"
+              className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
             >
-              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#2A2F38]">
                 <div className="min-w-0 space-y-1">
                   <div className="h-1 w-7 rounded-full bg-[#F4B51B]" aria-hidden="true" />
                   <h2
                     id="scoped-history-filters-modal-title"
-                    className="truncate text-sm font-extrabold tracking-tight text-[#202B36] dark:text-[#F3F4F6]"
+                    className="truncate text-sm font-extrabold tracking-tight text-[#202B36] dark:text-[#ECEEF2]"
                   >
                     {copy.filtersModalTitle}
                   </h2>
@@ -1289,7 +1289,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                   type="button"
                   onClick={closeFilterModal}
                   aria-label={t.workspace.closeMenu}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:border-[#374151] dark:bg-[#182334] dark:text-[#AAB5C2] dark:hover:bg-[#374151] dark:hover:text-[#F3F4F6]"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#9CA3AF] dark:hover:bg-[#282D37] dark:hover:text-[#ECEEF2]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -1298,7 +1298,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 pb-6 dashboard-scrollbar">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {!lockedWarehouseId && (
-                    <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                       <span>{approvalsCopy.warehouse}</span>
                       <FloatingCombobox
                         ariaLabel={approvalsCopy.warehouse}
@@ -1315,7 +1315,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                     </div>
                   )}
                   {!lockedCommodityId && (
-                    <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                       <span>{historyCopy.commodityFilter}</span>
                       <FloatingCombobox
                         ariaLabel={historyCopy.commodityFilter}
@@ -1333,7 +1333,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                   )}
                   {!lockedActorUserId && (
                     <>
-                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                      <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                         <span>{copy.enteredByFilter}</span>
                         <FloatingCombobox
                           ariaLabel={copy.enteredByFilter}
@@ -1348,7 +1348,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                           triggerClassName="h-10 rounded-lg"
                         />
                       </div>
-                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                         {copy.roleFilter}
                         <FloatingSelect
                           ariaLabel={copy.roleFilter}
@@ -1365,7 +1365,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                       </label>
                     </>
                   )}
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                     {approvalsCopy.transactionTypeFilter}
                     <FloatingSelect
                       ariaLabel={approvalsCopy.transactionTypeFilter}
@@ -1382,7 +1382,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                       triggerClassName="h-10 rounded-lg"
                     />
                   </label>
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                     {copy.statusFilter}
                     <FloatingSelect
                       ariaLabel={copy.statusFilter}
@@ -1397,7 +1397,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                       triggerClassName="h-10 rounded-lg"
                     />
                   </label>
-                  <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                  <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                     <span>{historyCopy.fromDate}</span>
                     <FloatingDatePicker
                       ariaLabel={historyCopy.fromDate}
@@ -1412,7 +1412,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                       triggerClassName="h-10 rounded-lg"
                     />
                   </div>
-                  <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                  <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                     <span>{historyCopy.toDate}</span>
                     <FloatingDatePicker
                       ariaLabel={historyCopy.toDate}
@@ -1427,7 +1427,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                       triggerClassName="h-10 rounded-lg"
                     />
                   </div>
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                     {historyCopy.supplierFilter}
                     <input
                       type="search"
@@ -1439,10 +1439,10 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                           supplier: event.target.value || undefined,
                         }))
                       }
-                      className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                      className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#ECEEF2]"
                     />
                   </label>
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                     {historyCopy.customerFilter}
                     <input
                       type="search"
@@ -1454,18 +1454,18 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                           customer: event.target.value || undefined,
                         }))
                       }
-                      className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                      className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#ECEEF2]"
                     />
                   </label>
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#E5E9EF] px-4 py-3 dark:border-[#2A2F38]">
                 {Object.values(draftFilters).some(Boolean) ? (
                   <button
                     type="button"
                     onClick={() => setDraftFilters({})}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#DC2626] px-3 text-xs font-semibold text-[#DC2626] transition-colors hover:bg-[#DC2626]/12 dark:border-[#F87171] dark:text-[#FB7185] dark:hover:bg-[#F87171]/16"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#DC2626] px-3 text-xs font-semibold text-[#DC2626] transition-colors hover:bg-[#DC2626]/12 dark:border-[#C84B55] dark:text-[#D96B73] dark:hover:bg-[#C84B55]/16"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>{historyCopy.clearFilters}</span>
@@ -1478,14 +1478,14 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                   <button
                     type="button"
                     onClick={closeFilterModal}
-                    className="h-9 rounded-xl border border-[#E5E9EF] bg-white px-3.5 text-xs font-semibold text-[#202B36] transition-colors hover:bg-[#F7F8F7] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6] dark:hover:bg-[#1F2937]"
+                    className="h-9 rounded-xl border border-[#E5E9EF] bg-white px-3.5 text-xs font-semibold text-[#202B36] transition-colors hover:bg-[#F7F8F7] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#ECEEF2] dark:hover:bg-[#222730]"
                   >
                     {t.warehouses.cancelButton}
                   </button>
                   <button
                     type="button"
                     onClick={applyDraftFilters}
-                    className="h-9 rounded-xl bg-[#15548A] px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796]"
+                    className="h-9 rounded-xl bg-[#15548A] px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47]"
                   >
                     {copy.applyFilters}
                   </button>

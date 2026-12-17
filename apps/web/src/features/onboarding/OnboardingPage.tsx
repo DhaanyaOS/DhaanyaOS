@@ -147,9 +147,9 @@ export const OnboardingPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F8F7] dark:bg-[#111827] text-[#202B36] dark:text-[#F3F4F6] flex flex-col justify-between transition-colors duration-200">
+    <div className="min-h-screen bg-[#F7F8F7] dark:bg-[#0F1115] text-[#202B36] dark:text-[#ECEEF2] flex flex-col justify-between transition-colors duration-200">
       {/* Top Header */}
-      <header className="bg-white dark:bg-[#1F2937] border-b border-[#E5E9EF] dark:border-[#374151] px-4 sm:px-8 py-3.5 sticky top-0 z-40 shadow-2xs">
+      <header className="bg-white dark:bg-[#181B20] border-b border-[#E5E9EF] dark:border-[#2A2F38] px-4 sm:px-8 py-3.5 sticky top-0 z-40 shadow-2xs">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           {/* Brand Logo */}
           <div className="flex items-center gap-3">
@@ -161,7 +161,7 @@ export const OnboardingPage: React.FC = () => {
               />
             </div>
             <div className="hidden sm:block">
-              <span className="text-[10px] font-bold tracking-widest text-[#15548A] dark:text-[#38BDF8] uppercase">
+              <span className="text-[10px] font-bold tracking-widest text-[#15548A] dark:text-[#E5E7EB] uppercase">
                 {t.brand.tagline}
               </span>
             </div>
@@ -176,7 +176,7 @@ export const OnboardingPage: React.FC = () => {
               type="button"
               onClick={handleSignOut}
               disabled={isSigningOut}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#15548A]/10 hover:bg-[#15548A]/20 dark:bg-[#258DB1]/20 dark:hover:bg-[#258DB1]/30 text-[#15548A] dark:text-[#38BDF8] transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#15548A]/10 hover:bg-[#15548A]/20 dark:bg-[#2A2F38] dark:hover:bg-[#343A46] text-[#15548A] dark:text-[#E5E7EB] transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50"
               title={t.dashboard.signOutButton}
             >
               {isSigningOut ? (
@@ -197,19 +197,19 @@ export const OnboardingPage: React.FC = () => {
 
       {/* Main Form Container */}
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex-1 flex flex-col justify-center w-full">
-        <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-10 shadow-xs transition-colors duration-200">
+        <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-10 shadow-xs transition-colors duration-200">
           {/* Header */}
           <div className="mb-6">
             <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-3" />
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="text-[11px] font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8] uppercase">
+              <span className="text-[11px] font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#15548A]/10 dark:bg-[#2A2F38] text-[#15548A] dark:text-[#E5E7EB] uppercase">
                 Step 1 of 1 • Business Identity
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#ECEEF2] tracking-tight">
               {t.onboarding.title}
             </h1>
-            <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+            <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#9CA3AF] leading-relaxed">
               {t.onboarding.subtitle}
             </p>
           </div>
@@ -264,7 +264,7 @@ export const OnboardingPage: React.FC = () => {
 
             {/* 2. Business Type Selector */}
             <div className="space-y-2.5">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#202B36] dark:text-[#F3F4F6]">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#202B36] dark:text-[#ECEEF2]">
                 {t.onboarding.businessTypeLabel}
               </label>
 
@@ -276,31 +276,31 @@ export const OnboardingPage: React.FC = () => {
                   disabled={isSubmitting}
                   className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-all duration-150 ${
                     businessType === 'DAL_MILL'
-                      ? 'border-[#15548A] dark:border-[#38BDF8] bg-[#15548A]/5 dark:bg-[#38BDF8]/10 ring-2 ring-[#15548A]/20 dark:ring-[#38BDF8]/20'
-                      : 'border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] hover:border-slate-300 dark:hover:border-slate-600'
+                      ? 'border-[#15548A] dark:border-[#4B5563] bg-[#15548A]/5 dark:bg-[#4B5563]/10 ring-2 ring-[#15548A]/20 dark:ring-[#4B5563]/20'
+                      : 'border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#13161B] hover:border-slate-300 dark:hover:border-slate-600'
                   }`}
                 >
                   <div className="flex items-center justify-between w-full mb-2">
-                    <div className="p-2 rounded-lg bg-[#15548A]/10 dark:bg-[#38BDF8]/15 text-[#15548A] dark:text-[#38BDF8]">
+                    <div className="p-2 rounded-lg bg-[#15548A]/10 dark:bg-[#4B5563]/15 text-[#15548A] dark:text-[#E5E7EB]">
                       <Factory className="w-5 h-5" />
                     </div>
                     <span
                       className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
                         businessType === 'DAL_MILL'
-                          ? 'border-[#15548A] dark:border-[#38BDF8] bg-[#15548A] dark:bg-[#38BDF8]'
+                          ? 'border-[#15548A] dark:border-[#4B5563] bg-[#15548A] dark:bg-[#4B5563]'
                           : 'border-slate-300 dark:border-slate-600'
                       }`}
                     >
                       {businessType === 'DAL_MILL' && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-white dark:bg-[#111827]" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-white dark:bg-[#0F1115]" />
                       )}
                     </span>
                   </div>
                   <div>
-                    <span className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6] block">
+                    <span className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2] block">
                       {t.onboarding.types.dalMill}
                     </span>
-                    <span className="text-xs text-[#64748B] dark:text-[#AAB5C2] mt-0.5 line-clamp-2 block leading-snug">
+                    <span className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-0.5 line-clamp-2 block leading-snug">
                       {t.onboarding.types.dalMillDesc}
                     </span>
                   </div>
@@ -313,8 +313,8 @@ export const OnboardingPage: React.FC = () => {
                   disabled={isSubmitting}
                   className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-all duration-150 ${
                     businessType === 'TRADING'
-                      ? 'border-[#15548A] dark:border-[#38BDF8] bg-[#15548A]/5 dark:bg-[#38BDF8]/10 ring-2 ring-[#15548A]/20 dark:ring-[#38BDF8]/20'
-                      : 'border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] hover:border-slate-300 dark:hover:border-slate-600'
+                      ? 'border-[#15548A] dark:border-[#4B5563] bg-[#15548A]/5 dark:bg-[#4B5563]/10 ring-2 ring-[#15548A]/20 dark:ring-[#4B5563]/20'
+                      : 'border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#13161B] hover:border-slate-300 dark:hover:border-slate-600'
                   }`}
                 >
                   <div className="flex items-center justify-between w-full mb-2">
@@ -324,20 +324,20 @@ export const OnboardingPage: React.FC = () => {
                     <span
                       className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
                         businessType === 'TRADING'
-                          ? 'border-[#15548A] dark:border-[#38BDF8] bg-[#15548A] dark:bg-[#38BDF8]'
+                          ? 'border-[#15548A] dark:border-[#4B5563] bg-[#15548A] dark:bg-[#4B5563]'
                           : 'border-slate-300 dark:border-slate-600'
                       }`}
                     >
                       {businessType === 'TRADING' && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-white dark:bg-[#111827]" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-white dark:bg-[#0F1115]" />
                       )}
                     </span>
                   </div>
                   <div>
-                    <span className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6] block">
+                    <span className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2] block">
                       {t.onboarding.types.trading}
                     </span>
-                    <span className="text-xs text-[#64748B] dark:text-[#AAB5C2] mt-0.5 line-clamp-2 block leading-snug">
+                    <span className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-0.5 line-clamp-2 block leading-snug">
                       {t.onboarding.types.tradingDesc}
                     </span>
                   </div>
@@ -350,8 +350,8 @@ export const OnboardingPage: React.FC = () => {
                   disabled={isSubmitting}
                   className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-all duration-150 ${
                     businessType === 'BOTH'
-                      ? 'border-[#15548A] dark:border-[#38BDF8] bg-[#15548A]/5 dark:bg-[#38BDF8]/10 ring-2 ring-[#15548A]/20 dark:ring-[#38BDF8]/20'
-                      : 'border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] hover:border-slate-300 dark:hover:border-slate-600'
+                      ? 'border-[#15548A] dark:border-[#4B5563] bg-[#15548A]/5 dark:bg-[#4B5563]/10 ring-2 ring-[#15548A]/20 dark:ring-[#4B5563]/20'
+                      : 'border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#13161B] hover:border-slate-300 dark:hover:border-slate-600'
                   }`}
                 >
                   <div className="flex items-center justify-between w-full mb-2">
@@ -361,20 +361,20 @@ export const OnboardingPage: React.FC = () => {
                     <span
                       className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
                         businessType === 'BOTH'
-                          ? 'border-[#15548A] dark:border-[#38BDF8] bg-[#15548A] dark:bg-[#38BDF8]'
+                          ? 'border-[#15548A] dark:border-[#4B5563] bg-[#15548A] dark:bg-[#4B5563]'
                           : 'border-slate-300 dark:border-slate-600'
                       }`}
                     >
                       {businessType === 'BOTH' && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-white dark:bg-[#111827]" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-white dark:bg-[#0F1115]" />
                       )}
                     </span>
                   </div>
                   <div>
-                    <span className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6] block">
+                    <span className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2] block">
                       {t.onboarding.types.both}
                     </span>
-                    <span className="text-xs text-[#64748B] dark:text-[#AAB5C2] mt-0.5 line-clamp-2 block leading-snug">
+                    <span className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-0.5 line-clamp-2 block leading-snug">
                       {t.onboarding.types.bothDesc}
                     </span>
                   </div>
@@ -384,7 +384,7 @@ export const OnboardingPage: React.FC = () => {
 
             {/* 3. Default Business Language */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#202B36] dark:text-[#F3F4F6]">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#202B36] dark:text-[#ECEEF2]">
                 {t.onboarding.defaultLanguageLabel}
               </label>
 
@@ -400,8 +400,8 @@ export const OnboardingPage: React.FC = () => {
                       disabled={isSubmitting}
                       className={`py-2.5 px-3 rounded-xl border text-center text-xs font-bold transition-all duration-150 flex items-center justify-center gap-1.5 ${
                         isSelected
-                          ? 'border-[#15548A] dark:border-[#38BDF8] bg-[#15548A] dark:bg-[#258DB1] text-white shadow-xs'
-                          : 'border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] hover:border-slate-300 dark:hover:border-slate-600'
+                          ? 'border-[#15548A] dark:border-[#4B5563] bg-[#15548A] dark:bg-[#2C313A] text-white shadow-xs'
+                          : 'border-[#E5E9EF] dark:border-[#2A2F38] bg-[#F7F8F7] dark:bg-[#13161B] text-[#202B36] dark:text-[#ECEEF2] hover:border-slate-300 dark:hover:border-slate-600'
                       }`}
                     >
                       <Globe className="w-3.5 h-3.5 opacity-80" />
@@ -410,7 +410,7 @@ export const OnboardingPage: React.FC = () => {
                   );
                 })}
               </div>
-              <p className="text-[11px] text-[#64748B] dark:text-[#AAB5C2] mt-1">
+              <p className="text-[11px] text-[#64748B] dark:text-[#9CA3AF] mt-1">
                 {t.onboarding.defaultLanguageHelp}
               </p>
             </div>
@@ -428,7 +428,7 @@ export const OnboardingPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-[#15548A] hover:bg-[#10426e] active:bg-[#0c3356] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-sm shadow-sm transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed group"
+                className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-[#15548A] hover:bg-[#10426e] active:bg-[#0c3356] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-sm shadow-sm transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed group"
               >
                 {isSubmitting ? (
                   <>
@@ -448,7 +448,7 @@ export const OnboardingPage: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] py-4 text-center text-xs text-[#64748B] dark:text-[#AAB5C2] transition-colors duration-200">
+      <footer className="border-t border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] py-4 text-center text-xs text-[#64748B] dark:text-[#9CA3AF] transition-colors duration-200">
         <p>{t.footer.copyright}</p>
       </footer>
     </div>

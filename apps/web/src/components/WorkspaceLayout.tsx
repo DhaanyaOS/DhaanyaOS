@@ -63,14 +63,14 @@ const WorkspaceBrandLogo = React.memo<{
         className="h-8 w-auto object-contain"
       />
     </div>
-    <span className="hidden sm:inline text-sm font-extrabold tracking-tight text-[#15548A] dark:text-[#38BDF8]">
+    <span className="hidden sm:inline text-sm font-extrabold tracking-tight text-[#15548A] dark:text-[#E5E7EB]">
       {brandName}
     </span>
   </Link>
 ));
 
 const WorkspaceFooter = React.memo<{ copyright: string }>(({ copyright }) => (
-  <footer className="border-t border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#1F2937] py-4 px-4 text-center text-xs text-[#64748B] dark:text-[#AAB5C2] transition-colors duration-200">
+  <footer className="border-t border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] py-4 px-4 text-center text-xs text-[#64748B] dark:text-[#9CA3AF] transition-colors duration-200">
     <p>{copyright}</p>
   </footer>
 ));
@@ -344,12 +344,12 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
         src={avatarUrl}
         alt={userDisplayName || 'User avatar'}
         onError={() => setAvatarError(true)}
-        className="w-9 h-9 rounded-full object-cover border border-[#E5E9EF] dark:border-[#374151] shrink-0"
+        className="w-9 h-9 rounded-full object-cover border border-[#E5E9EF] dark:border-[#2A2F38] shrink-0"
       />
     ) : (
       <div
         aria-hidden="true"
-        className="w-9 h-9 rounded-full bg-[#15548A] dark:bg-[#258DB1] text-white flex items-center justify-center text-xs font-extrabold tracking-wide shrink-0 shadow-2xs"
+        className="w-9 h-9 rounded-full bg-[#15548A] dark:bg-[#2C313A] text-white flex items-center justify-center text-xs font-extrabold tracking-wide shrink-0 shadow-2xs"
       >
         {userInitials}
       </div>
@@ -362,7 +362,7 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
       disabled={isSigningOut}
       aria-label={isSigningOut ? t.dashboard.signingOut : t.dashboard.signOutButton}
       title={isSigningOut ? t.dashboard.signingOut : t.dashboard.signOutButton}
-      className={`inline-flex items-center justify-center p-2 rounded-lg text-xs font-semibold bg-[#15548A]/10 hover:bg-[#15548A]/20 dark:bg-[#258DB1]/20 dark:hover:bg-[#258DB1]/30 text-[#15548A] dark:text-[#38BDF8] transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center p-2 rounded-lg text-xs font-semibold bg-[#15548A]/10 hover:bg-[#15548A]/20 dark:bg-[#2A2F38] dark:hover:bg-[#343A46] text-[#15548A] dark:text-[#E5E7EB] transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 shrink-0 ${className}`}
     >
       {isSigningOut ? (
         <Loader2 className="w-4 h-4 animate-spin" />
@@ -373,15 +373,15 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-[#F7F8F7] dark:bg-[#111827] text-[#202B36] dark:text-[#F3F4F6] flex flex-col transition-colors duration-200">
+    <div className="min-h-screen bg-[#F7F8F7] dark:bg-[#0F1115] text-[#202B36] dark:text-[#ECEEF2] flex flex-col transition-colors duration-200">
       {/* Top Navbar (fixed on mobile/medium so body scroll-lock never detaches it; sticky on lg+) */}
-      <header className="bg-white dark:bg-[#1F2937] border-b border-[#E5E9EF] dark:border-[#374151] px-3 sm:px-6 h-16 fixed top-0 inset-x-0 lg:sticky lg:inset-x-auto z-50 shadow-2xs flex items-center justify-between gap-3">
+      <header className="bg-white dark:bg-[#181B20] border-b border-[#E5E9EF] dark:border-[#2A2F38] px-3 sm:px-6 h-16 fixed top-0 inset-x-0 lg:sticky lg:inset-x-auto z-50 shadow-2xs flex items-center justify-between gap-3">
         {/* Left: Mobile Menu Toggle + Brand + Current Business Name */}
         <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
           <button
             type="button"
             onClick={() => setMobileDrawerOpen((prev) => !prev)}
-            className="lg:hidden p-2 rounded-lg text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334] hover:text-[#202B36] dark:hover:text-[#F3F4F6] transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30"
+            className="lg:hidden p-2 rounded-lg text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#202B36] dark:hover:text-[#ECEEF2] transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30"
             aria-label={mobileDrawerOpen ? t.workspace.closeMenu : t.workspace.openMenu}
             aria-expanded={mobileDrawerOpen}
           >
@@ -392,13 +392,13 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
 
           {effectiveBusinessName && (
             <>
-              <div className="hidden sm:block h-5 w-px bg-[#E5E9EF] dark:bg-[#374151] shrink-0" />
+              <div className="hidden sm:block h-5 w-px bg-[#E5E9EF] dark:bg-[#2A2F38] shrink-0" />
               <div
-                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] min-w-0 max-w-[220px] md:max-w-xs"
+                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] min-w-0 max-w-[220px] md:max-w-xs"
                 title={effectiveBusinessName}
               >
-                <Building2 className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8] shrink-0" />
-                <span className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6] truncate">
+                <Building2 className="w-3.5 h-3.5 text-[#15548A] dark:text-[#E5E7EB] shrink-0" />
+                <span className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2] truncate">
                   {effectiveBusinessName}
                 </span>
               </div>
@@ -431,7 +431,7 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
 
         {/* Mobile Slide-Out Drawer */}
         <aside
-          className={`fixed top-16 bottom-0 left-0 z-[45] w-64 bg-white dark:bg-[#1F2937] border-r border-[#E5E9EF] dark:border-[#374151] flex flex-col overscroll-contain transition-transform duration-200 ease-out lg:hidden ${
+          className={`fixed top-16 bottom-0 left-0 z-[45] w-64 bg-white dark:bg-[#181B20] border-r border-[#E5E9EF] dark:border-[#2A2F38] flex flex-col overscroll-contain transition-transform duration-200 ease-out lg:hidden ${
             mobileDrawerOpen
               ? 'translate-x-0 pointer-events-auto'
               : '-translate-x-full pointer-events-none'
@@ -444,9 +444,9 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
           >
             {effectiveBusinessName && (
-              <div className="sm:hidden flex items-center gap-2 px-3 py-2 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
-                <Building2 className="w-4 h-4 text-[#15548A] dark:text-[#38BDF8] shrink-0" />
-                <span className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6] truncate">
+              <div className="sm:hidden flex items-center gap-2 px-3 py-2 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38]">
+                <Building2 className="w-4 h-4 text-[#15548A] dark:text-[#E5E7EB] shrink-0" />
+                <span className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2] truncate">
                   {effectiveBusinessName}
                 </span>
               </div>
@@ -462,8 +462,8 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                     onClick={() => setMobileDrawerOpen(false)}
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                       item.isActive
-                        ? 'bg-[#15548A] dark:bg-[#258DB1] text-white shadow-xs'
-                        : 'text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334] hover:text-[#202B36] dark:hover:text-[#F3F4F6]'
+                        ? 'bg-[#15548A] dark:bg-[#2C313A] text-white shadow-xs'
+                        : 'text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#202B36] dark:hover:text-[#ECEEF2]'
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
@@ -475,25 +475,25 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
           </div>
 
           {/* Mobile Profile Card */}
-          <div className="shrink-0 p-3 border-t border-[#E5E9EF] dark:border-[#374151] space-y-2.5">
-            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 p-2.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151]">
+          <div className="shrink-0 p-3 border-t border-[#E5E9EF] dark:border-[#2A2F38] space-y-2.5">
+            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 p-2.5 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38]">
               {renderAvatar()}
               <div className="min-w-0">
                 <p
-                  className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6] truncate"
+                  className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2] truncate"
                   title={userDisplayName}
                 >
                   {userDisplayName}
                 </p>
                 {displayRole && (
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] truncate">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF] truncate">
                     {displayRole}
                   </p>
                 )}
               </div>
               {renderSignOutButton()}
             </div>
-            <p className="px-1 text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
+            <p className="px-1 text-[11px] text-[#64748B] dark:text-[#9CA3AF]">
               {t.brand.tagline}
             </p>
           </div>
@@ -501,7 +501,7 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
 
         {/* Desktop Fixed-Height Left Sidebar */}
         <aside
-          className={`hidden lg:flex flex-col shrink-0 lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] bg-white dark:bg-[#1F2937] border-r border-[#E5E9EF] dark:border-[#374151] transition-all duration-200 ease-in-out ${
+          className={`hidden lg:flex flex-col shrink-0 lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] bg-white dark:bg-[#181B20] border-r border-[#E5E9EF] dark:border-[#2A2F38] transition-all duration-200 ease-in-out ${
             isCollapsed ? 'w-20' : 'w-60'
           }`}
           aria-label="Sidebar Navigation"
@@ -518,8 +518,8 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                     isCollapsed ? 'justify-center px-2 py-3' : 'px-3.5 py-2.5'
                   } ${
                     item.isActive
-                      ? 'bg-[#15548A] dark:bg-[#258DB1] text-white shadow-xs'
-                      : 'text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334] hover:text-[#202B36] dark:hover:text-[#F3F4F6]'
+                      ? 'bg-[#15548A] dark:bg-[#2C313A] text-white shadow-xs'
+                      : 'text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#202B36] dark:hover:text-[#ECEEF2]'
                   }`}
                 >
                   <Icon className="w-5 h-5 shrink-0" />
@@ -531,11 +531,11 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
 
           {/* Bottom Controls: Collapse Toggle (blue box) + User Profile Card (orange box) */}
           <div className="shrink-0">
-            <div className="p-3 border-t border-[#E5E9EF] dark:border-[#374151]">
+            <div className="p-3 border-t border-[#E5E9EF] dark:border-[#2A2F38]">
               <button
                 type="button"
                 onClick={toggleCollapse}
-                className={`w-full flex items-center gap-2.5 rounded-xl py-2 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334] hover:text-[#202B36] dark:hover:text-[#F3F4F6] transition-colors ${
+                className={`w-full flex items-center gap-2.5 rounded-xl py-2 text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#202B36] dark:hover:text-[#ECEEF2] transition-colors ${
                   isCollapsed ? 'justify-center px-2' : 'px-3'
                 }`}
                 aria-label={isCollapsed ? t.workspace.expandSidebar : t.workspace.collapseSidebar}
@@ -552,14 +552,14 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
               </button>
             </div>
 
-            <div className="p-3 border-t border-[#E5E9EF] dark:border-[#374151]">
+            <div className="p-3 border-t border-[#E5E9EF] dark:border-[#2A2F38]">
               <div
                 title={
                   isCollapsed
                     ? `${userDisplayName}${displayRole ? ` (${displayRole})` : ''}`
                     : undefined
                 }
-                className={`rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] ${
+                className={`rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] ${
                   isCollapsed
                     ? 'flex flex-col items-center gap-2 p-2'
                     : 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 p-2.5'
@@ -569,13 +569,13 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                 {!isCollapsed && (
                   <div className="min-w-0">
                     <p
-                      className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6] truncate"
+                      className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2] truncate"
                       title={userDisplayName}
                     >
                       {userDisplayName}
                     </p>
                     {displayRole && (
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] truncate">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF] truncate">
                         {displayRole}
                       </p>
                     )}

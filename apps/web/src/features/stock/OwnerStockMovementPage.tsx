@@ -73,7 +73,7 @@ export const OwnerStockMovementPage: React.FC = () => {
     <WorkspaceLayout businessName={businessName} role={role}>
       <div className="space-y-6">
         <PageHeader
-          icon={<ArrowLeftRight className="h-6 w-6 text-[#15548A] dark:text-[#38BDF8]" />}
+          icon={<ArrowLeftRight className="h-6 w-6 text-[#15548A] dark:text-[#E5E7EB]" />}
           title={t.workspace.navStockMovement}
           subtitle={t.stockApprovals.directEntryDescription}
         />

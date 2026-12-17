@@ -159,16 +159,16 @@ export const EmployeeStockMovementPage: React.FC = () => {
   );
 
   const headerIcon = useMemo(
-    () => <ArrowLeftRight className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    () => <ArrowLeftRight className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />,
     []
   );
 
   const headerActions = useMemo(
     () =>
       !isLoading && !combinedError && warehouses.length > 0 && selectedWarehouse ? (
-        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] min-w-60">
+        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] min-w-60">
           <label htmlFor="stock-movement-warehouse" className="flex items-center gap-1.5">
-            <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+            <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#E5E7EB]" />
             <span>{portal.selectWarehouseLabel}</span>
           </label>
           <FloatingCombobox
@@ -211,7 +211,7 @@ export const EmployeeStockMovementPage: React.FC = () => {
         {isLoading ? (
           <StockMovementPageSkeleton />
         ) : combinedError ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 shadow-xs space-y-4">
+          <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-8 shadow-xs space-y-4">
             <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs sm:text-sm text-red-700 dark:text-red-300">
               <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
               <div className="space-y-1">
@@ -227,7 +227,7 @@ export const EmployeeStockMovementPage: React.FC = () => {
                 if (accessError) void retryAccess();
                 else void loadOverview();
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm transition-colors"
             >
               <RefreshCw className="w-4 h-4" />
               <span>{t.employeeHome.retryButton}</span>
@@ -237,15 +237,15 @@ export const EmployeeStockMovementPage: React.FC = () => {
           <>
 
             {!selectedWarehouse ? (
-              <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 sm:p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-[#F4B51B]">
+              <section className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-8 sm:p-12 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+                <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-[#D4A039]">
                   <Clock className="w-7 h-7" />
                 </div>
                 <div className="max-w-md space-y-1.5">
-                  <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                  <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
                     {t.employeeHome.pendingWarehouseTitle}
                   </h2>
-                  <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+                  <p className="text-sm text-[#64748B] dark:text-[#9CA3AF] leading-relaxed">
                     {portal.noAssignedWarehousesActionHint}
                   </p>
                 </div>
@@ -253,19 +253,19 @@ export const EmployeeStockMovementPage: React.FC = () => {
             ) : (
               <>
                 {/* Live Stock Strip for Selected Warehouse */}
-                <section className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs space-y-3">
+                <section className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-5 shadow-xs space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
-                      <Package className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF] flex items-center gap-1.5">
+                      <Package className="w-3.5 h-3.5 text-[#15548A] dark:text-[#E5E7EB]" />
                       <span>{portal.currentWarehouseStockTitle}</span>
                     </span>
-                    <span className="text-xs font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                    <span className="text-xs font-extrabold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
                       {t.employeeWarehouse.metricTotalStock}: {formatStockTonnes(selectedWarehouse.totalStockKg)}
                     </span>
                   </div>
 
                   {selectedWarehouse.commodities.length === 0 ? (
-                    <p className="text-xs italic text-[#64748B] dark:text-[#AAB5C2]">
+                    <p className="text-xs italic text-[#64748B] dark:text-[#9CA3AF]">
                       {t.employeeWarehouse.noCommoditiesAssigned}
                     </p>
                   ) : (
@@ -273,12 +273,12 @@ export const EmployeeStockMovementPage: React.FC = () => {
                       {selectedWarehouse.commodities.map((comm) => (
                         <div
                           key={comm.commodityId}
-                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-xs"
+                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] text-xs"
                         >
-                          <span className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                          <span className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                             {comm.name}
                           </span>
-                          <span className="font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8]">
+                          <span className="font-extrabold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
                             {formatStockTonnes(comm.availableQuantityKg)}
                           </span>
                         </div>

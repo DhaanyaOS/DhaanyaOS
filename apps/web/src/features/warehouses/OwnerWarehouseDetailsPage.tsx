@@ -134,13 +134,13 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <PageHeader
-            icon={<WarehouseIcon className="h-6 w-6 text-[#15548A] dark:text-[#38BDF8]" />}
+            icon={<WarehouseIcon className="h-6 w-6 text-[#15548A] dark:text-[#E5E7EB]" />}
             title={t.employeePortal.warehouseStockDetailsTitle}
             subtitle={t.employeePortal.warehouseStockDetailsSubtitle}
           />
           <Link
             to={ROUTES.OWNER.WAREHOUSES}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E9EF] bg-white px-3 py-2 text-xs font-semibold text-[#202B36] transition-colors hover:border-[#15548A] dark:border-[#374151] dark:bg-[#1F2937] dark:text-[#F3F4F6] dark:hover:border-[#38BDF8]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E9EF] bg-white px-3 py-2 text-xs font-semibold text-[#202B36] transition-colors hover:border-[#15548A] dark:border-[#2A2F38] dark:bg-[#181B20] dark:text-[#ECEEF2] dark:hover:border-[#525B6B]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{t.warehouses.pageTitle}</span>
@@ -178,16 +178,16 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
               </div>
             )}
 
-            <section className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-6">
+            <section className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#323843] dark:bg-[#181B20] sm:p-6">
               <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
                 <div className="min-w-0">
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
-                      <h1 className="break-words text-xl font-extrabold tracking-tight text-[#202B36] dark:text-[#F3F4F6] sm:text-2xl">
+                      <h1 className="break-words text-xl font-extrabold tracking-tight text-[#202B36] dark:text-[#ECEEF2] sm:text-2xl">
                         {warehouse.name}
                       </h1>
                       <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <span className="rounded-md border border-[#E5E9EF] bg-[#F7F8F7] px-2.5 py-1 font-mono text-xs font-bold text-[#15548A] dark:border-[#374151] dark:bg-[#182334] dark:text-[#38BDF8]">
+                        <span className="rounded-md border border-[#E5E9EF] bg-[#F7F8F7] px-2.5 py-1 font-mono text-xs font-bold text-[#15548A] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#E5E7EB]">
                           {warehouse.warehouseCode}
                         </span>
                         <span
@@ -200,19 +200,19 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                             ? t.warehouses.statusActive
                             : t.warehouses.statusInactive}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#9CA3AF]">
                           <MapPin className="h-3.5 w-3.5 text-[#258DB1]" />
                           {locationText}
                         </span>
                         {stockedCommoditiesLabel && (
-                          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+                          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#9CA3AF]">
                             <Package className="h-3.5 w-3.5 shrink-0 text-[#258DB1]" />
                             <span className="break-words">{stockedCommoditiesLabel}</span>
                           </span>
                         )}
                       </div>
                       {warehouse.address && (
-                        <p className="mt-2 max-w-3xl text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                        <p className="mt-2 max-w-3xl text-sm text-[#64748B] dark:text-[#9CA3AF]">
                           {warehouse.address}
                         </p>
                       )}
@@ -225,39 +225,39 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                       }}
                       aria-label={`${t.warehouses.editWarehouse} ${warehouse.name}`}
                       title={t.warehouses.editWarehouse}
-                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E5E9EF] bg-white text-[#202B36] transition-colors hover:border-[#15548A] hover:text-[#15548A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6] dark:hover:border-[#38BDF8] dark:hover:text-[#38BDF8]"
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E5E9EF] bg-white text-[#202B36] transition-colors hover:border-[#15548A] hover:text-[#15548A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#258DB1] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#ECEEF2] dark:hover:border-[#525B6B] dark:hover:text-white"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#374151] sm:grid-cols-2">
-                    <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] p-3 dark:border-[#374151] dark:bg-[#182334]">
+                  <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#2A2F38] sm:grid-cols-2">
+                    <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] p-3 dark:border-[#2A2F38] dark:bg-[#13161B]">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                          <Users className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]" />
+                        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
+                          <Users className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#E5E7EB]" />
                           <span>{t.warehouses.assignedEmployeesLabel}</span>
                         </span>
-                        <span className="shrink-0 text-lg font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                        <span className="shrink-0 text-lg font-extrabold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                           {warehouse.assignedEmployeeCount ?? assignedEmployees.length}
                         </span>
                       </div>
                       {assignedEmployees.length === 0 ? (
-                        <p className="mt-2 border-t border-[#E5E9EF] pt-2 text-xs text-[#64748B] dark:border-[#374151] dark:text-[#AAB5C2]">
+                        <p className="mt-2 border-t border-[#E5E9EF] pt-2 text-xs text-[#64748B] dark:border-[#2A2F38] dark:text-[#9CA3AF]">
                           {t.warehouses.noEmployeesAssigned}
                         </p>
                       ) : (
-                        <ul className="mt-2 space-y-1.5 border-t border-[#E5E9EF] pt-2 dark:border-[#374151]">
+                        <ul className="mt-2 space-y-1.5 border-t border-[#E5E9EF] pt-2 dark:border-[#2A2F38]">
                           {assignedEmployees.map((employee) => (
                             <li
                               key={employee.userId}
                               className="flex items-baseline justify-between gap-2 text-xs"
                             >
-                              <span className="min-w-0 break-words font-medium text-[#202B36] dark:text-[#F3F4F6]">
+                              <span className="min-w-0 break-words font-medium text-[#202B36] dark:text-[#ECEEF2]">
                                 {employee.fullName}
                               </span>
                               {employee.employeeCode && (
-                                <span className="shrink-0 font-mono text-[10px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                                <span className="shrink-0 font-mono text-[10px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                                   {employee.employeeCode}
                                 </span>
                               )}
@@ -266,28 +266,28 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                         </ul>
                       )}
                     </div>
-                    <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] p-3 dark:border-[#374151] dark:bg-[#182334]">
+                    <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] p-3 dark:border-[#2A2F38] dark:bg-[#13161B]">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
-                          <Package className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#38BDF8]" />
+                        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
+                          <Package className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#E5E7EB]" />
                           <span>{t.warehouses.assignedCommoditiesLabel}</span>
                         </span>
-                        <span className="shrink-0 text-lg font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                        <span className="shrink-0 text-lg font-extrabold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                           {assignedCommodities.length}
                         </span>
                       </div>
                       {assignedCommodities.length === 0 ? (
-                        <p className="mt-2 border-t border-[#E5E9EF] pt-2 text-xs text-[#64748B] dark:border-[#374151] dark:text-[#AAB5C2]">
+                        <p className="mt-2 border-t border-[#E5E9EF] pt-2 text-xs text-[#64748B] dark:border-[#2A2F38] dark:text-[#9CA3AF]">
                           {t.warehouses.noCommoditiesAssigned}
                         </p>
                       ) : (
-                        <ul className="mt-2 space-y-1.5 border-t border-[#E5E9EF] pt-2 dark:border-[#374151]">
+                        <ul className="mt-2 space-y-1.5 border-t border-[#E5E9EF] pt-2 dark:border-[#2A2F38]">
                           {assignedCommodities.map((commodity) => (
                             <li
                               key={commodity.commodityId}
                               className="flex items-baseline justify-between gap-2 text-xs"
                             >
-                              <span className="min-w-0 break-words font-medium text-[#202B36] dark:text-[#F3F4F6]">
+                              <span className="min-w-0 break-words font-medium text-[#202B36] dark:text-[#ECEEF2]">
                                 {commodity.name}
                               </span>
                               {!commodity.isActive && (
@@ -303,8 +303,8 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="border-t border-[#E5E9EF] pt-5 dark:border-[#374151] lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-                  <h2 className="mb-4 text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                <div className="border-t border-[#E5E9EF] pt-5 dark:border-[#2A2F38] lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                  <h2 className="mb-4 text-base font-bold text-[#202B36] dark:text-[#ECEEF2]">
                     {t.warehouses.capacityTitle}
                   </h2>
                   {(() => {
@@ -326,7 +326,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                             showStatistics={false}
                             size="lg"
                           />
-                          <div className="flex flex-col gap-1 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                          <div className="flex flex-col gap-1 text-xs text-[#64748B] dark:text-[#9CA3AF]">
                             <span className="inline-flex items-center gap-1.5">
                               <span
                                 className="h-2.5 w-2.5 rounded-full"
@@ -341,8 +341,8 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                           </div>
                         </div>
                         <div className="min-w-0 w-full max-w-[15rem] justify-self-end space-y-2">
-                          <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
-                            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#2A2F38] dark:bg-[#13161B]">
+                            <p className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                               {t.employeeWarehouse.metricTotalStock}
                             </p>
                             <p
@@ -352,19 +352,19 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                               {formatStockTonnes(effectiveCapacity.storedKg)}
                             </p>
                           </div>
-                          <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
-                            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#2A2F38] dark:bg-[#13161B]">
+                            <p className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                               {t.employeePortal.totalCapacityLabel}
                             </p>
-                            <p className="mt-0.5 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#F3F4F6]">
+                            <p className="mt-0.5 text-base font-extrabold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                               {formatStockTonnes(effectiveCapacity.totalCapacityKg)}
                             </p>
                           </div>
-                          <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#374151] dark:bg-[#182334]">
-                            <p className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#2A2F38] dark:bg-[#13161B]">
+                            <p className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                               {t.employeePortal.emptyCapacityLabel}
                             </p>
-                            <p className="mt-0.5 text-base font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B]">
+                            <p className="mt-0.5 text-base font-extrabold tabular-nums text-amber-700 dark:text-[#D4A039]">
                               {formatStockTonnes(effectiveCapacity.emptyCapacityKg)}
                             </p>
                           </div>
@@ -376,15 +376,15 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#4B5563] dark:bg-[#1F2937] sm:p-6">
+            <section className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#323843] dark:bg-[#181B20] sm:p-6">
               <header className="mb-4 flex items-center gap-2.5">
-                <Boxes className="h-5 w-5 text-[#15548A] dark:text-[#38BDF8]" />
-                <h2 className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                <Boxes className="h-5 w-5 text-[#15548A] dark:text-[#E5E7EB]" />
+                <h2 className="text-base font-bold text-[#202B36] dark:text-[#ECEEF2]">
                   {t.warehouses.stockDistributionLabel}
                 </h2>
               </header>
               {currentStockCommodities.length === 0 ? (
-                <p className="text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                <p className="text-sm text-[#64748B] dark:text-[#9CA3AF]">
                   {t.warehouses.noCurrentStock}
                 </p>
               ) : (
@@ -398,7 +398,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                     return (
                       <div key={commodity.commodityId} className="min-w-0">
                         <div className="mb-1.5 flex min-w-0 items-baseline justify-between gap-3 text-sm">
-                          <span className="flex min-w-0 items-center gap-2 font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                          <span className="flex min-w-0 items-center gap-2 font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                             <span
                               className="h-2.5 w-2.5 shrink-0 rounded-full"
                               style={{ backgroundColor: levelColors.solid }}
@@ -413,7 +413,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                             {formatStockTonnes(commodity.availableQuantityKg)}
                           </span>
                         </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-[#E5E9EF] dark:bg-[#374151]">
+                        <div className="h-2 overflow-hidden rounded-full bg-[#E5E9EF] dark:bg-[#2A2F38]">
                           <div
                             className="h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
                             style={{

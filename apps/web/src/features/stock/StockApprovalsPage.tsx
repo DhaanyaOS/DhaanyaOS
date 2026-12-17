@@ -72,8 +72,8 @@ const StockApprovalsToolbar = React.memo<StockApprovalsToolbarProps>(
     warehouseFilterLabel,
     transactionTypeFilterLabel,
   }) => (
-    <div className="flex flex-wrap items-center gap-3 border-b border-[#E5E9EF] pb-3 dark:border-[#374151]">
-      <div className="inline-flex items-center gap-2 rounded-md bg-[#15548A] px-3 py-1.5 text-sm font-semibold text-white dark:bg-[#258DB1]">
+    <div className="flex flex-wrap items-center gap-3 border-b border-[#E5E9EF] pb-3 dark:border-[#2A2F38]">
+      <div className="inline-flex items-center gap-2 rounded-md bg-[#15548A] px-3 py-1.5 text-sm font-semibold text-white dark:bg-[#2C313A]">
         <span>{pendingTitleLabel}</span>
         <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-bold tabular-nums">
           {pendingCount}
@@ -377,43 +377,43 @@ export const StockApprovalsPage: React.FC = () => {
   ) : detailError ? (
     <p role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">{detailError}</p>
   ) : !detail || !selectedSubmission ? (
-    <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.selectSubmission}</p>
+    <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.selectSubmission}</p>
   ) : (
-    <div className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+    <div className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
       <div className="space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusClasses(selectedSubmission.status)}`}>{copy.statusLabels[selectedSubmission.status]}</span>
-          <span className="text-xs font-bold text-[#334155] dark:text-[#CBD5E1]">{selectedSubmission.transaction_type === 'INWARD' ? copy.inward : copy.outward}</span>
-          <span className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{selectedSubmission.transaction_date}</span>
+          <span className="text-xs font-bold text-[#334155] dark:text-[#D1D5DB]">{selectedSubmission.transaction_type === 'INWARD' ? copy.inward : copy.outward}</span>
+          <span className="text-xs text-[#64748B] dark:text-[#9CA3AF]">{selectedSubmission.transaction_date}</span>
         </div>
         <dl className="grid grid-cols-1 gap-x-3 gap-y-2 text-xs sm:grid-cols-2">
-          <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.employee}</dt><dd className="break-all font-semibold text-[#202B36] dark:text-[#F3F4F6]">{employeeNames.get(selectedSubmission.submitted_by) || selectedSubmission.submitted_by}</dd></div>
-          <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.warehouse}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{warehouseNames.get(selectedSubmission.warehouse_id) || selectedSubmission.warehouse_id}</dd></div>
-          <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.referenceNumber}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.reference_number || copy.notProvided}</dd></div>
-          <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.vehicleNumber}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.vehicle_number || copy.notProvided}</dd></div>
+          <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{copy.employee}</dt><dd className="break-all font-semibold text-[#202B36] dark:text-[#ECEEF2]">{employeeNames.get(selectedSubmission.submitted_by) || selectedSubmission.submitted_by}</dd></div>
+          <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{copy.warehouse}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{warehouseNames.get(selectedSubmission.warehouse_id) || selectedSubmission.warehouse_id}</dd></div>
+          <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{copy.referenceNumber}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.reference_number || copy.notProvided}</dd></div>
+          <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{copy.vehicleNumber}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.vehicle_number || copy.notProvided}</dd></div>
           {selectedSubmission.transaction_type === 'INWARD' ? (
             <>
-              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.supplierName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.sender_name || copy.notProvided}</dd></div>
-              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.supplierCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.sender_city || copy.notProvided}</dd></div>
+              <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{copy.supplierName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.sender_name || copy.notProvided}</dd></div>
+              <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{copy.supplierCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.sender_city || copy.notProvided}</dd></div>
             </>
           ) : (
             <>
-              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.customerName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.receiver_name || copy.notProvided}</dd></div>
-              <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.customerCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{selectedSubmission.receiver_city || copy.notProvided}</dd></div>
+              <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{copy.customerName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.receiver_name || copy.notProvided}</dd></div>
+              <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{copy.customerCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.receiver_city || copy.notProvided}</dd></div>
             </>
           )}
-          <div><dt className="text-[#64748B] dark:text-[#AAB5C2]">{copy.submittedAt}</dt><dd className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">{new Date(selectedSubmission.submitted_at).toLocaleString()}</dd></div>
+          <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{copy.submittedAt}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{new Date(selectedSubmission.submitted_at).toLocaleString()}</dd></div>
         </dl>
-        {selectedSubmission.notes && <p className="whitespace-pre-wrap text-xs text-[#475569] dark:text-[#CBD5E1]"><strong>{copy.notes}:</strong> {selectedSubmission.notes}</p>}
+        {selectedSubmission.notes && <p className="whitespace-pre-wrap text-xs text-[#475569] dark:text-[#D1D5DB]"><strong>{copy.notes}:</strong> {selectedSubmission.notes}</p>}
         {selectedSubmission.rejection_reason && <p className="rounded-md bg-red-50 p-2 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-200"><strong>{copy.rejectionReason}:</strong> {selectedSubmission.rejection_reason}</p>}
       </div>
 
       <div className="p-4">
-        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">{copy.commodityLines}</h3>
+        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#9CA3AF]">{copy.commodityLines}</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#AAB5C2]"><tr><th className="py-2 pr-2">{copy.commodity}</th><th className="py-2 pr-2">{copy.quantity}</th><th className="py-2 pr-2">{copy.unit}</th><th className="py-2 pr-2 text-right">{copy.normalizedKg}</th><th className="py-2">{copy.pricePerUnit}</th></tr></thead>
-            <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#9CA3AF]"><tr><th className="py-2 pr-2">{copy.commodity}</th><th className="py-2 pr-2">{copy.quantity}</th><th className="py-2 pr-2">{copy.unit}</th><th className="py-2 pr-2 text-right">{copy.normalizedKg}</th><th className="py-2">{copy.pricePerUnit}</th></tr></thead>
+            <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
               {detail.items.map((item) => {
                 const quantity = Number(item.entered_quantity);
                 const factor = item.entered_unit === 'KG' ? 1
@@ -427,7 +427,7 @@ export const StockApprovalsPage: React.FC = () => {
                 };
                 return (
                   <tr key={item.id}>
-                    <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#F3F4F6]">{commodities.find((commodity) => commodity.id === item.commodity_id)?.name || item.commodity_id.slice(0, 8)}</td>
+                    <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#ECEEF2]">{commodities.find((commodity) => commodity.id === item.commodity_id)?.name || item.commodity_id.slice(0, 8)}</td>
                     <td className="py-2 pr-2 tabular-nums">{quantity}</td>
                     <td className="py-2 pr-2">{item.entered_unit}{item.entered_unit === 'BAG' ? ` (${item.bag_weight_kg} kg)` : ''}</td>
                     <td className="py-2 text-right tabular-nums">{formatStockTonnes(normalized)}</td>
@@ -446,7 +446,7 @@ export const StockApprovalsPage: React.FC = () => {
                                 ...current,
                                 [item.id]: { ...price, pricePerUnit: event.target.value },
                               }))}
-                              className="h-8 w-24 rounded border border-[#D7DEE7] bg-white px-2 text-xs text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-white"
+                              className="h-8 w-24 rounded border border-[#D7DEE7] bg-white px-2 text-xs text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
                             />
                             <FloatingSelect
                               ariaLabel={`${copy.priceUnit} ${commodities.find((commodity) => commodity.id === item.commodity_id)?.name || ''}`}
@@ -462,21 +462,21 @@ export const StockApprovalsPage: React.FC = () => {
                                 { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
                                 { value: 'BAG', label: 'BAG' },
                               ]}
-                              triggerClassName="h-8 min-w-28 rounded text-[10px] dark:bg-[#182334]"
+                              triggerClassName="h-8 min-w-28 rounded text-[10px] dark:bg-[#13161B]"
                             />
                           </div>
                           {price.pricePerUnit.trim() ? (
-                            <span className="text-[10px] font-semibold text-[#15548A] dark:text-[#7DD3FC]">
+                            <span className="text-[10px] font-semibold text-[#15548A] dark:text-[#D1D5DB]">
                               ₹{price.pricePerUnit} / {price.priceUnit || copy.selectPriceUnit}
                             </span>
-                          ) : <span className="text-[10px] text-[#64748B] dark:text-[#AAB5C2]">{copy.notProvided}</span>}
+                          ) : <span className="text-[10px] text-[#64748B] dark:text-[#9CA3AF]">{copy.notProvided}</span>}
                           {price.pricePerUnit.trim() && (!/^\d+(?:\.\d{1,4})?$/.test(price.pricePerUnit.trim()) || Number(price.pricePerUnit) <= 0 || !price.priceUnit) ? (
                             <span className="text-[10px] text-red-700 dark:text-red-300">{copy.priceError}</span>
                           ) : null}
                         </div>
                       ) : item.price_per_unit !== null && item.price_unit ? (
                         <span className="whitespace-nowrap tabular-nums">₹{Number(item.price_per_unit).toFixed(4)} / {item.price_unit}</span>
-                      ) : <span className="text-[#64748B] dark:text-[#AAB5C2]">{copy.notProvided}</span>}
+                      ) : <span className="text-[#64748B] dark:text-[#9CA3AF]">{copy.notProvided}</span>}
                     </td>
                   </tr>
                 );
@@ -501,9 +501,9 @@ export const StockApprovalsPage: React.FC = () => {
             </div>
             {rejecting && (
               <form onSubmit={(event) => { event.preventDefault(); void performAction('reject'); }} className="space-y-2">
-                <label className="block text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                <label className="block text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
                   {copy.rejectionReason}
-                  <textarea required value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} rows={2} className="mt-1.5 w-full resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#374151] dark:bg-[#182334] dark:text-white" />
+                  <textarea required value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} rows={2} className="mt-1.5 w-full resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" />
                 </label>
                 <button type="submit" disabled={Boolean(action) || !rejectionReason.trim()} className="min-h-9 rounded-md bg-red-700 px-3 text-xs font-bold text-white hover:bg-red-800 disabled:opacity-50">
                   {action === 'reject' ? <Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin" /> : null}{copy.confirmReject}
@@ -515,17 +515,17 @@ export const StockApprovalsPage: React.FC = () => {
       </div>
 
       <div className="p-4">
-        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#AAB5C2]">{copy.reviewHistory}</h3>
+        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#9CA3AF]">{copy.reviewHistory}</h3>
         {!reviewHistory?.reviews.length ? (
-          <p className="text-xs text-[#64748B] dark:text-[#AAB5C2]">{copy.noReviews}</p>
+          <p className="text-xs text-[#64748B] dark:text-[#9CA3AF]">{copy.noReviews}</p>
         ) : (
           <ol className="space-y-2">
             {reviewHistory.reviews.map((review: StockTransactionReview) => (
               <li key={review.id} className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#258DB1]/40 pl-3 text-xs">
-                <span className="font-semibold text-[#334155] dark:text-[#CBD5E1]">{copy.reviewEventLabels[review.event_type]}</span>
-                <time className="text-[#64748B] dark:text-[#AAB5C2]">{new Date(review.created_at).toLocaleString()}</time>
+                <span className="font-semibold text-[#334155] dark:text-[#D1D5DB]">{copy.reviewEventLabels[review.event_type]}</span>
+                <time className="text-[#64748B] dark:text-[#9CA3AF]">{new Date(review.created_at).toLocaleString()}</time>
                 {getApprovedPriceChanges(review).map((change) => (
-                  <p key={`${review.id}-${change.commodityId}`} className="w-full text-[#475569] dark:text-[#CBD5E1]">
+                  <p key={`${review.id}-${change.commodityId}`} className="w-full text-[#475569] dark:text-[#D1D5DB]">
                     {copy.priceChanges}: {commodities.find((commodity) => commodity.id === change.commodityId)?.name || change.commodityId.slice(0, 8)} — {change.before || copy.notProvided} → {change.after || copy.notProvided}
                   </p>
                 ))}
@@ -559,14 +559,14 @@ export const StockApprovalsPage: React.FC = () => {
   );
 
   const headerIcon = useMemo(
-    () => <ClipboardCheck className="h-7 w-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    () => <ClipboardCheck className="h-7 w-7 text-[#15548A] dark:text-[#E5E7EB]" />,
     []
   );
 
   const headerRoleBadge = useMemo(
     () =>
       business?.role ? (
-        <span className="rounded-md border border-[#D7DEE7] px-2.5 py-1 text-xs font-bold text-[#475569] dark:border-[#374151] dark:text-[#CBD5E1]">
+        <span className="rounded-md border border-[#D7DEE7] px-2.5 py-1 text-xs font-bold text-[#475569] dark:border-[#2A2F38] dark:text-[#D1D5DB]">
           {business.role}
         </span>
       ) : null,
@@ -606,38 +606,38 @@ export const StockApprovalsPage: React.FC = () => {
             {actionSuccess && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{actionSuccess}</p>}
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)] lg:items-start">
-              <section className="min-w-0 flex flex-col max-h-[65dvh] lg:max-h-[calc(100dvh-16rem)] rounded-lg border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937] overflow-hidden">
-                <div className="flex shrink-0 items-center justify-between border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
-                  <h2 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">{copy.pendingTab}</h2>
-                  <span className="text-xs tabular-nums text-[#64748B] dark:text-[#AAB5C2]">{total}</span>
+              <section className="min-w-0 flex flex-col max-h-[65dvh] lg:max-h-[calc(100dvh-16rem)] rounded-lg border border-[#E5E9EF] bg-white dark:border-[#2A2F38] dark:bg-[#181B20] overflow-hidden">
+                <div className="flex shrink-0 items-center justify-between border-b border-[#E5E9EF] px-4 py-3 dark:border-[#2A2F38]">
+                  <h2 className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">{copy.pendingTab}</h2>
+                  <span className="text-xs tabular-nums text-[#64748B] dark:text-[#9CA3AF]">{total}</span>
                 </div>
                 <div ref={listContainerRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                   {(listLoading || !submissionsLoaded) && submissions.length === 0 ? (
                     <SubmissionListRowsSkeleton count={4} />
                   ) : submissions.length === 0 ? (
-                    <p className="p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">{copy.emptyQueue}</p>
+                    <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.emptyQueue}</p>
                   ) : (
-                    <ul className="divide-y divide-[#E5E9EF] dark:divide-[#374151]">
+                    <ul className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
                       {submissions.map((submission) => (
                         <li key={submission.id}>
                           <button
                             type="button"
                             onClick={() => void loadDetail(submission.id)}
                             aria-current={selectedId === submission.id ? 'true' : undefined}
-                            className={`w-full px-4 py-3 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#182334] ${selectedId === submission.id ? 'bg-sky-50 dark:bg-sky-950/20' : ''}`}
+                            className={`w-full px-4 py-3 text-left transition-colors hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] ${selectedId === submission.id ? 'bg-sky-50 dark:bg-[#232730]' : ''}`}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
                                 <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClasses(submission.status)}`}>{copy.statusLabels[submission.status]}</span>
-                                <span className="text-xs font-bold text-[#202B36] dark:text-[#F3F4F6]">{submission.transaction_type === 'INWARD' ? copy.inward : copy.outward}</span>
+                                <span className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2]">{submission.transaction_type === 'INWARD' ? copy.inward : copy.outward}</span>
                               </div>
-                              <time className="text-[11px] text-[#64748B] dark:text-[#AAB5C2]">{submission.submitted_at.slice(0, 10)}</time>
+                              <time className="text-[11px] text-[#64748B] dark:text-[#9CA3AF]">{submission.submitted_at.slice(0, 10)}</time>
                             </div>
                             <div className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 text-xs sm:grid-cols-2">
-                              <span className="truncate text-[#334155] dark:text-[#CBD5E1]">{copy.employee}: {employeeNames.get(submission.submitted_by) || submission.submitted_by.slice(0, 8)}</span>
-                              <span className="truncate text-[#334155] dark:text-[#CBD5E1]">{copy.warehouse}: {warehouseNames.get(submission.warehouse_id) || submission.warehouse_id.slice(0, 8)}</span>
-                              <span className="text-[#64748B] dark:text-[#AAB5C2]">{copy.date}: {submission.transaction_date}</span>
-                              {submission.reference_number && <span className="truncate text-[#64748B] dark:text-[#AAB5C2]">{submission.reference_number}</span>}
+                              <span className="truncate text-[#334155] dark:text-[#D1D5DB]">{copy.employee}: {employeeNames.get(submission.submitted_by) || submission.submitted_by.slice(0, 8)}</span>
+                              <span className="truncate text-[#334155] dark:text-[#D1D5DB]">{copy.warehouse}: {warehouseNames.get(submission.warehouse_id) || submission.warehouse_id.slice(0, 8)}</span>
+                              <span className="text-[#64748B] dark:text-[#9CA3AF]">{copy.date}: {submission.transaction_date}</span>
+                              {submission.reference_number && <span className="truncate text-[#64748B] dark:text-[#9CA3AF]">{submission.reference_number}</span>}
                             </div>
                           </button>
                         </li>
@@ -645,12 +645,12 @@ export const StockApprovalsPage: React.FC = () => {
                     </ul>
                   )}
                   {hasMore && (
-                    <div ref={autoLoadSentinelRef} className="border-t border-[#E5E9EF] dark:border-[#374151]">
+                    <div ref={autoLoadSentinelRef} className="border-t border-[#E5E9EF] dark:border-[#2A2F38]">
                       {listLoading ? (
                         <SubmissionListRowsSkeleton count={2} />
                       ) : (
                         <div className="p-3 text-center">
-                          <button type="button" onClick={() => void loadSubmissions(pageOffset, true)} className="min-h-9 rounded-md px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F1F5F9] dark:text-[#7DD3FC] dark:hover:bg-[#182334]">
+                          <button type="button" onClick={() => void loadSubmissions(pageOffset, true)} className="min-h-9 rounded-md px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F1F5F9] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229]">
                             {copy.loadMore}
                           </button>
                         </div>
@@ -660,9 +660,9 @@ export const StockApprovalsPage: React.FC = () => {
                 </div>
               </section>
 
-              <section className="hidden lg:flex lg:flex-col lg:max-h-[calc(100dvh-16rem)] min-w-0 rounded-lg border border-[#E5E9EF] bg-white dark:border-[#374151] dark:bg-[#1F2937] overflow-hidden">
-                <div className="shrink-0 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
-                  <h2 className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">{copy.detailsTitle}</h2>
+              <section className="hidden lg:flex lg:flex-col lg:max-h-[calc(100dvh-16rem)] min-w-0 rounded-lg border border-[#E5E9EF] bg-white dark:border-[#2A2F38] dark:bg-[#181B20] overflow-hidden">
+                <div className="shrink-0 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#2A2F38]">
+                  <h2 className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">{copy.detailsTitle}</h2>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                   {submissionDetailContent}

@@ -145,7 +145,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
       {isLoading ? (
         <OwnerDashboardSkeleton />
       ) : error ? (
-        <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-8 shadow-xs">
+        <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-8 shadow-xs">
           <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300">
             <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
             <div>
@@ -159,15 +159,15 @@ export const AuthenticatedPlaceholder: React.FC = () => {
       ) : (
         <div className="space-y-6">
           {/* Business Identity Card */}
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200 space-y-6">
+          <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200 space-y-6">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] tracking-tight flex items-center gap-3">
-                <Building2 className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8] shrink-0" />
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#ECEEF2] tracking-tight flex items-center gap-3">
+                <Building2 className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB] shrink-0" />
                 <span>{business?.name}</span>
               </h1>
-              <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+              <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#9CA3AF]">
                 {t.workspace.welcomePrefix}{' '}
-                <span className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                <span className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                   {user?.user_metadata?.full_name || user?.email}
                 </span>{' '}
                 — {t.workspace.shellTitle}
@@ -181,44 +181,44 @@ export const AuthenticatedPlaceholder: React.FC = () => {
           ) : (
             <>
               {/* Warehouses Summary Card */}
-              <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-6 transition-colors duration-200">
+              <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-6 transition-colors duration-200">
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2.5 text-base font-bold text-[#202B36] dark:text-[#F3F4F6]">
-                    <div className="p-2 rounded-lg bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
+                  <div className="flex items-center gap-2.5 text-base font-bold text-[#202B36] dark:text-[#ECEEF2]">
+                    <div className="p-2 rounded-lg bg-[#15548A]/10 dark:bg-[#2A2F38] text-[#15548A] dark:text-[#E5E7EB]">
                       <WarehouseIcon className="w-5 h-5" />
                     </div>
                     <span>{t.workspace.warehouseSummaryTitle}</span>
                   </div>
-                  <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                  <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#9CA3AF]">
                     {t.workspace.warehouseSummaryDesc}
                   </p>
 
                   <div className="flex flex-wrap items-center gap-6 pt-2">
                     <div>
-                      <span className="text-2xl font-extrabold text-[#202B36] dark:text-[#F3F4F6] block">
+                      <span className="text-2xl font-extrabold text-[#202B36] dark:text-[#ECEEF2] block">
                         {totalWarehouses}
                       </span>
-                      <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                      <span className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                         {t.workspace.totalWarehouses}
                       </span>
                     </div>
-                    <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
+                    <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#2A2F38]" />
                     <div>
                       <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 block">
                         {activeWarehouses}
                       </span>
-                      <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                      <span className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                         {t.workspace.activeWarehouses}
                       </span>
                     </div>
                     {stockOverview && (
                       <>
-                        <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
+                        <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#2A2F38]" />
                         <div>
-                          <span className="text-2xl font-extrabold tabular-nums text-[#15548A] dark:text-[#38BDF8] block">
+                          <span className="text-2xl font-extrabold tabular-nums text-[#15548A] dark:text-[#E5E7EB] block">
                             {formatStockTonnes(stockOverview.totals.totalStockKg)}
                           </span>
-                          <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          <span className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                             {t.warehouses.totalStoredLabel}
                           </span>
                         </div>
@@ -226,12 +226,12 @@ export const AuthenticatedPlaceholder: React.FC = () => {
                     )}
                     {stockOverview && stockOverview.totals.totalEmptyCapacityKg !== null && (
                       <>
-                        <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#374151]" />
+                        <div className="h-8 w-px bg-[#E5E9EF] dark:bg-[#2A2F38]" />
                         <div>
-                          <span className="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-[#F4B51B] block">
+                          <span className="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-[#D4A039] block">
                             {formatStockTonnes(stockOverview.totals.totalEmptyCapacityKg)}
                           </span>
-                          <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          <span className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                             {t.warehouses.totalEmptyLabel}
                           </span>
                         </div>
@@ -242,7 +242,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
 
                 <Link
                   to={ROUTES.OWNER.WAREHOUSES}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-sm shadow-xs transition-all shrink-0 group"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-sm shadow-xs transition-all shrink-0 group"
                 >
                   <span>{t.workspace.manageWarehouses}</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
@@ -268,7 +268,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
             <div className="p-4 rounded-xl bg-blue-50/70 dark:bg-sky-950/30 border border-blue-100 dark:border-sky-900/40 text-xs text-[#15548A] dark:text-sky-300 flex items-start gap-3">
               <Sparkles className="w-5 h-5 text-[#258DB1] shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="font-bold text-sm text-[#15548A] dark:text-[#38BDF8]">
+                <p className="font-bold text-sm text-[#15548A] dark:text-[#E5E7EB]">
                   {t.workspace.setupComplete}
                 </p>
                 <p className="leading-relaxed">{t.workspace.setupNotice}</p>

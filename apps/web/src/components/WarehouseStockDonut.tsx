@@ -94,7 +94,7 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
     <div
       className={
         showStatistics
-          ? 'p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] flex items-center gap-4'
+          ? 'p-3.5 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] flex items-center gap-4'
           : 'flex items-center justify-center'
       }
     >
@@ -147,7 +147,7 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
       {showStatistics && (
         <div className="flex-1 min-w-0 space-y-1.5 text-xs">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[#64748B] dark:text-[#AAB5C2]">
+            <span className="inline-flex items-center gap-1.5 text-[#64748B] dark:text-[#9CA3AF]">
               <span
                 className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ backgroundColor: levelColors.solid }}
@@ -163,20 +163,20 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[#64748B] dark:text-[#AAB5C2]">
+            <span className="inline-flex items-center gap-1.5 text-[#64748B] dark:text-[#9CA3AF]">
               <span className="w-2.5 h-2.5 rounded-full bg-[#F4B51B] shrink-0" />
               <span>{t.warehouses.emptyLabel}</span>
             </span>
-            <span className="font-bold tabular-nums text-amber-700 dark:text-[#F4B51B] truncate">
+            <span className="font-bold tabular-nums text-amber-700 dark:text-[#D4A039] truncate">
               {formatStockTonnes(emptyKg)}
             </span>
           </div>
 
-          <div className="pt-1 border-t border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+          <div className="pt-1 border-t border-[#E5E9EF] dark:border-[#2A2F38] flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">
               {t.warehouses.totalCapacityLabel}
             </span>
-            <span className="text-[11px] font-bold tabular-nums text-[#202B36] dark:text-[#F3F4F6] truncate">
+            <span className="text-[11px] font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2] truncate">
               {formatStockTonnes(effectiveCapacityKg)}
             </span>
           </div>

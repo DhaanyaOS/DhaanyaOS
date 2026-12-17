@@ -135,17 +135,17 @@ export const SystemStatusBadge: React.FC = React.memo(() => {
       aria-label={`${label}. ${tooltip}`}
       className={`inline-flex items-center gap-1.5 px-2 lg:px-2.5 py-1 rounded-full border text-[11px] lg:text-xs font-semibold transition-colors focus:outline-hidden focus:ring-2 ${
         isOnline
-          ? 'bg-[#15548A]/8 dark:bg-[#258DB1]/15 border-[#15548A]/25 dark:border-[#38BDF8]/30 text-[#15548A] dark:text-[#38BDF8] hover:bg-[#15548A]/14 dark:hover:bg-[#258DB1]/25 focus:ring-[#15548A]/30'
-          : 'bg-[#F4B51B]/12 dark:bg-[#F4B51B]/15 border-[#F4B51B]/45 dark:border-[#F4B51B]/40 text-[#9A6700] dark:text-[#F4B51B] hover:bg-[#F4B51B]/20 dark:hover:bg-[#F4B51B]/25 focus:ring-[#F4B51B]/30'
+          ? 'bg-[#15548A]/8 dark:bg-[#2A2F38] border-[#15548A]/25 dark:border-[#4B5563]/30 text-[#15548A] dark:text-[#E5E7EB] hover:bg-[#15548A]/14 dark:hover:bg-[#2C313A]/25 focus:ring-[#15548A]/30'
+          : 'bg-[#F4B51B]/12 dark:bg-[#C99738]/15 border-[#F4B51B]/45 dark:border-[#B8892D]/40 text-[#9A6700] dark:text-[#D4A039] hover:bg-[#F4B51B]/20 dark:hover:bg-[#C99738]/25 focus:ring-[#F4B51B]/30'
       }`}
     >
       <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
         {isOnline && (
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#258DB1] dark:bg-[#38BDF8] opacity-60" />
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#258DB1] dark:bg-[#4B5563] opacity-60" />
         )}
         <span
           className={`relative inline-flex rounded-full h-2 w-2 ${
-            isOnline ? 'bg-[#15548A] dark:bg-[#38BDF8]' : 'bg-[#F4B51B]'
+            isOnline ? 'bg-[#15548A] dark:bg-[#4B5563]' : 'bg-[#F4B51B]'
           }`}
         />
       </span>

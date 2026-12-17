@@ -153,7 +153,7 @@ export const RegisterForm: React.FC = () => {
       </div>
 
       {/* Main card */}
-      <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200">
+      <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200">
         {verificationEmailSent ? (
           /* Email Verification Sent View */
           <div className="text-center py-4 space-y-4 animate-in fade-in duration-200">
@@ -161,13 +161,13 @@ export const RegisterForm: React.FC = () => {
               <MailCheck className="w-7 h-7" />
             </div>
 
-            <h2 className="text-2xl font-bold tracking-tight text-[#202B36] dark:text-[#F3F4F6]">
+            <h2 className="text-2xl font-bold tracking-tight text-[#202B36] dark:text-[#ECEEF2]">
               {t.auth.emailVerificationSentTitle}
             </h2>
 
-            <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+            <p className="text-sm text-[#64748B] dark:text-[#9CA3AF] leading-relaxed">
               {t.auth.emailVerificationSentMessage}{' '}
-              <span className="font-semibold text-[#15548A] dark:text-[#38BDF8] break-all">
+              <span className="font-semibold text-[#15548A] dark:text-[#E5E7EB] break-all">
                 {verificationEmailSent}
               </span>
             </p>
@@ -179,7 +179,7 @@ export const RegisterForm: React.FC = () => {
             <div className="pt-2">
               <Link
                 to="/login"
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#15548A] hover:bg-[#10426e] active:bg-[#0c3356] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-sm shadow-sm transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40"
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#15548A] hover:bg-[#10426e] active:bg-[#0c3356] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-sm shadow-sm transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40"
               >
                 <span>{t.auth.alreadyHaveAccount}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -191,10 +191,10 @@ export const RegisterForm: React.FC = () => {
           <>
             <div className="mb-6">
               <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-3" />
-              <h2 className="text-2xl font-bold tracking-tight text-[#202B36] dark:text-[#F3F4F6]">
+              <h2 className="text-2xl font-bold tracking-tight text-[#202B36] dark:text-[#ECEEF2]">
                 {t.auth.registerTitle}
               </h2>
-              <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+              <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#9CA3AF] leading-relaxed">
                 {t.auth.registerSubtitle}
               </p>
             </div>
@@ -259,7 +259,7 @@ export const RegisterForm: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="p-1 text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6] rounded-md transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/20"
+                    className="p-1 text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2] rounded-md transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/20"
                     aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -283,7 +283,7 @@ export const RegisterForm: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="p-1 text-[#64748B] dark:text-[#AAB5C2] hover:text-[#202B36] dark:hover:text-[#F3F4F6] rounded-md transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/20"
+                    className="p-1 text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2] rounded-md transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/20"
                     aria-label={showConfirmPassword ? t.auth.hidePassword : t.auth.showPassword}
                   >
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -295,7 +295,7 @@ export const RegisterForm: React.FC = () => {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#15548A] hover:bg-[#10426e] active:bg-[#0c3356] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] dark:active:bg-[#1a6680] text-white font-semibold text-sm shadow-sm transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 dark:focus:ring-[#258DB1]/40 focus:ring-offset-2 dark:focus:ring-offset-[#1F2937] disabled:opacity-70 disabled:cursor-not-allowed group"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#15548A] hover:bg-[#10426e] active:bg-[#0c3356] dark:bg-[#2C313A] dark:hover:bg-[#363C47] dark:active:bg-[#1a6680] text-white font-semibold text-sm shadow-sm transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 dark:focus:ring-[#258DB1]/40 focus:ring-offset-2 dark:focus:ring-offset-[#1F2937] disabled:opacity-70 disabled:cursor-not-allowed group"
                 >
                   {isLoading ? (
                     <>
@@ -311,10 +311,10 @@ export const RegisterForm: React.FC = () => {
                 </button>
               </div>
 
-              <div className="mt-5 text-center pt-2 border-t border-[#E5E9EF] dark:border-[#374151]">
+              <div className="mt-5 text-center pt-2 border-t border-[#E5E9EF] dark:border-[#2A2F38]">
                 <Link
                   to="/login"
-                  className="text-xs font-semibold text-[#15548A] dark:text-[#38BDF8] hover:text-[#258DB1] dark:hover:text-sky-300 transition-colors focus:outline-hidden focus:underline"
+                  className="text-xs font-semibold text-[#15548A] dark:text-[#E5E7EB] hover:text-[#258DB1] dark:hover:text-sky-300 transition-colors focus:outline-hidden focus:underline"
                 >
                   {t.auth.alreadyHaveAccount}
                 </Link>
@@ -325,9 +325,9 @@ export const RegisterForm: React.FC = () => {
       </div>
 
       {/* Footer */}
-      <div className="mt-8 pt-4 text-center text-xs text-[#64748B] dark:text-[#AAB5C2] space-y-1">
+      <div className="mt-8 pt-4 text-center text-xs text-[#64748B] dark:text-[#9CA3AF] space-y-1">
         <p>{t.footer.copyright}</p>
-        <p className="text-[11px] text-[#64748B]/80 dark:text-[#AAB5C2]/80">{t.footer.securityNote}</p>
+        <p className="text-[11px] text-[#64748B]/80 dark:text-[#9CA3AF]/80">{t.footer.securityNote}</p>
       </div>
     </div>
   );

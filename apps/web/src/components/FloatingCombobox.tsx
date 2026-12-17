@@ -267,8 +267,8 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
       )}
 
       <div
-        className={`relative flex w-full items-center rounded-xl border border-[#D7DEE7] bg-white shadow-2xs transition-all duration-150 focus-within:border-[#15548A] focus-within:ring-2 focus-within:ring-[#15548A]/20 dark:border-[#374151] dark:bg-[#1F2937] dark:focus-within:border-[#38BDF8] dark:focus-within:ring-[#258DB1]/25 ${isOpen
-          ? 'border-[#15548A] ring-2 ring-[#15548A]/20 dark:border-[#38BDF8] dark:ring-[#258DB1]/25'
+        className={`relative flex w-full items-center rounded-xl border border-[#D7DEE7] bg-white shadow-2xs transition-all duration-150 focus-within:border-[#15548A] focus-within:ring-2 focus-within:ring-[#15548A]/20 dark:border-[#2A2F38] dark:bg-[#181B20] dark:focus-within:border-[#38BDF8] dark:focus-within:ring-[#258DB1]/25 ${isOpen
+          ? 'border-[#15548A] ring-2 ring-[#15548A]/20 dark:border-[#4B5563] dark:ring-[#4B5563]/25'
           : ''
           } ${disabled ? 'cursor-not-allowed opacity-60' : ''} ${triggerClassName}`}
       >
@@ -293,7 +293,7 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
           }}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          className={`h-full w-full min-w-0 bg-transparent pl-3 pr-1 text-sm font-medium text-[#202B36] focus:outline-hidden disabled:cursor-not-allowed dark:text-[#F3F4F6] ${mutedPlaceholder
+          className={`h-full w-full min-w-0 bg-transparent pl-3 pr-1 text-sm font-medium text-[#202B36] focus:outline-hidden disabled:cursor-not-allowed dark:text-[#ECEEF2] ${mutedPlaceholder
             ? 'placeholder:font-normal placeholder:text-[#64748B] dark:placeholder:text-[#AAB5C2]'
             : 'placeholder:text-[#202B36] focus:placeholder:text-[#64748B] dark:placeholder:text-[#F3F4F6] dark:focus:placeholder:text-[#AAB5C2]'
             } ${inputClassName}`}
@@ -306,7 +306,7 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
               tabIndex={-1}
               aria-label={resolvedClearLabel}
               onClick={handleClear}
-              className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#E5E9EF]/70 hover:text-[#202B36] dark:text-[#AAB5C2] dark:hover:bg-[#374151] dark:hover:text-white"
+              className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#E5E9EF]/70 hover:text-[#202B36] dark:text-[#9CA3AF] dark:hover:bg-[#282D37] dark:hover:text-white"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -328,7 +328,7 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
                 inputRef.current?.focus();
               }
             }}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#15548A] transition-transform duration-150 dark:text-[#38BDF8]"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#15548A] transition-transform duration-150 dark:text-[#E5E7EB]"
           >
             <ChevronDown
               className={`h-4 w-4 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''
@@ -351,12 +351,12 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
-          className={`absolute z-50 min-w-full w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-[#CBD5E1] bg-white p-1.5 shadow-[0_14px_34px_-6px_rgba(21,84,138,0.22),0_6px_14px_-4px_rgba(15,23,42,0.12)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_18px_38px_-6px_rgba(0,0,0,0.65),0_4px_14px_-2px_rgba(0,0,0,0.45)] dark:ring-[#38BDF8]/15 ${openUpward ? 'bottom-full mb-2' : 'top-full mt-2'
+          className={`absolute z-50 min-w-full w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-[#CBD5E1] bg-white p-1.5 shadow-[0_14px_34px_-6px_rgba(21,84,138,0.22),0_6px_14px_-4px_rgba(15,23,42,0.12)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_18px_38px_-6px_rgba(0,0,0,0.65),0_4px_14px_-2px_rgba(0,0,0,0.45)] dark:ring-[#4B5563]/15 ${openUpward ? 'bottom-full mb-2' : 'top-full mt-2'
             } ${alignRight ? 'right-0' : 'left-0'} ${menuClassName}`}
         >
           <div className="max-h-60 space-y-1 overflow-y-auto overscroll-contain">
             {visibleOptions.length === 0 ? (
-              <p className="px-3 py-2 text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+              <p className="px-3 py-2 text-xs font-medium text-[#64748B] dark:text-[#9CA3AF]">
                 {resolvedEmptyMessage}
               </p>
             ) : (
@@ -372,10 +372,10 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => handleSelect(option)}
                     className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors focus:outline-hidden ${isSelected
-                      ? 'bg-[#15548A] text-white shadow-xs dark:bg-[#258DB1]'
+                      ? 'bg-[#15548A] text-white shadow-xs dark:bg-[#2C313A]'
                       : isHighlighted
-                        ? 'bg-[#EBF3FA] text-[#15548A] dark:bg-[#182334] dark:text-[#38BDF8]'
-                        : 'text-[#202B36] hover:bg-[#F7F8F7] hover:text-[#15548A] dark:text-[#E5E7EB] dark:hover:bg-[#182334] dark:hover:text-[#38BDF8]'
+                        ? 'bg-[#EBF3FA] text-[#15548A] dark:bg-[#13161B] dark:text-[#E5E7EB]'
+                        : 'text-[#202B36] hover:bg-[#F7F8F7] hover:text-[#15548A] dark:text-[#E5E7EB] dark:hover:bg-[#1E2229] dark:hover:text-white'
                       }`}
                   >
                     <span className="truncate">{option.label}</span>

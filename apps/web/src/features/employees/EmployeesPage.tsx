@@ -306,7 +306,7 @@ export const EmployeesPage: React.FC = () => {
   };
 
   const headerIcon = useMemo(
-    () => <Users className="w-7 h-7 text-[#15548A] dark:text-[#38BDF8]" />,
+    () => <Users className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />,
     []
   );
 
@@ -316,7 +316,7 @@ export const EmployeesPage: React.FC = () => {
         <button
           type="button"
           onClick={openInviteDialog}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 shrink-0"
         >
           <UserPlus className="w-4 h-4" />
           <span>{t.employees.addEmployee}</span>
@@ -371,15 +371,15 @@ export const EmployeesPage: React.FC = () => {
         {isLoading ? (
           <EmployeesPageSkeleton />
         ) : employees.length === 0 && pendingInvitations.length === 0 ? (
-          <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4 transition-colors duration-200">
-            <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#258DB1]/20 flex items-center justify-center text-[#15548A] dark:text-[#38BDF8]">
+          <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4 transition-colors duration-200">
+            <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#2A2F38] flex items-center justify-center text-[#15548A] dark:text-[#E5E7EB]">
               <Users className="w-7 h-7" />
             </div>
             <div className="max-w-md space-y-1.5">
-              <h2 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+              <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
                 {t.employees.emptyTitle}
               </h2>
-              <p className="text-sm text-[#64748B] dark:text-[#AAB5C2] leading-relaxed">
+              <p className="text-sm text-[#64748B] dark:text-[#9CA3AF] leading-relaxed">
                 {t.employees.emptyDesc}
               </p>
             </div>
@@ -387,13 +387,13 @@ export const EmployeesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={openInviteDialog}
-                className="mt-2 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all"
+                className="mt-2 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all"
               >
                 <UserPlus className="w-4 h-4" />
                 <span>{t.employees.addEmployee}</span>
               </button>
             ) : (
-              <p className="text-xs text-[#64748B] dark:text-[#AAB5C2] mt-1">
+              <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-1">
                 {t.employees.onlyOwnerAdminNote}
               </p>
             )}
@@ -403,16 +403,16 @@ export const EmployeesPage: React.FC = () => {
             {/* Active Employees Section */}
             <section className="space-y-3" aria-label={t.employees.activeEmployeesTitle}>
               <div className="flex items-center gap-2.5">
-                <h2 className="text-base sm:text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                <h2 className="text-base sm:text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
                   {t.employees.activeEmployeesTitle}
                 </h2>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#2A2F38] text-[#15548A] dark:text-[#E5E7EB]">
                   {employees.length}
                 </span>
               </div>
 
               {employees.length === 0 ? (
-                <div className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">
                   {t.employees.emptyDesc}
                 </div>
               ) : (
@@ -420,13 +420,13 @@ export const EmployeesPage: React.FC = () => {
                   {employees.map((emp) => (
                     <article
                       key={emp.membershipId}
-                      className="group relative bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl shadow-xs flex flex-col justify-between transition-[border-color,box-shadow] duration-200 hover:border-[#15548A]/45 hover:shadow-sm dark:hover:border-[#38BDF8]/45"
+                      className="group relative bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl shadow-xs flex flex-col justify-between transition-[border-color,box-shadow] duration-200 hover:border-[#15548A]/45 hover:shadow-sm dark:hover:border-[#525B6B]/45"
                     >
                       {canInviteEmployees && (
                         <button
                           type="button"
                           onClick={() => openAssignDialog(emp)}
-                          className="absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] text-[#15548A] dark:text-[#38BDF8] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors shrink-0"
+                          className="absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E5E9EF] dark:border-[#2A2F38] bg-[#F7F8F7] dark:bg-[#13161B] text-[#15548A] dark:text-[#E5E7EB] hover:border-[#15548A] dark:hover:border-[#525B6B] transition-colors shrink-0"
                         >
                           <WarehouseIcon className="w-3.5 h-3.5" />
                           <span>{t.employees.assignWarehouseButton}</span>
@@ -442,7 +442,7 @@ export const EmployeesPage: React.FC = () => {
                           <div className="space-y-1.5 min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               {emp.employeeCode && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#E5E7EB]">
                                   <Hash className="w-3 h-3" />
                                   <span>{emp.employeeCode}</span>
                                 </span>
@@ -453,23 +453,23 @@ export const EmployeesPage: React.FC = () => {
                               </span>
                             </div>
 
-                            <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] group-hover:text-[#15548A] dark:group-hover:text-[#38BDF8] transition-colors truncate pt-0.5">
+                            <h3 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2] group-hover:text-[#15548A] dark:group-hover:text-[#38BDF8] transition-colors truncate pt-0.5">
                               {emp.fullName}
                             </h3>
                           </div>
                         </div>
 
-                        <div className="space-y-2.5 pt-3 border-t border-[#E5E9EF] dark:border-[#374151] text-xs">
-                          <div className="flex items-center gap-2 text-[#64748B] dark:text-[#AAB5C2]">
+                        <div className="space-y-2.5 pt-3 border-t border-[#E5E9EF] dark:border-[#2A2F38] text-xs">
+                          <div className="flex items-center gap-2 text-[#64748B] dark:text-[#9CA3AF]">
                             <Phone className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
-                            <span className="font-mono font-medium text-[#202B36] dark:text-[#F3F4F6]">
+                            <span className="font-mono font-medium text-[#202B36] dark:text-[#ECEEF2]">
                               {emp.phone || t.employees.noPhoneLabel}
                             </span>
                           </div>
 
                           <div className="space-y-1.5">
-                            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
-                              <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF] flex items-center gap-1.5">
+                              <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#E5E7EB]" />
                               <span>{t.employees.assignedWarehousesLabel}</span>
                             </span>
                             {emp.warehouses.length > 0 ? (
@@ -477,10 +477,10 @@ export const EmployeesPage: React.FC = () => {
                                 {emp.warehouses.map((wh) => (
                                   <span
                                     key={wh.id}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-semibold text-[#202B36] dark:text-[#F3F4F6]"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] text-[11px] font-semibold text-[#202B36] dark:text-[#ECEEF2]"
                                   >
                                     <span>{wh.name}</span>
-                                    <span className="font-mono text-[#64748B] dark:text-[#AAB5C2]">
+                                    <span className="font-mono text-[#64748B] dark:text-[#9CA3AF]">
                                       ({wh.warehouseCode})
                                     </span>
                                   </span>
@@ -506,14 +506,14 @@ export const EmployeesPage: React.FC = () => {
               <section className="space-y-3" aria-label={t.employees.pendingInvitationsTitle}>
                 <div>
                   <div className="flex items-center gap-2.5">
-                    <h2 className="text-base sm:text-lg font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                    <h2 className="text-base sm:text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
                       {t.employees.pendingInvitationsTitle}
                     </h2>
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800">
                       {pendingInvitations.length}
                     </span>
                   </div>
-                  <p className="text-xs text-[#64748B] dark:text-[#AAB5C2] mt-0.5">
+                  <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-0.5">
                     {t.employees.pendingInvitationsDesc}
                   </p>
                 </div>
@@ -522,7 +522,7 @@ export const EmployeesPage: React.FC = () => {
                   {pendingInvitations.map((inv) => (
                     <div
                       key={inv.id}
-                      className="bg-white dark:bg-[#1F2937] border border-dashed border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 transition-colors duration-200"
+                      className="bg-white dark:bg-[#181B20] border border-dashed border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 transition-colors duration-200"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="space-y-1 min-w-0">
@@ -530,13 +530,13 @@ export const EmployeesPage: React.FC = () => {
                             <Clock className="w-3 h-3 text-[#F4B51B]" />
                             <span>{t.employees.statusPending}</span>
                           </span>
-                          <h3 className="text-base font-bold text-[#202B36] dark:text-[#F3F4F6] truncate pt-0.5">
+                          <h3 className="text-base font-bold text-[#202B36] dark:text-[#ECEEF2] truncate pt-0.5">
                             {inv.fullName}
                           </h3>
                         </div>
                       </div>
 
-                      <div className="pt-2.5 border-t border-[#E5E9EF] dark:border-[#374151] flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#AAB5C2]">
+                      <div className="pt-2.5 border-t border-[#E5E9EF] dark:border-[#2A2F38] flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#9CA3AF]">
                         <div className="flex items-center gap-1.5">
                           <Phone className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
                           <span className="font-mono">
@@ -567,19 +567,19 @@ export const EmployeesPage: React.FC = () => {
           aria-modal="true"
           aria-labelledby="assign-warehouse-dialog-title"
         >
-          <div className="w-full max-w-lg bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200 space-y-5">
+          <div className="w-full max-w-lg bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200 space-y-5">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
                 <h2
                   id="assign-warehouse-dialog-title"
-                  className="text-xl font-bold text-[#202B36] dark:text-[#F3F4F6]"
+                  className="text-xl font-bold text-[#202B36] dark:text-[#ECEEF2]"
                 >
                   {t.employees.assignModalTitle}
                 </h2>
-                <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#9CA3AF]">
                   {t.employees.assignModalSubtitle}{' '}
-                  <span className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                  <span className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                     {assigningEmployee.fullName}
                   </span>
                   {assigningEmployee.employeeCode ? ` (${assigningEmployee.employeeCode})` : ''}.
@@ -589,7 +589,7 @@ export const EmployeesPage: React.FC = () => {
                 type="button"
                 onClick={closeAssignDialog}
                 disabled={isSavingAssignments}
-                className="p-1.5 rounded-lg text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334] disabled:opacity-50"
+                className="p-1.5 rounded-lg text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] disabled:opacity-50"
                 aria-label={t.employees.cancelButton}
               >
                 <X className="w-4 h-4" />
@@ -609,7 +609,7 @@ export const EmployeesPage: React.FC = () => {
             {isLoadingWarehouses ? (
               <WarehouseAssignmentModalSkeleton />
             ) : availableWarehouses.length === 0 ? (
-              <div className="p-6 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-center text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+              <div className="p-6 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] text-center text-xs sm:text-sm text-[#64748B] dark:text-[#9CA3AF]">
                 {t.employees.assignNoWarehouses}
               </div>
             ) : (
@@ -624,8 +624,8 @@ export const EmployeesPage: React.FC = () => {
                       key={wh.id}
                       className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                         isChecked
-                          ? 'border-[#15548A] dark:border-[#38BDF8] bg-[#15548A]/5 dark:bg-[#38BDF8]/10'
-                          : 'border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] hover:border-slate-300 dark:hover:border-slate-600'
+                          ? 'border-[#15548A] dark:border-[#4B5563] bg-[#15548A]/5 dark:bg-[#4B5563]/10'
+                          : 'border-[#E5E9EF] dark:border-[#2A2F38] bg-[#F7F8F7] dark:bg-[#13161B] hover:border-slate-300 dark:hover:border-slate-600'
                       }`}
                     >
                       <input
@@ -637,11 +637,11 @@ export const EmployeesPage: React.FC = () => {
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6] truncate">
+                          <span className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2] truncate">
                             {wh.name}
                           </span>
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="px-2 py-0.5 rounded bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] text-[10px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                            <span className="px-2 py-0.5 rounded bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] text-[10px] font-mono font-bold text-[#15548A] dark:text-[#E5E7EB]">
                               {wh.warehouseCode}
                             </span>
                             {wasAlreadyAssigned && (
@@ -652,7 +652,7 @@ export const EmployeesPage: React.FC = () => {
                           </div>
                         </div>
                         {(locationText || wh.storageFocus) && (
-                          <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#AAB5C2]">
+                          <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#9CA3AF]">
                             {[locationText, wh.storageFocus].filter(Boolean).join(' • ')}
                           </p>
                         )}
@@ -663,8 +663,8 @@ export const EmployeesPage: React.FC = () => {
               </div>
             )}
 
-            <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-[#E5E9EF] dark:border-[#374151]">
-              <span className="text-xs font-medium text-[#64748B] dark:text-[#AAB5C2]">
+            <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-[#E5E9EF] dark:border-[#2A2F38]">
+              <span className="text-xs font-medium text-[#64748B] dark:text-[#9CA3AF]">
                 {selectedWarehouseIds.length} {t.employees.assignSelectedCount}
               </span>
               <div className="flex flex-col-reverse sm:flex-row gap-2.5">
@@ -672,7 +672,7 @@ export const EmployeesPage: React.FC = () => {
                   type="button"
                   onClick={closeAssignDialog}
                   disabled={isSavingAssignments}
-                  className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#1F2937] transition-colors disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#13161B] text-[#202B36] dark:text-[#ECEEF2] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#222730] transition-colors disabled:opacity-50"
                 >
                   {t.employees.cancelButton}
                 </button>
@@ -680,7 +680,7 @@ export const EmployeesPage: React.FC = () => {
                   type="button"
                   onClick={handleSaveAssignments}
                   disabled={isSavingAssignments || isLoadingWarehouses || availableWarehouses.length === 0}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSavingAssignments ? (
                     <>
@@ -705,17 +705,17 @@ export const EmployeesPage: React.FC = () => {
           aria-modal="true"
           aria-labelledby="invite-employee-dialog-title"
         >
-          <div className="w-full max-w-md bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200">
+          <div className="w-full max-w-md bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200">
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
                 <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
                 <h2
                   id="invite-employee-dialog-title"
-                  className="text-xl font-bold text-[#202B36] dark:text-[#F3F4F6]"
+                  className="text-xl font-bold text-[#202B36] dark:text-[#ECEEF2]"
                 >
                   {t.employees.dialogTitle}
                 </h2>
-                <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#9CA3AF]">
                   {t.employees.dialogSubtitle}
                 </p>
               </div>
@@ -723,7 +723,7 @@ export const EmployeesPage: React.FC = () => {
                 type="button"
                 onClick={closeInviteDialog}
                 disabled={isSubmitting}
-                className="p-1.5 rounded-lg text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334] disabled:opacity-50"
+                className="p-1.5 rounded-lg text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] disabled:opacity-50"
                 aria-label={t.employees.cancelButton}
               >
                 <X className="w-4 h-4" />
@@ -770,11 +770,11 @@ export const EmployeesPage: React.FC = () => {
               />
 
               {/* Fixed EMPLOYEE role indicator (non-selectable) */}
-              <div className="p-3 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2]">
+              <div className="p-3 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF]">
                   {t.employees.roleBadgeLabel}
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#258DB1]/20 text-[#15548A] dark:text-[#38BDF8]">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#2A2F38] text-[#15548A] dark:text-[#E5E7EB]">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>{t.employees.roleEmployee}</span>
                 </span>
@@ -785,14 +785,14 @@ export const EmployeesPage: React.FC = () => {
                   type="button"
                   onClick={closeInviteDialog}
                   disabled={isSubmitting}
-                  className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] text-[#202B36] dark:text-[#F3F4F6] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#1F2937] transition-colors disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#13161B] text-[#202B36] dark:text-[#ECEEF2] text-xs sm:text-sm font-semibold hover:bg-[#F7F8F7] dark:hover:bg-[#222730] transition-colors disabled:opacity-50"
                 >
                   {t.employees.cancelButton}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/40 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? (
                     <>
@@ -820,7 +820,7 @@ export const EmployeesPage: React.FC = () => {
           aria-modal="true"
           aria-labelledby="invite-success-dialog-title"
         >
-          <div className="w-full max-w-lg bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200 space-y-5">
+          <div className="w-full max-w-lg bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200 space-y-5">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
@@ -829,11 +829,11 @@ export const EmployeesPage: React.FC = () => {
                 <div>
                   <h2
                     id="invite-success-dialog-title"
-                    className="text-xl font-bold text-[#202B36] dark:text-[#F3F4F6]"
+                    className="text-xl font-bold text-[#202B36] dark:text-[#ECEEF2]"
                   >
                     {t.employees.successTitle}
                   </h2>
-                  <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#AAB5C2]">
+                  <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#9CA3AF]">
                     {t.employees.successSubtitle}
                   </p>
                 </div>
@@ -841,7 +841,7 @@ export const EmployeesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setInvitationResult(null)}
-                className="p-1.5 rounded-lg text-[#64748B] dark:text-[#AAB5C2] hover:bg-[#F7F8F7] dark:hover:bg-[#182334]"
+                className="p-1.5 rounded-lg text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229]"
                 aria-label={t.employees.doneButton}
               >
                 <X className="w-4 h-4" />
@@ -849,33 +849,33 @@ export const EmployeesPage: React.FC = () => {
             </div>
 
             {/* Summary details */}
-            <div className="p-4 rounded-xl bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] space-y-3 text-xs">
+            <div className="p-4 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] space-y-3 text-xs">
               <div className="flex items-center justify-between gap-3">
-                <span className="font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                <span className="font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF] flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-[#15548A] dark:text-[#E5E7EB]" />
                   <span>{t.employees.employeeNameLabel}</span>
                 </span>
-                <span className="text-sm font-bold text-[#202B36] dark:text-[#F3F4F6]">
+                <span className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
                   {invitationResult.fullName}
                 </span>
               </div>
 
               <div className="flex items-center justify-between gap-3">
-                <span className="font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
+                <span className="font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF] flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-[#258DB1]" />
                   <span>{t.employees.expiresAtLabel}</span>
                 </span>
-                <span className="font-semibold text-[#202B36] dark:text-[#F3F4F6]">
+                <span className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                   {formatExpiryDate(invitationResult.expiresAt)}
                 </span>
               </div>
 
-              <div className="pt-2 border-t border-[#E5E9EF] dark:border-[#374151] space-y-1.5">
-                <span className="font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
-                  <Link2 className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+              <div className="pt-2 border-t border-[#E5E9EF] dark:border-[#2A2F38] space-y-1.5">
+                <span className="font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF] flex items-center gap-1.5">
+                  <Link2 className="w-3.5 h-3.5 text-[#15548A] dark:text-[#E5E7EB]" />
                   <span>{t.employees.invitationLinkLabel}</span>
                 </span>
-                <div className="p-2.5 rounded-lg bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] font-mono text-[11px] text-[#202B36] dark:text-[#F3F4F6] break-all select-all">
+                <div className="p-2.5 rounded-lg bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] font-mono text-[11px] text-[#202B36] dark:text-[#ECEEF2] break-all select-all">
                   {invitationResult.invitationUrl}
                 </div>
               </div>
@@ -886,7 +886,7 @@ export const EmployeesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#374151] bg-white dark:bg-[#182334] hover:border-[#15548A] dark:hover:border-[#38BDF8] text-[#202B36] dark:text-[#F3F4F6] font-semibold text-xs sm:text-sm transition-colors"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#13161B] hover:border-[#15548A] dark:hover:border-[#525B6B] text-[#202B36] dark:text-[#ECEEF2] font-semibold text-xs sm:text-sm transition-colors"
               >
                 {copied ? (
                   <>
@@ -897,7 +897,7 @@ export const EmployeesPage: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    <Copy className="w-4 h-4 text-[#15548A] dark:text-[#38BDF8]" />
+                    <Copy className="w-4 h-4 text-[#15548A] dark:text-[#E5E7EB]" />
                     <span>{t.employees.copyLink}</span>
                   </>
                 )}
@@ -917,7 +917,7 @@ export const EmployeesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setInvitationResult(null)}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796] text-white font-semibold text-xs sm:text-sm transition-colors"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm transition-colors"
               >
                 {t.employees.doneButton}
               </button>

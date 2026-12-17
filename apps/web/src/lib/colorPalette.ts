@@ -44,9 +44,9 @@ export const STOCK_LEVEL_BANDS: readonly StockLevelBand[] = [
       softBg: 'rgba(220, 38, 38, 0.12)',
     },
     dark: {
-      accent: '#FB7185',
-      solid: '#FB7185',
-      softBg: 'rgba(248, 113, 113, 0.16)',
+      accent: '#D96B73',
+      solid: '#C84B55',
+      softBg: 'rgba(200, 75, 85, 0.14)',
     },
   },
   {
@@ -58,9 +58,9 @@ export const STOCK_LEVEL_BANDS: readonly StockLevelBand[] = [
       softBg: 'rgba(217, 130, 24, 0.14)',
     },
     dark: {
-      accent: '#FBBF24',
-      solid: '#FBBF24',
-      softBg: 'rgba(251, 191, 36, 0.16)',
+      accent: '#D49B4B',
+      solid: '#C68832',
+      softBg: 'rgba(198, 136, 50, 0.14)',
     },
   },
   {
@@ -72,9 +72,9 @@ export const STOCK_LEVEL_BANDS: readonly StockLevelBand[] = [
       softBg: 'rgba(37, 141, 177, 0.13)',
     },
     dark: {
-      accent: '#22D3EE',
-      solid: '#22D3EE',
-      softBg: 'rgba(34, 211, 238, 0.16)',
+      accent: '#5CA7B8',
+      solid: '#38899C',
+      softBg: 'rgba(56, 137, 156, 0.14)',
     },
   },
   {
@@ -86,9 +86,9 @@ export const STOCK_LEVEL_BANDS: readonly StockLevelBand[] = [
       softBg: 'rgba(21, 84, 138, 0.12)',
     },
     dark: {
-      accent: '#38BDF8',
-      solid: '#38BDF8',
-      softBg: 'rgba(56, 189, 248, 0.16)',
+      accent: '#6BA3D6',
+      solid: '#3D7AB3',
+      softBg: 'rgba(61, 122, 179, 0.14)',
     },
   },
   {
@@ -100,9 +100,9 @@ export const STOCK_LEVEL_BANDS: readonly StockLevelBand[] = [
       softBg: 'rgba(21, 128, 61, 0.12)',
     },
     dark: {
-      accent: '#4ADE80',
-      solid: '#4ADE80',
-      softBg: 'rgba(74, 222, 128, 0.16)',
+      accent: '#5CB082',
+      solid: '#3A8F63',
+      softBg: 'rgba(58, 143, 99, 0.14)',
     },
   },
 ];
