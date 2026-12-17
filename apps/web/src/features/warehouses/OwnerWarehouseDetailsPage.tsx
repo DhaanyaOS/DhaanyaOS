@@ -523,7 +523,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                             <span className="inline-flex items-center gap-1.5">
                               <span
                                 className="h-2.5 w-2.5 rounded-full"
-                                style={{ backgroundImage: capacityColors.cssGradient }}
+                                style={{ backgroundColor: capacityColors.solid }}
                               />
                               {t.warehouses.storedLabel}
                             </span>
@@ -594,7 +594,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                           <span className="flex min-w-0 items-center gap-2 font-semibold text-[#202B36] dark:text-[#F3F4F6]">
                             <span
                               className="h-2.5 w-2.5 shrink-0 rounded-full"
-                              style={{ backgroundImage: levelColors.cssGradient }}
+                              style={{ backgroundColor: levelColors.solid }}
                               aria-hidden="true"
                             />
                             <span className="min-w-0 break-words">{commodity.name}</span>
@@ -611,7 +611,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                             className="h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
                             style={{
                               width: `${Math.max(1, barWidth)}%`,
-                              backgroundImage: levelColors.cssGradient,
+                              backgroundColor: levelColors.solid,
                             }}
                           />
                         </div>

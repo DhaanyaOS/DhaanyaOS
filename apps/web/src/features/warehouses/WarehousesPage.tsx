@@ -859,7 +859,7 @@ export const WarehousesPage: React.FC = () => {
                                     <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#202B36] dark:text-[#F3F4F6]">
                                       <span
                                         className="h-2 w-2 shrink-0 rounded-full"
-                                        style={{ backgroundImage: levelColors.cssGradient }}
+                                        style={{ backgroundColor: levelColors.solid }}
                                         aria-hidden="true"
                                       />
                                       <span className="min-w-0 break-words">{commodity.name}</span>
@@ -879,7 +879,7 @@ export const WarehousesPage: React.FC = () => {
                                       className="h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
                                       style={{
                                         width: `${Math.max(1, barWidth)}%`,
-                                        backgroundImage: levelColors.cssGradient,
+                                        backgroundColor: levelColors.solid,
                                       }}
                                     />
                                   </div>

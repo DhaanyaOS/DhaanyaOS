@@ -18,20 +18,20 @@ A unified Light & Dark Mode design and **condition-aware data-visualization pale
 
 ---
 
-## 2. Condition-Based Stock Level Gradients (Graphs & Capacity Charts)
+## 2. Condition-Based Stock Level Solid Colors (Graphs & Capacity Charts)
 
-All stock graphs (bar charts in **Commodity Stock & Distribution** and capacity arcs in **Warehouse Stock Donuts**) assign colors semantically by stock fill / share percentage:
+All stock graphs (bar charts in **Commodity Stock & Distribution** and capacity arcs in **Warehouse Stock Donuts**) assign solid colors semantically by stock fill / share percentage:
 - **Red** signals **Low Stock** (`< 25%`) requiring replenishment attention.
-- **Three progressive DhaanyaOS Logo Gradients** cover the **in-between range (`25% – < 95%`)**, transitioning naturally through the logo's warm wheat (`Terracotta → Amber → Gold`), right-arc (`Gold → Sage Teal → Cerulean`), and upward growth arrow (`Growth Navy → Cobalt → Cerulean`).
+- **Three progressive DhaanyaOS Logo Colors** cover the **in-between range (`25% – < 95%`)**, stepping naturally through Harvest Amber, Cerulean Wave, and Growth Navy / Sky.
 - **Green** signals **Full or More-Than-Full Stock** (`>= 95%`, including `100%` and `> 100%` over-capacity).
 
-| Condition Band | Stock Level Range | Visual Theme / Logo Inspiration | Light Mode Gradient (`90deg`) | Dark Mode Gradient (`90deg`) | Accent Hex (Light / Dark) |
-| :--- | :---: | :--- | :--- | :--- | :---: |
-| **Low Stock** | `0% – < 25%` | **Semantic Crimson** (Alert / Low) | `#DC2626 → #BE123C` | `#F87171 → #FB7185` | `#DC2626` / `#FB7185` |
-| **Building Stock** | `25% – < 50%` | **Logo Wheat Kernels** (`Terracotta → Amber → Gold`) | `#C85A17 → #E59819 → #F4B51B` | `#FB923C → #FBBF24 → #FACC15` | `#D98218` / `#FBBF24` |
-| **Steady Mid Stock** | `50% – < 75%` | **Logo Arc Bridge** (`Grain Gold → Sage Teal → Cerulean`) | `#F4B51B → #3B9A9C → #258DB1` | `#FACC15 → #2DD4BF → #22D3EE` | `#258DB1` / `#22D3EE` |
-| **High Stock** | `75% – < 95%` | **Logo Growth Arrow** (`Deep Navy → Growth Navy → Cerulean`) | `#0E3B63 → #15548A → #258DB1` | `#258DB1 → #38BDF8 → #60A5FA` | `#15548A` / `#38BDF8` |
-| **Full / Over-Full** | `>= 95%` *(incl. >100%)* | **Semantic Mandi Green** (Full Capacity) | `#15803D → #16A34A → #22C55E` | `#22C55E → #4ADE80` | `#15803D` / `#4ADE80` |
+| Condition Band | Stock Level Range | Visual Theme / Logo Inspiration | Light Mode Solid | Dark Mode Solid | Accent Hex (Light / Dark) |
+| :--- | :---: | :--- | :---: | :---: | :---: |
+| **Low Stock** | `0% – < 25%` | **Semantic Crimson** (Alert / Low) | `#DC2626` | `#FB7185` | `#DC2626` / `#FB7185` |
+| **Building Stock** | `25% – < 50%` | **Harvest Amber** | `#D98218` | `#FBBF24` | `#B45309` / `#FBBF24` |
+| **Steady Mid Stock** | `50% – < 75%` | **Cerulean Wave** | `#258DB1` | `#22D3EE` | `#137A9C` / `#22D3EE` |
+| **High Stock** | `75% – < 95%` | **Growth Navy / Sky** | `#15548A` | `#38BDF8` | `#15548A` / `#38BDF8` |
+| **Full / Over-Full** | `>= 95%` *(incl. >100%)* | **Semantic Mandi Green** (Full Capacity) | `#16A34A` | `#4ADE80` | `#15803D` / `#4ADE80` |
 
 ### Soft Tint / Highlight Rings (Selected Card Borders & Pills)
 - **Low (`<25%`):** `rgba(220, 38, 38, 0.12)` (Light) / `rgba(248, 113, 113, 0.16)` (Dark)

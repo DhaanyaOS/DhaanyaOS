@@ -92,7 +92,7 @@ export const CommodityStockOverview: React.FC<CommodityStockOverviewProps> = ({ 
                       <p className="flex items-center gap-2 truncate text-sm font-semibold text-[#202B36] dark:text-[#F3F4F6]">
                         <span
                           className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundImage: whColors.cssGradient }}
+                          style={{ backgroundColor: whColors.solid }}
                           aria-hidden="true"
                         />
                         <span className="truncate">{warehouse.warehouseName}</span>
@@ -125,7 +125,7 @@ export const CommodityStockOverview: React.FC<CommodityStockOverviewProps> = ({ 
                       className="block h-full rounded-full transition-[width] duration-300"
                       style={{
                         width: `${Math.max(1, barWidth)}%`,
-                        backgroundImage: whColors.cssGradient,
+                        backgroundColor: whColors.solid,
                       }}
                     />
                   </div>
@@ -185,7 +185,7 @@ export const CommodityStockOverview: React.FC<CommodityStockOverviewProps> = ({ 
                 >
                   <span
                     className="h-2.5 w-5 shrink-0 rounded-full"
-                    style={{ backgroundImage: palette.cssGradient }}
+                    style={{ backgroundColor: palette.solid }}
                     aria-hidden="true"
                   />
                   <span>{t.workspace.stockLevelLegend[band.key]}</span>
@@ -235,7 +235,7 @@ export const CommodityStockOverview: React.FC<CommodityStockOverviewProps> = ({ 
                         <span className="flex min-w-0 items-center gap-2">
                           <span
                             className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundImage: levelColors.cssGradient }}
+                            style={{ backgroundColor: levelColors.solid }}
                             aria-hidden="true"
                           />
                           <span className="min-w-0 truncate text-base font-semibold text-[#202B36] dark:text-[#F3F4F6]">
@@ -256,7 +256,7 @@ export const CommodityStockOverview: React.FC<CommodityStockOverviewProps> = ({ 
                           className="block h-full rounded-full transition-[width,opacity] duration-300"
                           style={{
                             width: `${Math.max(1, barWidth)}%`,
-                            backgroundImage: levelColors.cssGradient,
+                            backgroundColor: levelColors.solid,
                             opacity: isSelected ? 1 : 0.88,
                           }}
                         />

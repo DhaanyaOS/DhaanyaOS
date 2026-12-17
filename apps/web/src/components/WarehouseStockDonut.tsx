@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { useTranslation } from '../i18n/LanguageContext';
 import { getStockLevelColors } from '../lib/colorPalette';
@@ -73,8 +73,6 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const { t } = useTranslation();
-  const rawGradientId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const gradientId = `stock-arc-${rawGradientId}`;
 
   const effective = resolveEffectiveWarehouseCapacity(storedKg, totalCapacityKg);
   const safeStored = effective.storedKg;
@@ -108,17 +106,6 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
           role="img"
           aria-label={`${t.warehouses.capacityTitle}: ${displayPct}`}
         >
-          <defs>
-            <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-              {levelColors.stops.map((stopColor, idx) => (
-                <stop
-                  key={`${stopColor}-${idx}`}
-                  offset={`${(idx / (levelColors.stops.length - 1)) * 100}%`}
-                  stopColor={stopColor}
-                />
-              ))}
-            </linearGradient>
-          </defs>
           {/* Empty capacity ring in subtle DhaanyaOS golden yellow */}
           <circle
             cx="50"
@@ -129,7 +116,7 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
             strokeOpacity={0.22}
             strokeWidth={strokeWidth}
           />
-          {/* Stored stock arc colored by condition (red low -> logo gradients -> green full/over-full) */}
+          {/* Stored stock arc colored by condition (red low -> logo colors -> green full/over-full) */}
           {clampedPct > 0 && (
             <circle
               cx="50"
@@ -137,7 +124,7 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
               r={radius}
               fill="none"
               className="transition-all duration-300"
-              stroke={`url(#${gradientId})`}
+              stroke={levelColors.solid}
               strokeWidth={strokeWidth}
               strokeLinecap={clampedPct >= 99.5 ? 'butt' : 'round'}
               strokeDasharray={`${storedLength} ${circumference}`}
@@ -163,7 +150,7 @@ export const WarehouseStockDonut: React.FC<WarehouseStockDonutProps> = ({
             <span className="inline-flex items-center gap-1.5 text-[#64748B] dark:text-[#AAB5C2]">
               <span
                 className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ backgroundImage: levelColors.cssGradient }}
+                style={{ backgroundColor: levelColors.solid }}
               />
               <span>{t.warehouses.storedLabel}</span>
             </span>
