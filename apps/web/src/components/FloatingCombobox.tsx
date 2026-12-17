@@ -261,7 +261,7 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
           aria-hidden="true"
           required
           value={value}
-          onChange={() => {}}
+          onChange={() => { }}
           className="pointer-events-none absolute bottom-0 left-1/2 h-px w-px opacity-0"
         />
       )}
@@ -293,11 +293,10 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
           }}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          className={`h-full w-full min-w-0 bg-transparent pl-3 pr-1 text-sm font-medium text-[#202B36] focus:outline-hidden disabled:cursor-not-allowed dark:text-[#F3F4F6] ${
-            mutedPlaceholder
-              ? 'placeholder:font-normal placeholder:text-[#64748B] dark:placeholder:text-[#AAB5C2]'
-              : 'placeholder:text-[#202B36] focus:placeholder:text-[#64748B] dark:placeholder:text-[#F3F4F6] dark:focus:placeholder:text-[#AAB5C2]'
-          } ${inputClassName}`}
+          className={`h-full w-full min-w-0 bg-transparent pl-3 pr-1 text-sm font-medium text-[#202B36] focus:outline-hidden disabled:cursor-not-allowed dark:text-[#F3F4F6] ${mutedPlaceholder
+            ? 'placeholder:font-normal placeholder:text-[#64748B] dark:placeholder:text-[#AAB5C2]'
+            : 'placeholder:text-[#202B36] focus:placeholder:text-[#64748B] dark:placeholder:text-[#F3F4F6] dark:focus:placeholder:text-[#AAB5C2]'
+            } ${inputClassName}`}
         />
 
         <div className="flex shrink-0 items-center gap-0.5 pr-2">

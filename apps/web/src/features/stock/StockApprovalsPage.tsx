@@ -584,7 +584,7 @@ export const StockApprovalsPage: React.FC = () => {
         />
 
         {pageLoading ? (
-          <SubmissionsMasterDetailSkeleton />
+          <SubmissionsMasterDetailSkeleton variant="approvals" />
         ) : pageError ? (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">{pageError}</div>
         ) : (
@@ -645,10 +645,16 @@ export const StockApprovalsPage: React.FC = () => {
                     </ul>
                   )}
                   {hasMore && (
-                    <div ref={autoLoadSentinelRef} className="border-t border-[#E5E9EF] p-3 text-center dark:border-[#374151]">
-                      <button type="button" disabled={listLoading} onClick={() => void loadSubmissions(pageOffset, true)} className="min-h-9 rounded-md px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F1F5F9] disabled:opacity-50 dark:text-[#7DD3FC] dark:hover:bg-[#182334]">
-                        {listLoading ? <Loader2 className="inline h-4 w-4 animate-spin" /> : copy.loadMore}
-                      </button>
+                    <div ref={autoLoadSentinelRef} className="border-t border-[#E5E9EF] dark:border-[#374151]">
+                      {listLoading ? (
+                        <SubmissionListRowsSkeleton count={2} />
+                      ) : (
+                        <div className="p-3 text-center">
+                          <button type="button" onClick={() => void loadSubmissions(pageOffset, true)} className="min-h-9 rounded-md px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F1F5F9] dark:text-[#7DD3FC] dark:hover:bg-[#182334]">
+                            {copy.loadMore}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

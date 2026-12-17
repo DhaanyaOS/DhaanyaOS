@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowDownToLine,
@@ -15,8 +16,10 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldAlert,
+  SlidersHorizontal,
   Users,
   Warehouse as WarehouseIcon,
+  X,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
@@ -27,6 +30,10 @@ import {
   resolveEffectiveWarehouseCapacity,
   WarehouseStockDonut,
 } from '../../components/WarehouseStockDonut';
+import {
+  OwnerWarehouseDetailSkeleton,
+  WarehouseTransactionHistorySkeleton,
+} from '../../components/ShimmerSkeletons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { getStockLevelColors } from '../../lib/colorPalette';
@@ -94,9 +101,11 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
   const [actors, setActors] = useState<WarehouseHistoryActor[]>([]);
   const [history, setHistory] = useState<WarehouseHistoryPage | null>(null);
   const [filters, setFilters] = useState<WarehouseHistoryFilters>(EMPTY_FILTERS);
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [draftFilters, setDraftFilters] = useState<WarehouseHistoryFilters>(EMPTY_FILTERS);
   const [offset, setOffset] = useState(0);
   const [isLoadingDetails, setIsLoadingDetails] = useState(true);
-  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [isExporting, setIsExporting] = useState<'xlsx' | 'pdf' | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -134,19 +143,27 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
           return;
         }
         setBusiness(currentBusiness);
+        setDetailsReady(true);
 
-        const [warehouseResult, stockResult, commodityResult, actorResult] = await Promise.all([
+        // Stage 2 (progressive, non-blocking): fetch transaction history filter actors
+        void getWarehouseHistoryActors(warehouseId)
+          .then((actorResult) => {
+            if (active) setActors(actorResult);
+          })
+          .catch(() => {
+            // Keep actors empty if optional actor filter lookup fails
+          });
+
+        // Stage 1 (priority above-the-fold): warehouse details, live stock donut, and commodity balances
+        const [warehouseResult, stockResult, commodityResult] = await Promise.all([
           getWarehouseById(warehouseId),
           getWarehouseStockDetail(warehouseId),
           getWarehouseCommodities(warehouseId),
-          getWarehouseHistoryActors(warehouseId),
         ]);
         if (!active) return;
         setWarehouse(warehouseResult.warehouse);
         setStockDetail(stockResult);
         setAssignedCommodities(commodityResult.commodities);
-        setActors(actorResult);
-        setDetailsReady(true);
       } catch (error) {
         if (!active) return;
         setPageError(error instanceof Error ? error.message : t.employeeWarehouse.accessDeniedDesc);
@@ -177,6 +194,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
   useEffect(() => {
     if (!warehouseId || !detailsReady) return;
     const requestId = ++historyRequestIdRef.current;
+    const delay = filters.supplier || filters.customer ? 250 : 0;
     const timer = window.setTimeout(() => {
       setIsLoadingHistory(true);
       setHistoryError(null);
@@ -194,7 +212,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
         .finally(() => {
           if (historyRequestIdRef.current === requestId) setIsLoadingHistory(false);
         });
-    }, 250);
+    }, delay);
     return () => window.clearTimeout(timer);
   }, [detailsReady, filters, offset, t.stockApprovals.stockHistoryError, warehouseId]);
 
@@ -206,10 +224,58 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
     setOffset(0);
   };
 
-  const clearFilters = () => {
+  const clearFilters = useCallback(() => {
     setFilters({});
+    setDraftFilters({});
     setOffset(0);
-  };
+  }, []);
+
+  const openFilterModal = useCallback(() => {
+    setDraftFilters(filters);
+    setIsFilterModalOpen(true);
+  }, [filters]);
+
+  const closeFilterModal = useCallback(() => {
+    setIsFilterModalOpen(false);
+  }, []);
+
+  const applyDraftFilters = useCallback(() => {
+    setFilters(draftFilters);
+    setOffset(0);
+    setIsFilterModalOpen(false);
+  }, [draftFilters]);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 1024px)');
+    const handleViewport = (event: MediaQueryList | MediaQueryListEvent) => {
+      if (event.matches) {
+        setIsFilterModalOpen(false);
+      }
+    };
+    handleViewport(mediaQuery);
+    mediaQuery.addEventListener('change', handleViewport);
+    return () => mediaQuery.removeEventListener('change', handleViewport);
+  }, []);
+
+  useEffect(() => {
+    if (!isFilterModalOpen) return;
+
+    const { body } = document;
+    const prevOverflow = body.style.overflow;
+    body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsFilterModalOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isFilterModalOpen]);
 
   const handleExport = useCallback(
     async (format: 'xlsx' | 'pdf') => {
@@ -339,9 +405,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
         </div>
 
         {isLoadingDetails ? (
-          <div role="status" className="rounded-2xl border border-[#E5E9EF] bg-white p-8 text-sm text-[#64748B] dark:border-[#374151] dark:bg-[#1F2937] dark:text-[#AAB5C2]">
-            {t.stockApprovals.loading}
-          </div>
+          <OwnerWarehouseDetailSkeleton />
         ) : pageError || !warehouse || !stockDetail ? (
           <div
             role="alert"
@@ -671,7 +735,63 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                 </p>
               )}
 
-              <div className="space-y-4">
+              {/* Compact Mobile/Medium Filter Controls (< lg) */}
+              {(() => {
+                const hasActiveFilters = Object.values(filters).some(Boolean);
+                return (
+                  <div className="space-y-3 lg:hidden">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={openFilterModal}
+                        className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-xs font-bold shadow-2xs transition-colors ${
+                          hasActiveFilters
+                            ? 'border-[#15548A] bg-[#15548A]/10 text-[#15548A] dark:border-[#38BDF8] dark:bg-[#258DB1]/20 dark:text-[#38BDF8]'
+                            : 'border-[#CBD5E1] bg-white text-[#202B36] hover:border-[#15548A] dark:border-[#475569] dark:bg-[#1F2937] dark:text-[#F3F4F6] dark:hover:border-[#38BDF8]'
+                        }`}
+                      >
+                        <SlidersHorizontal className="h-4 w-4 shrink-0" />
+                        <span>{t.stockHistory.filtersButton}</span>
+                        {activeFilterLabels.length > 0 && (
+                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#15548A] px-1.5 text-[10px] font-bold tabular-nums text-white dark:bg-[#258DB1]">
+                            {activeFilterLabels.length}
+                          </span>
+                        )}
+                      </button>
+
+                      {hasActiveFilters && (
+                        <button
+                          type="button"
+                          onClick={clearFilters}
+                          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#DC2626] bg-white px-3 text-xs font-semibold text-[#DC2626] shadow-2xs transition-colors hover:bg-[#DC2626]/12 dark:border-[#F87171] dark:bg-[#1F2937] dark:text-[#FB7185] dark:hover:bg-[#F87171]/16"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>{t.warehouseHistory.clearFilters}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {activeFilterLabels.length > 0 && (
+                      <div aria-live="polite" className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
+                          {t.warehouseHistory.activeFilters}
+                        </span>
+                        {activeFilterLabels.map((label) => (
+                          <span
+                            key={label}
+                            className="max-w-full break-words rounded-full border border-[#D7DEE7] bg-[#F7F8F7] px-2.5 py-1 text-[11px] font-medium text-[#475569] dark:border-[#374151] dark:bg-[#182334] dark:text-[#CBD5E1]"
+                          >
+                            {label}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Desktop Filters Panel (lg+) */}
+              <div className="hidden space-y-4 lg:block">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                     <span>{t.warehouseHistory.commodityFilter}</span>
@@ -782,7 +902,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
               {activeFilterLabels.length > 0 && (
                 <div
                   aria-live="polite"
-                  className="flex flex-wrap items-center gap-2"
+                  className="hidden flex-wrap items-center gap-2 lg:flex"
                 >
                   <span className="text-xs font-semibold text-[#64748B] dark:text-[#AAB5C2]">
                     {t.warehouseHistory.activeFilters}
@@ -799,9 +919,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
               )}
 
               {isLoadingHistory ? (
-                <p role="status" className="py-5 text-sm text-[#64748B] dark:text-[#AAB5C2]">
-                  {t.stockApprovals.stockHistoryLoading}
-                </p>
+                <WarehouseTransactionHistorySkeleton count={4} />
               ) : historyError ? (
                 <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-200">
                   {t.stockApprovals.stockHistoryError} {historyError}
@@ -960,6 +1078,195 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
           await refreshWarehouseAfterEdit();
         }}
       />
+
+      {/* Floating Filters Container for Medium & Small Screens (< lg) */}
+      {isFilterModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px] overscroll-contain lg:hidden"
+            onClick={closeFilterModal}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="warehouse-history-filters-modal-title"
+              onClick={(event) => event.stopPropagation()}
+              className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#475569] dark:bg-[#1F2937] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#38BDF8]/15"
+            >
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
+                <div className="min-w-0 space-y-1">
+                  <div className="h-1 w-7 rounded-full bg-[#F4B51B]" aria-hidden="true" />
+                  <h2
+                    id="warehouse-history-filters-modal-title"
+                    className="truncate text-sm font-extrabold tracking-tight text-[#202B36] dark:text-[#F3F4F6]"
+                  >
+                    {t.stockHistory.filtersModalTitle}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeFilterModal}
+                  aria-label={t.workspace.closeMenu}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:border-[#374151] dark:bg-[#182334] dark:text-[#AAB5C2] dark:hover:bg-[#374151] dark:hover:text-[#F3F4F6]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 pb-6 dashboard-scrollbar">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    <span>{t.warehouseHistory.commodityFilter}</span>
+                    <FloatingCombobox
+                      ariaLabel={t.warehouseHistory.commodityFilter}
+                      value={draftFilters.commodityId || ''}
+                      onSelectOption={(value) =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          commodityId: value || undefined,
+                        }))
+                      }
+                      options={commodityFilterOptions}
+                      triggerClassName="h-10 rounded-lg"
+                    />
+                  </div>
+
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {t.warehouseHistory.employeeFilter}
+                    <FloatingSelect
+                      ariaLabel={t.warehouseHistory.employeeFilter}
+                      value={draftFilters.employeeId || ''}
+                      onChange={(value) =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          employeeId: value || undefined,
+                        }))
+                      }
+                      options={employeeFilterOptions}
+                      triggerClassName="h-10 rounded-lg"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {t.stockApprovals.transactionTypeFilter}
+                    <FloatingSelect
+                      ariaLabel={t.stockApprovals.transactionTypeFilter}
+                      value={draftFilters.direction || ''}
+                      onChange={(value) =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          direction: (value as 'INWARD' | 'OUTWARD') || undefined,
+                        }))
+                      }
+                      options={movementFilterOptions}
+                      triggerClassName="h-10 rounded-lg"
+                    />
+                  </label>
+
+                  <div className="hidden sm:block" aria-hidden="true" />
+
+                  <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    <span>{t.warehouseHistory.fromDate}</span>
+                    <FloatingDatePicker
+                      ariaLabel={t.warehouseHistory.fromDate}
+                      value={draftFilters.fromDate || ''}
+                      max={draftFilters.toDate}
+                      onChange={(nextDate) =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          fromDate: nextDate || undefined,
+                        }))
+                      }
+                      triggerClassName="h-10 rounded-lg"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    <span>{t.warehouseHistory.toDate}</span>
+                    <FloatingDatePicker
+                      ariaLabel={t.warehouseHistory.toDate}
+                      value={draftFilters.toDate || ''}
+                      min={draftFilters.fromDate}
+                      onChange={(nextDate) =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          toDate: nextDate || undefined,
+                        }))
+                      }
+                      triggerClassName="h-10 rounded-lg"
+                    />
+                  </div>
+
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {t.warehouseHistory.supplierFilter}
+                    <input
+                      type="search"
+                      maxLength={100}
+                      value={draftFilters.supplier || ''}
+                      onChange={(event) =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          supplier: event.target.value || undefined,
+                        }))
+                      }
+                      className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    {t.warehouseHistory.customerFilter}
+                    <input
+                      type="search"
+                      maxLength={100}
+                      value={draftFilters.customer || ''}
+                      onChange={(event) =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          customer: event.target.value || undefined,
+                        }))
+                      }
+                      className="h-10 rounded-lg border border-[#D7DEE7] bg-white px-3 text-sm text-[#202B36] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6]"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-[#E5E9EF] px-4 py-3 dark:border-[#374151]">
+                {Object.values(draftFilters).some(Boolean) ? (
+                  <button
+                    type="button"
+                    onClick={() => setDraftFilters({})}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#DC2626] px-3 text-xs font-semibold text-[#DC2626] transition-colors hover:bg-[#DC2626]/12 dark:border-[#F87171] dark:text-[#FB7185] dark:hover:bg-[#F87171]/16"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>{t.warehouseHistory.clearFilters}</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={closeFilterModal}
+                    className="h-9 rounded-xl border border-[#E5E9EF] bg-white px-3.5 text-xs font-semibold text-[#202B36] transition-colors hover:bg-[#F7F8F7] dark:border-[#374151] dark:bg-[#182334] dark:text-[#F3F4F6] dark:hover:bg-[#1F2937]"
+                  >
+                    {t.warehouses.cancelButton}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={applyDraftFilters}
+                    className="h-9 rounded-xl bg-[#15548A] px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#10426e] dark:bg-[#258DB1] dark:hover:bg-[#1f7796]"
+                  >
+                    {t.stockHistory.applyFilters}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </WorkspaceLayout>
   );
 };
