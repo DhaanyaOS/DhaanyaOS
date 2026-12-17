@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Package,
   Plus,
@@ -425,42 +425,48 @@ export const CommoditiesPage: React.FC = () => {
               {commodities.map((commodity) => {
                 const isToggling = togglingId === commodity.id;
                 return (
-                  <div
+                  <article
                     key={commodity.id}
-                    className={`bg-white dark:bg-[#1F2937] border rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-4 transition-colors duration-200 ${
+                    className={`group bg-white dark:bg-[#1F2937] border rounded-2xl shadow-xs flex flex-col justify-between transition-[border-color,box-shadow] duration-200 hover:border-[#15548A]/45 hover:shadow-sm dark:hover:border-[#38BDF8]/45 ${
                       commodity.isActive
                         ? 'border-[#E5E9EF] dark:border-[#374151]'
                         : 'border-slate-200/80 dark:border-slate-700/70 opacity-85'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1.5 min-w-0">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                            commodity.isActive
-                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
+                    <Link
+                      to={`${ROUTES.OWNER.COMMODITIES}/${encodeURIComponent(commodity.id)}`}
+                      aria-label={`${t.commodities.viewDetails}: ${commodity.name}`}
+                      className="flex-1 p-5 pb-4 rounded-t-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#258DB1]"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1.5 min-w-0">
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              commodity.isActive ? 'bg-emerald-500' : 'bg-slate-400'
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                              commodity.isActive
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                             }`}
-                          />
-                          <span>
-                            {commodity.isActive
-                              ? t.commodities.statusActive
-                              : t.commodities.statusInactive}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                commodity.isActive ? 'bg-emerald-500' : 'bg-slate-400'
+                              }`}
+                            />
+                            <span>
+                              {commodity.isActive
+                                ? t.commodities.statusActive
+                                : t.commodities.statusInactive}
+                            </span>
                           </span>
-                        </span>
 
-                        <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] truncate pt-0.5">
-                          {commodity.name}
-                        </h3>
+                          <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] group-hover:text-[#15548A] dark:group-hover:text-[#38BDF8] transition-colors truncate pt-0.5">
+                            {commodity.name}
+                          </h3>
+                        </div>
                       </div>
-                    </div>
+                    </Link>
 
-                    <div className="pt-3 border-t border-[#E5E9EF] dark:border-[#374151] flex flex-wrap items-center justify-between gap-3">
+                    <div className="px-5 pb-5 pt-3 border-t border-[#E5E9EF] dark:border-[#374151] flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#AAB5C2]">
                         <Calendar className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
                         <span>
@@ -506,7 +512,7 @@ export const CommoditiesPage: React.FC = () => {
                         )}
                       </div>
                     </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>

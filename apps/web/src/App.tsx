@@ -10,7 +10,9 @@ import { OnboardingPage } from './features/onboarding/OnboardingPage';
 import { WarehousesPage } from './features/warehouses/WarehousesPage';
 import { OwnerWarehouseDetailsPage } from './features/warehouses/OwnerWarehouseDetailsPage';
 import { EmployeesPage } from './features/employees/EmployeesPage';
+import { OwnerEmployeeDetailsPage } from './features/employees/OwnerEmployeeDetailsPage';
 import { CommoditiesPage } from './features/commodities/CommoditiesPage';
+import { OwnerCommodityDetailsPage } from './features/commodities/OwnerCommodityDetailsPage';
 import { EmployeeLandingPage } from './features/employees/EmployeeLandingPage';
 import { EmployeeWarehousesPage } from './features/employees/EmployeeWarehousesPage';
 import { EmployeeWarehouseDashboardPage } from './features/employees/EmployeeWarehouseDashboardPage';
@@ -114,7 +116,15 @@ export const App: React.FC = () => {
                 element={<OwnerWarehouseDetailsPage />}
               />
               <Route path={ROUTES.OWNER.EMPLOYEES} element={<EmployeesPage />} />
+              <Route
+                path={ROUTES.OWNER.EMPLOYEE_DETAIL}
+                element={<OwnerEmployeeDetailsPage />}
+              />
               <Route path={ROUTES.OWNER.COMMODITIES} element={<CommoditiesPage />} />
+              <Route
+                path={ROUTES.OWNER.COMMODITY_DETAIL}
+                element={<OwnerCommodityDetailsPage />}
+              />
               <Route path={ROUTES.OWNER.STOCK_APPROVALS} element={<StockApprovalsPage />} />
               <Route path={ROUTES.OWNER.STOCK_HISTORY} element={<StockHistoryPage />} />
               <Route path={ROUTES.OWNER.STOCK_MOVEMENT} element={<OwnerStockMovementPage />} />

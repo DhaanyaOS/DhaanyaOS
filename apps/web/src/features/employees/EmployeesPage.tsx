@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Users,
   UserPlus,
@@ -418,78 +418,84 @@ export const EmployeesPage: React.FC = () => {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {employees.map((emp) => (
-                    <div
+                    <article
                       key={emp.membershipId}
-                      className="bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-4 transition-colors duration-200"
+                      className="group relative bg-white dark:bg-[#1F2937] border border-[#E5E9EF] dark:border-[#374151] rounded-2xl shadow-xs flex flex-col justify-between transition-[border-color,box-shadow] duration-200 hover:border-[#15548A]/45 hover:shadow-sm dark:hover:border-[#38BDF8]/45"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="space-y-1.5 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {emp.employeeCode && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
-                                <Hash className="w-3 h-3" />
-                                <span>{emp.employeeCode}</span>
+                      {canInviteEmployees && (
+                        <button
+                          type="button"
+                          onClick={() => openAssignDialog(emp)}
+                          className="absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] text-[#15548A] dark:text-[#38BDF8] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors shrink-0"
+                        >
+                          <WarehouseIcon className="w-3.5 h-3.5" />
+                          <span>{t.employees.assignWarehouseButton}</span>
+                        </button>
+                      )}
+
+                      <Link
+                        to={`${ROUTES.OWNER.EMPLOYEES}/${encodeURIComponent(emp.userId)}`}
+                        aria-label={`${t.employees.viewDetails}: ${emp.fullName}`}
+                        className="flex h-full flex-col justify-between gap-4 p-5 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#258DB1]"
+                      >
+                        <div className={canInviteEmployees ? 'pr-32 sm:pr-36' : ''}>
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {emp.employeeCode && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-mono font-bold text-[#15548A] dark:text-[#38BDF8]">
+                                  <Hash className="w-3 h-3" />
+                                  <span>{emp.employeeCode}</span>
+                                </span>
+                              )}
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                <span>{t.employees.statusActive}</span>
                               </span>
-                            )}
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                              <span>{t.employees.statusActive}</span>
+                            </div>
+
+                            <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] group-hover:text-[#15548A] dark:group-hover:text-[#38BDF8] transition-colors truncate pt-0.5">
+                              {emp.fullName}
+                            </h3>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2.5 pt-3 border-t border-[#E5E9EF] dark:border-[#374151] text-xs">
+                          <div className="flex items-center gap-2 text-[#64748B] dark:text-[#AAB5C2]">
+                            <Phone className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
+                            <span className="font-mono font-medium text-[#202B36] dark:text-[#F3F4F6]">
+                              {emp.phone || t.employees.noPhoneLabel}
                             </span>
                           </div>
 
-                          <h3 className="text-lg font-bold text-[#202B36] dark:text-[#F3F4F6] truncate pt-0.5">
-                            {emp.fullName}
-                          </h3>
-                        </div>
-
-                        {canInviteEmployees && (
-                          <button
-                            type="button"
-                            onClick={() => openAssignDialog(emp)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E5E9EF] dark:border-[#374151] bg-[#F7F8F7] dark:bg-[#182334] text-[#15548A] dark:text-[#38BDF8] hover:border-[#15548A] dark:hover:border-[#38BDF8] transition-colors shrink-0"
-                          >
-                            <WarehouseIcon className="w-3.5 h-3.5" />
-                            <span>{t.employees.assignWarehouseButton}</span>
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="space-y-2.5 pt-3 border-t border-[#E5E9EF] dark:border-[#374151] text-xs">
-                        <div className="flex items-center gap-2 text-[#64748B] dark:text-[#AAB5C2]">
-                          <Phone className="w-3.5 h-3.5 text-[#258DB1] shrink-0" />
-                          <span className="font-mono font-medium text-[#202B36] dark:text-[#F3F4F6]">
-                            {emp.phone || t.employees.noPhoneLabel}
-                          </span>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
-                            <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
-                            <span>{t.employees.assignedWarehousesLabel}</span>
-                          </span>
-                          {emp.warehouses.length > 0 ? (
-                            <div className="flex flex-wrap gap-1.5">
-                              {emp.warehouses.map((wh) => (
-                                <span
-                                  key={wh.id}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-semibold text-[#202B36] dark:text-[#F3F4F6]"
-                                >
-                                  <span>{wh.name}</span>
-                                  <span className="font-mono text-[#64748B] dark:text-[#AAB5C2]">
-                                    ({wh.warehouseCode})
+                          <div className="space-y-1.5">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#AAB5C2] flex items-center gap-1.5">
+                              <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#38BDF8]" />
+                              <span>{t.employees.assignedWarehousesLabel}</span>
+                            </span>
+                            {emp.warehouses.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {emp.warehouses.map((wh) => (
+                                  <span
+                                    key={wh.id}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F7F8F7] dark:bg-[#182334] border border-[#E5E9EF] dark:border-[#374151] text-[11px] font-semibold text-[#202B36] dark:text-[#F3F4F6]"
+                                  >
+                                    <span>{wh.name}</span>
+                                    <span className="font-mono text-[#64748B] dark:text-[#AAB5C2]">
+                                      ({wh.warehouseCode})
+                                    </span>
                                   </span>
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-amber-900 dark:text-amber-200 font-medium">
-                              <Clock className="w-3.5 h-3.5 text-[#F4B51B] shrink-0" />
-                              <span>{t.employees.warehouseAssignmentPending}</span>
-                            </div>
-                          )}
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-amber-900 dark:text-amber-200 font-medium">
+                                <Clock className="w-3.5 h-3.5 text-[#F4B51B] shrink-0" />
+                                <span>{t.employees.warehouseAssignmentPending}</span>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </div>
+                      </Link>
+                    </article>
                   ))}
                 </div>
               )}

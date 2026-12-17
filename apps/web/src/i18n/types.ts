@@ -273,6 +273,16 @@ export interface TranslationSchema {
     assignSaveButton: string;
     assignSaving: string;
     assignSuccess: string;
+    viewDetails: string;
+    backToEmployees: string;
+    historyDescription: string;
+    notFoundTitle: string;
+    notFoundDesc: string;
+    joinedOn: string;
+    paycheckButton: string;
+    paycheckTitle: string;
+    paycheckSubtitle: string;
+    paycheckComingSoon: string;
   };
   acceptInvitation: {
     title: string;
@@ -652,6 +662,11 @@ export interface TranslationSchema {
     deactivateConfirmButton: string;
     deactivating: string;
     retryButton: string;
+    viewDetails: string;
+    backToCommodities: string;
+    historyDescription: string;
+    notFoundTitle: string;
+    notFoundDesc: string;
   };
   onboarding: {
     welcome: string;
