@@ -28,6 +28,9 @@ import {
   getCurrentBusiness,
   getStockReportDetail,
   getStockReports,
+  peekCachedCurrentBusiness,
+  peekCachedStockReportDetail,
+  peekCachedStockReports,
   MovementSourceType,
   ReportFrequency,
   ReportScheduleInfo,
@@ -66,19 +69,26 @@ export const StockReportsPage: React.FC = () => {
   const historyCopy = t.warehouseHistory;
   const navigate = useNavigate();
 
-  const [business, setBusiness] = useState<BusinessData | null>(null);
-  const [pageLoading, setPageLoading] = useState(true);
+  const cachedBusinessRes = peekCachedCurrentBusiness();
+  const cachedBusiness =
+    cachedBusinessRes?.hasBusiness && cachedBusinessRes.business ? cachedBusinessRes.business : null;
+  const cachedInitialReports = peekCachedStockReports('DAILY', PAGE_SIZE, 0);
+
+  const [business, setBusiness] = useState<BusinessData | null>(cachedBusiness);
+  const [pageLoading, setPageLoading] = useState(!cachedBusiness);
   const [pageError, setPageError] = useState<string | null>(null);
 
   const [activeType, setActiveType] = useState<ReportFrequency>('DAILY');
   const [offset, setOffset] = useState(0);
 
-  const [reports, setReports] = useState<StockReportListItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [schedules, setSchedules] = useState<Record<ReportFrequency, ReportScheduleInfo> | null>(
-    null
+  const [reports, setReports] = useState<StockReportListItem[]>(
+    cachedInitialReports?.reports || []
   );
-  const [listLoading, setListLoading] = useState(true);
+  const [total, setTotal] = useState(cachedInitialReports?.pagination.total || 0);
+  const [schedules, setSchedules] = useState<Record<ReportFrequency, ReportScheduleInfo> | null>(
+    cachedInitialReports?.schedules || null
+  );
+  const [listLoading, setListLoading] = useState(!cachedInitialReports);
   const [listError, setListError] = useState<string | null>(null);
 
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
@@ -101,7 +111,9 @@ export const StockReportsPage: React.FC = () => {
   useEffect(() => {
     let mounted = true;
     async function loadWorkspace() {
-      setPageLoading(true);
+      if (!peekCachedCurrentBusiness()?.business) {
+        setPageLoading(true);
+      }
       setPageError(null);
       try {
         const result = await getCurrentBusiness();
@@ -133,7 +145,9 @@ export const StockReportsPage: React.FC = () => {
   const loadReportsList = useCallback(async () => {
     if (!business) return;
     const requestId = ++listRequestIdRef.current;
-    setListLoading(true);
+    if (!peekCachedStockReports(activeType, PAGE_SIZE, offset)) {
+      setListLoading(true);
+    }
     setListError(null);
     try {
       const page = await getStockReports(activeType, PAGE_SIZE, offset);
@@ -168,12 +182,19 @@ export const StockReportsPage: React.FC = () => {
   const handleSelectReport = useCallback(async (item: StockReportListItem) => {
     const requestId = ++detailRequestIdRef.current;
     const targetId = item.id || item.slug;
+    const lookupId = item.slug || item.id;
+    const cachedDetail = peekCachedStockReportDetail(lookupId);
     setSelectedReportId(targetId);
-    setDetailLoading(true);
+    if (cachedDetail) {
+      setReportDetail(cachedDetail);
+      setDetailLoading(false);
+    } else {
+      setDetailLoading(true);
+    }
     setDetailError(null);
     setExportError(null);
     try {
-      const detail = await getStockReportDetail(item.slug || item.id);
+      const detail = await getStockReportDetail(lookupId);
       if (detailRequestIdRef.current !== requestId) return;
       setReportDetail(detail);
     } catch (error) {

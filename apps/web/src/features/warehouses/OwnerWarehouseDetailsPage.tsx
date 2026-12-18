@@ -32,6 +32,10 @@ import {
   getWarehouseById,
   getWarehouseCommodities,
   getWarehouseStockDetail,
+  peekCachedCurrentBusiness,
+  peekCachedWarehouseById,
+  peekCachedWarehouseCommodities,
+  peekCachedWarehouseStockDetail,
 } from '../../lib/api';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
 import { EditWarehouseModal } from './EditWarehouseModal';
@@ -42,11 +46,22 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
   const isDark = theme === 'dark';
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [business, setBusiness] = useState<BusinessData | null>(null);
-  const [warehouse, setWarehouse] = useState<Warehouse | null>(null);
-  const [stockDetail, setStockDetail] = useState<WarehouseStockDetailResponse | null>(null);
-  const [assignedCommodities, setAssignedCommodities] = useState<WarehouseCommodity[]>([]);
-  const [isLoadingDetails, setIsLoadingDetails] = useState(true);
+
+  const cachedBusinessRes = peekCachedCurrentBusiness();
+  const cachedBusiness =
+    cachedBusinessRes?.hasBusiness && cachedBusinessRes.business ? cachedBusinessRes.business : null;
+  const cachedWh = warehouseId ? peekCachedWarehouseById(warehouseId)?.warehouse || null : null;
+  const cachedStock = warehouseId ? peekCachedWarehouseStockDetail(warehouseId) || null : null;
+  const cachedWhCommodities = warehouseId
+    ? peekCachedWarehouseCommodities(warehouseId)?.commodities || []
+    : [];
+
+  const [business, setBusiness] = useState<BusinessData | null>(cachedBusiness);
+  const [warehouse, setWarehouse] = useState<Warehouse | null>(cachedWh);
+  const [stockDetail, setStockDetail] = useState<WarehouseStockDetailResponse | null>(cachedStock);
+  const [assignedCommodities, setAssignedCommodities] =
+    useState<WarehouseCommodity[]>(cachedWhCommodities);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(!(cachedBusiness && cachedWh && cachedStock));
   const [pageError, setPageError] = useState<string | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editSuccessMessage, setEditSuccessMessage] = useState<string | null>(null);
@@ -62,7 +77,15 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
     }
 
     const loadDetails = async () => {
-      setIsLoadingDetails(true);
+      if (
+        !(
+          peekCachedCurrentBusiness()?.business &&
+          peekCachedWarehouseById(warehouseId) &&
+          peekCachedWarehouseStockDetail(warehouseId)
+        )
+      ) {
+        setIsLoadingDetails(true);
+      }
       setPageError(null);
       try {
         const businessResult = await getCurrentBusiness();

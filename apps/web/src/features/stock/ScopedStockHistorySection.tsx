@@ -26,6 +26,7 @@ import {
   exportUnifiedStockHistory,
   getStockSubmissionReviews,
   getUnifiedStockHistory,
+  peekCachedUnifiedStockHistory,
   restoreStockSubmission,
   StockSubmissionReviewHistory,
   StockTransactionReview,
@@ -139,15 +140,26 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
   const approvalsCopy = t.stockApprovals;
   const historyCopy = t.warehouseHistory;
 
-  const [actors, setActors] = useState<UnifiedStockHistoryActor[]>([]);
+  const initialScopeFilters = {
+    ...(lockedWarehouseId ? { warehouseId: lockedWarehouseId } : {}),
+    ...(lockedCommodityId ? { commodityId: lockedCommodityId } : {}),
+    ...(lockedActorUserId ? { actorUserId: lockedActorUserId } : {}),
+  };
+  const cachedInitialPage = peekCachedUnifiedStockHistory(initialScopeFilters, PAGE_SIZE, 0);
+
+  const [actors, setActors] = useState<UnifiedStockHistoryActor[]>(
+    cachedInitialPage?.actors || []
+  );
   const [filters, setFilters] = useState<UnifiedStockHistoryFilters>({});
   const [debouncedFilters, setDebouncedFilters] = useState<UnifiedStockHistoryFilters>({});
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [draftFilters, setDraftFilters] = useState<UnifiedStockHistoryFilters>({});
   const [offset, setOffset] = useState(0);
-  const [entries, setEntries] = useState<UnifiedStockHistoryEntry[]>([]);
-  const [total, setTotal] = useState(0);
-  const [entriesLoaded, setEntriesLoaded] = useState(false);
+  const [entries, setEntries] = useState<UnifiedStockHistoryEntry[]>(
+    cachedInitialPage?.entries || []
+  );
+  const [total, setTotal] = useState(cachedInitialPage?.pagination.total || 0);
+  const [entriesLoaded, setEntriesLoaded] = useState(Boolean(cachedInitialPage));
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
 
@@ -189,7 +201,20 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
     setReviewsError(null);
     setActionError(null);
     setActionSuccess(null);
-    setEntriesLoaded(false);
+    const scopeOnly = {
+      ...(lockedWarehouseId ? { warehouseId: lockedWarehouseId } : {}),
+      ...(lockedCommodityId ? { commodityId: lockedCommodityId } : {}),
+      ...(lockedActorUserId ? { actorUserId: lockedActorUserId } : {}),
+    };
+    const cachedNextScope = peekCachedUnifiedStockHistory(scopeOnly, PAGE_SIZE, 0);
+    if (cachedNextScope) {
+      setEntries(cachedNextScope.entries);
+      setActors(cachedNextScope.actors);
+      setTotal(cachedNextScope.pagination.total);
+      setEntriesLoaded(true);
+    } else {
+      setEntriesLoaded(false);
+    }
   }, [lockedWarehouseId, lockedCommodityId, lockedActorUserId]);
 
   useEffect(() => {
@@ -209,10 +234,12 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
 
   const loadHistory = useCallback(async () => {
     const requestId = ++historyRequestIdRef.current;
-    setListLoading(true);
+    const effectiveFilters = mergeScopeFilters(debouncedFilters);
+    if (!peekCachedUnifiedStockHistory(effectiveFilters, PAGE_SIZE, offset)) {
+      setListLoading(true);
+    }
     setListError(null);
     try {
-      const effectiveFilters = mergeScopeFilters(debouncedFilters);
       const page = await getUnifiedStockHistory(effectiveFilters, PAGE_SIZE, offset);
       if (historyRequestIdRef.current !== requestId) return;
       setEntries(page.entries);

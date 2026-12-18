@@ -19,6 +19,9 @@ import {
   getCurrentBusiness,
   getStockOverview,
   getWarehouses,
+  peekCachedCurrentBusiness,
+  peekCachedStockOverview,
+  peekCachedWarehouses,
   BusinessData,
   StockOverviewResponse,
   Warehouse,
@@ -32,11 +35,21 @@ export const AuthenticatedPlaceholder: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSummaryLoading, setIsSummaryLoading] = useState(true);
-  const [business, setBusiness] = useState<BusinessData | null>(null);
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [stockOverview, setStockOverview] = useState<StockOverviewResponse | null>(null);
+  const cachedBusinessRes = peekCachedCurrentBusiness();
+  const cachedBusiness =
+    cachedBusinessRes?.hasBusiness && cachedBusinessRes.business ? cachedBusinessRes.business : null;
+  const cachedWarehousesRes = peekCachedWarehouses();
+  const cachedOverview = peekCachedStockOverview();
+
+  const [isLoading, setIsLoading] = useState(!cachedBusiness);
+  const [isSummaryLoading, setIsSummaryLoading] = useState(
+    !(cachedBusiness && cachedWarehousesRes && cachedOverview)
+  );
+  const [business, setBusiness] = useState<BusinessData | null>(cachedBusiness);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(cachedWarehousesRes?.warehouses || []);
+  const [stockOverview, setStockOverview] = useState<StockOverviewResponse | null>(
+    cachedOverview || null
+  );
   const [showSetupNotice, setShowSetupNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warehouseSummaryError, setWarehouseSummaryError] = useState<string | null>(null);
@@ -44,12 +57,13 @@ export const AuthenticatedPlaceholder: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    setIsLoading(true);
-    setIsSummaryLoading(true);
-    setBusiness(null);
-    setWarehouses([]);
-    setStockOverview(null);
-    setShowSetupNotice(false);
+    const hasInitialBusiness = Boolean(peekCachedCurrentBusiness()?.business);
+    if (!hasInitialBusiness) {
+      setIsLoading(true);
+    }
+    if (!peekCachedWarehouses() || !peekCachedStockOverview()) {
+      setIsSummaryLoading(true);
+    }
     setError(null);
     setWarehouseSummaryError(null);
     setStockOverviewError(null);

@@ -28,6 +28,10 @@ import {
   getCurrentBusiness,
   getEmployees,
   getWarehouses,
+  peekCachedCommodities,
+  peekCachedCurrentBusiness,
+  peekCachedEmployees,
+  peekCachedWarehouses,
 } from '../../lib/api';
 
 export const OwnerEmployeeDetailsPage: React.FC = () => {
@@ -35,12 +39,23 @@ export const OwnerEmployeeDetailsPage: React.FC = () => {
   const { t, language } = useTranslation();
   const navigate = useNavigate();
 
-  const [business, setBusiness] = useState<BusinessData | null>(null);
-  const [employee, setEmployee] = useState<ActiveEmployee | null>(null);
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [commodities, setCommodities] = useState<BusinessCommodity[]>([]);
+  const cachedBusinessRes = peekCachedCurrentBusiness();
+  const cachedBusiness =
+    cachedBusinessRes?.hasBusiness && cachedBusinessRes.business ? cachedBusinessRes.business : null;
+  const cachedEmployee = employeeId
+    ? peekCachedEmployees()?.employees.find(
+        (item) => item.userId === employeeId || item.membershipId === employeeId
+      ) || null
+    : null;
+  const cachedWarehouses = peekCachedWarehouses()?.warehouses || [];
+  const cachedCommodities = peekCachedCommodities('')?.commodities || [];
+
+  const [business, setBusiness] = useState<BusinessData | null>(cachedBusiness);
+  const [employee, setEmployee] = useState<ActiveEmployee | null>(cachedEmployee);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(cachedWarehouses);
+  const [commodities, setCommodities] = useState<BusinessCommodity[]>(cachedCommodities);
   const [isPaycheckModalOpen, setIsPaycheckModalOpen] = useState(false);
-  const [isLoadingDetails, setIsLoadingDetails] = useState(true);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(!(cachedBusiness && cachedEmployee));
   const [pageError, setPageError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -52,7 +67,15 @@ export const OwnerEmployeeDetailsPage: React.FC = () => {
     }
 
     const loadDetails = async () => {
-      setIsLoadingDetails(true);
+      const hasCached = Boolean(
+        peekCachedCurrentBusiness()?.business &&
+          peekCachedEmployees()?.employees.some(
+            (item) => item.userId === employeeId || item.membershipId === employeeId
+          )
+      );
+      if (!hasCached) {
+        setIsLoadingDetails(true);
+      }
       setPageError(null);
       try {
         const businessResult = await getCurrentBusiness();

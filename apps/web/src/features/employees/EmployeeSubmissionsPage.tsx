@@ -29,6 +29,9 @@ import {
   getStockSubmission,
   getStockSubmissionReviews,
   getWarehouses,
+  peekCachedCommodities,
+  peekCachedMyStockSubmissions,
+  peekCachedWarehouses,
   StockSubmissionDetail,
   StockSubmissionReviewHistory,
   StockSubmissionStatusFilter,
@@ -126,18 +129,32 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   const navigate = useNavigate();
   const { business, isAccessLoading, accessError, retryAccess } = useEmployeeAccess();
 
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [commodities, setCommodities] = useState<BusinessCommodity[]>([]);
+  const cachedWh = peekCachedWarehouses();
+  const cachedComm = peekCachedCommodities();
+  const cachedInitialSubmissions = peekCachedMyStockSubmissions({
+    status: 'ALL',
+    limit: PAGE_SIZE,
+    offset: 0,
+  });
+
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(
+    (cachedWh?.warehouses || []).filter((w) => (w.status || '').toUpperCase() === 'ACTIVE')
+  );
+  const [commodities, setCommodities] = useState<BusinessCommodity[]>(
+    cachedComm?.commodities || []
+  );
   const [metaError, setMetaError] = useState<string | null>(null);
 
   const [warehouseFilter, setWarehouseFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState<TransactionTypeFilter>('ALL');
   const [statusFilter, setStatusFilter] = useState<StockSubmissionStatusFilter>('ALL');
 
-  const [submissions, setSubmissions] = useState<StockTransactionSubmission[]>([]);
-  const [total, setTotal] = useState(0);
-  const [offset, setOffset] = useState(0);
-  const [submissionsLoaded, setSubmissionsLoaded] = useState(false);
+  const [submissions, setSubmissions] = useState<StockTransactionSubmission[]>(
+    cachedInitialSubmissions?.submissions || []
+  );
+  const [total, setTotal] = useState(cachedInitialSubmissions?.pagination.total || 0);
+  const [offset, setOffset] = useState(cachedInitialSubmissions?.submissions.length || 0);
+  const [submissionsLoaded, setSubmissionsLoaded] = useState(Boolean(cachedInitialSubmissions));
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
 
@@ -173,17 +190,20 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   }, [business, loadMetadata]);
 
   const loadSubmissions = useCallback(
-    async (nextOffset: number, append: boolean) => {
-      setListLoading(true);
+    async (nextOffset: number, append: boolean, forceRefresh = false) => {
+      const queryFilters = {
+        status: statusFilter,
+        warehouseId: warehouseFilter === 'ALL' ? undefined : warehouseFilter,
+        transactionType: typeFilter === 'ALL' ? undefined : typeFilter,
+        limit: PAGE_SIZE,
+        offset: nextOffset,
+      };
+      if (append || forceRefresh || !peekCachedMyStockSubmissions(queryFilters)) {
+        setListLoading(true);
+      }
       setListError(null);
       try {
-        const page = await getMyStockSubmissions({
-          status: statusFilter,
-          warehouseId: warehouseFilter === 'ALL' ? undefined : warehouseFilter,
-          transactionType: typeFilter === 'ALL' ? undefined : typeFilter,
-          limit: PAGE_SIZE,
-          offset: nextOffset,
-        });
+        const page = await getMyStockSubmissions(queryFilters, { forceRefresh });
         setSubmissions((current) =>
           append ? [...current, ...page.submissions] : page.submissions
         );

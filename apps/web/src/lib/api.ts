@@ -1,5 +1,6 @@
 import { supabase, isInvalidAuthSessionError, clearLocalAuthSession } from './supabase';
 import { reportBackendStatus } from './backendStatus';
+import { fetchWithSwrCache, invalidateQueryTags, peekQueryCache } from './queryCache';
 
 export type BusinessType = 'DAL_MILL' | 'TRADING' | 'BOTH';
 export type BusinessLanguage = 'en' | 'hi' | 'mr';
@@ -242,21 +243,50 @@ export async function fetchWithAuth(endpoint: string, options: RequestInit = {})
   return res;
 }
 
+const BUSINESS_CACHE_KEY = 'business:current';
+const WAREHOUSES_CACHE_KEY = 'warehouses:list';
+const EMPLOYEES_CACHE_KEY = 'employees:list';
+const LANGUAGE_PREF_CACHE_KEY = 'preferences:language';
+
+const BUSINESS_STALE_MS = 120_000;
+const ENTITY_STALE_MS = 60_000;
+const STOCK_STALE_MS = 20_000;
+const SUBMISSIONS_STALE_MS = 15_000;
+const REPORTS_STALE_MS = 30_000;
+
+export function peekCachedCurrentBusiness(): BusinessStatusResponse | undefined {
+  return peekQueryCache<BusinessStatusResponse>(BUSINESS_CACHE_KEY);
+}
+
 /**
  * Fetch the authenticated user's current business profile
  */
-export async function getCurrentBusiness(): Promise<BusinessStatusResponse> {
-  const res = await fetchWithAuth('/api/businesses/current', {
-    method: 'GET',
-  });
+export async function getCurrentBusiness(options?: {
+  forceRefresh?: boolean;
+}): Promise<BusinessStatusResponse> {
+  return fetchWithSwrCache(
+    BUSINESS_CACHE_KEY,
+    async () => {
+      const res = await fetchWithAuth('/api/businesses/current', {
+        method: 'GET',
+      });
 
-  if (!res.ok) {
-    const errorJson = await res.json().catch(() => ({}));
-    throw new Error(errorJson?.error?.message || `Failed to fetch business status: HTTP ${res.status}`);
-  }
+      if (!res.ok) {
+        const errorJson = await res.json().catch(() => ({}));
+        throw new Error(
+          errorJson?.error?.message || `Failed to fetch business status: HTTP ${res.status}`
+        );
+      }
 
-  const json = await res.json();
-  return json.data;
+      const json = await res.json();
+      return json.data as BusinessStatusResponse;
+    },
+    {
+      tags: ['business'],
+      staleTimeMs: BUSINESS_STALE_MS,
+      forceRefresh: options?.forceRefresh,
+    }
+  );
 }
 
 /**
@@ -278,55 +308,89 @@ export async function createBusiness(payload: {
     throw new Error(json?.error?.message || `Failed to create business: HTTP ${res.status}`);
   }
 
+  invalidateQueryTags('business', 'warehouses', 'employees', 'commodities', 'stock:overview');
   const businessId = json?.data?.businessId || json?.businessId;
   return { businessId };
+}
+
+export function peekCachedWarehouses(): { warehouses: Warehouse[]; role?: string } | undefined {
+  return peekQueryCache<{ warehouses: Warehouse[]; role?: string }>(WAREHOUSES_CACHE_KEY);
 }
 
 /**
  * Fetch all warehouses for the authenticated user's active business
  */
-export async function getWarehouses(): Promise<{ warehouses: Warehouse[]; role?: string }> {
-  const res = await fetchWithAuth('/api/warehouses', {
-    method: 'GET',
-  });
+export async function getWarehouses(options?: {
+  forceRefresh?: boolean;
+}): Promise<{ warehouses: Warehouse[]; role?: string }> {
+  return fetchWithSwrCache(
+    WAREHOUSES_CACHE_KEY,
+    async () => {
+      const res = await fetchWithAuth('/api/warehouses', {
+        method: 'GET',
+      });
 
-  const json = await res.json().catch(() => ({}));
+      const json = await res.json().catch(() => ({}));
 
-  if (!res.ok) {
-    throw new Error(json?.error?.message || `Failed to load warehouses: HTTP ${res.status}`);
-  }
+      if (!res.ok) {
+        throw new Error(json?.error?.message || `Failed to load warehouses: HTTP ${res.status}`);
+      }
 
-  return {
-    warehouses: json?.data?.warehouses || [],
-    role: json?.data?.role,
-  };
+      return {
+        warehouses: json?.data?.warehouses || [],
+        role: json?.data?.role,
+      };
+    },
+    {
+      tags: ['warehouses'],
+      staleTimeMs: ENTITY_STALE_MS,
+      forceRefresh: options?.forceRefresh,
+    }
+  );
+}
+
+export function peekCachedWarehouseById(
+  warehouseId: string
+): { warehouse: Warehouse; role?: string } | undefined {
+  return peekQueryCache<{ warehouse: Warehouse; role?: string }>(`warehouses:detail:${warehouseId}`);
 }
 
 /**
  * Fetch a single warehouse by ID (for employees, backend enforces active warehouse assignment)
  */
 export async function getWarehouseById(
-  warehouseId: string
+  warehouseId: string,
+  options?: { forceRefresh?: boolean }
 ): Promise<{ warehouse: Warehouse; role?: string }> {
-  const res = await fetchWithAuth(`/api/warehouses/${encodeURIComponent(warehouseId)}`, {
-    method: 'GET',
-  });
+  return fetchWithSwrCache(
+    `warehouses:detail:${warehouseId}`,
+    async () => {
+      const res = await fetchWithAuth(`/api/warehouses/${encodeURIComponent(warehouseId)}`, {
+        method: 'GET',
+      });
 
-  const json = await res.json().catch(() => ({}));
+      const json = await res.json().catch(() => ({}));
 
-  if (!res.ok) {
-    const err = new Error(
-      json?.error?.message || `Failed to load warehouse: HTTP ${res.status}`
-    ) as Error & { code?: string; status?: number };
-    err.code = json?.error?.code;
-    err.status = res.status;
-    throw err;
-  }
+      if (!res.ok) {
+        const err = new Error(
+          json?.error?.message || `Failed to load warehouse: HTTP ${res.status}`
+        ) as Error & { code?: string; status?: number };
+        err.code = json?.error?.code;
+        err.status = res.status;
+        throw err;
+      }
 
-  return {
-    warehouse: json?.data?.warehouse,
-    role: json?.data?.role,
-  };
+      return {
+        warehouse: json?.data?.warehouse,
+        role: json?.data?.role,
+      };
+    },
+    {
+      tags: ['warehouses'],
+      staleTimeMs: ENTITY_STALE_MS,
+      forceRefresh: options?.forceRefresh,
+    }
+  );
 }
 
 /**
@@ -350,6 +414,7 @@ export async function createWarehouse(payload: WarehousePayload): Promise<Wareho
     throw err;
   }
 
+  invalidateQueryTags('warehouses', 'stock:overview', 'stock:reports');
   return json?.data?.warehouse;
 }
 
@@ -374,6 +439,7 @@ export async function updateWarehouse(id: string, payload: WarehousePayload): Pr
     throw err;
   }
 
+  invalidateQueryTags('warehouses', 'stock:overview', 'stock:reports');
   return json?.data?.warehouse;
 }
 
@@ -381,17 +447,26 @@ export async function updateWarehouse(id: string, payload: WarehousePayload): Pr
  * Fetch the authenticated user's explicit preferred_language from user_profiles
  */
 export async function getUserLanguagePreference(): Promise<BusinessLanguage | null> {
-  const res = await fetchWithAuth('/api/auth/preferences', {
-    method: 'GET',
-  });
+  return fetchWithSwrCache(
+    LANGUAGE_PREF_CACHE_KEY,
+    async () => {
+      const res = await fetchWithAuth('/api/auth/preferences', {
+        method: 'GET',
+      });
 
-  if (!res.ok) {
-    return null;
-  }
+      if (!res.ok) {
+        return null;
+      }
 
-  const json = await res.json().catch(() => ({}));
-  const lang = json?.data?.preferredLanguage;
-  return lang === 'en' || lang === 'hi' || lang === 'mr' ? lang : null;
+      const json = await res.json().catch(() => ({}));
+      const lang = json?.data?.preferredLanguage;
+      return lang === 'en' || lang === 'hi' || lang === 'mr' ? lang : null;
+    },
+    {
+      tags: ['preferences'],
+      staleTimeMs: 300_000,
+    }
+  );
 }
 
 /**
@@ -407,6 +482,8 @@ export async function saveUserLanguagePreference(preferredLanguage: BusinessLang
     const json = await res.json().catch(() => ({}));
     throw new Error(json?.error?.message || `Failed to save language preference: HTTP ${res.status}`);
   }
+
+  invalidateQueryTags('preferences');
 }
 
 /**
@@ -434,6 +511,7 @@ export async function createEmployeeInvitation(
     throw err;
   }
 
+  invalidateQueryTags('employees');
   return json.data;
 }
 
@@ -486,25 +564,41 @@ export async function acceptEmployeeInvitation(
   return json.data;
 }
 
+export function peekCachedEmployees(): EmployeesListResponse | undefined {
+  return peekQueryCache<EmployeesListResponse>(EMPLOYEES_CACHE_KEY);
+}
+
 /**
  * Fetch active EMPLOYEE memberships and pending invitations for the current business (OWNER/ADMIN only)
  */
-export async function getEmployees(): Promise<EmployeesListResponse> {
-  const res = await fetchWithAuth('/api/employees', {
-    method: 'GET',
-  });
+export async function getEmployees(options?: {
+  forceRefresh?: boolean;
+}): Promise<EmployeesListResponse> {
+  return fetchWithSwrCache(
+    EMPLOYEES_CACHE_KEY,
+    async () => {
+      const res = await fetchWithAuth('/api/employees', {
+        method: 'GET',
+      });
 
-  const json = await res.json().catch(() => ({}));
+      const json = await res.json().catch(() => ({}));
 
-  if (!res.ok) {
-    throw new Error(json?.error?.message || `Failed to load employees: HTTP ${res.status}`);
-  }
+      if (!res.ok) {
+        throw new Error(json?.error?.message || `Failed to load employees: HTTP ${res.status}`);
+      }
 
-  return {
-    employees: json?.data?.employees || [],
-    pendingInvitations: json?.data?.pendingInvitations || [],
-    role: json?.data?.role,
-  };
+      return {
+        employees: json?.data?.employees || [],
+        pendingInvitations: json?.data?.pendingInvitations || [],
+        role: json?.data?.role,
+      };
+    },
+    {
+      tags: ['employees'],
+      staleTimeMs: ENTITY_STALE_MS,
+      forceRefresh: options?.forceRefresh,
+    }
+  );
 }
 
 /**
@@ -533,16 +627,14 @@ export async function updateEmployeeWarehouses(
     throw err;
   }
 
+  invalidateQueryTags('employees', 'warehouses', 'stock:overview');
   return json.data;
 }
 
-/**
- * Fetch business-wide commodity catalogue (with optional name search and activeOnly filter)
- */
-export async function getCommodities(
+function buildCommoditiesQueryString(
   search?: string,
   options?: { activeOnly?: boolean }
-): Promise<{ commodities: BusinessCommodity[]; role?: string }> {
+): string {
   const params = new URLSearchParams();
   const trimmed = search?.trim() || '';
   if (trimmed) {
@@ -551,50 +643,99 @@ export async function getCommodities(
   if (options?.activeOnly) {
     params.set('activeOnly', 'true');
   }
-  const qs = params.toString();
+  return params.toString();
+}
+
+export function peekCachedCommodities(
+  search?: string,
+  options?: { activeOnly?: boolean }
+): { commodities: BusinessCommodity[]; role?: string } | undefined {
+  const qs = buildCommoditiesQueryString(search, options);
+  return peekQueryCache<{ commodities: BusinessCommodity[]; role?: string }>(
+    `commodities:list:${qs}`
+  );
+}
+
+/**
+ * Fetch business-wide commodity catalogue (with optional name search and activeOnly filter)
+ */
+export async function getCommodities(
+  search?: string,
+  options?: { activeOnly?: boolean; forceRefresh?: boolean }
+): Promise<{ commodities: BusinessCommodity[]; role?: string }> {
+  const qs = buildCommoditiesQueryString(search, options);
   const query = qs ? `?${qs}` : '';
-  const res = await fetchWithAuth(`/api/commodities${query}`, {
-    method: 'GET',
-  });
+  return fetchWithSwrCache(
+    `commodities:list:${qs}`,
+    async () => {
+      const res = await fetchWithAuth(`/api/commodities${query}`, {
+        method: 'GET',
+      });
 
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(json?.error?.message || `Failed to load commodities: HTTP ${res.status}`);
-  }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error?.message || `Failed to load commodities: HTTP ${res.status}`);
+      }
 
-  return {
-    commodities: json?.data?.commodities || [],
-    role: json?.data?.role,
-  };
+      return {
+        commodities: json?.data?.commodities || [],
+        role: json?.data?.role,
+      };
+    },
+    {
+      tags: ['commodities'],
+      staleTimeMs: ENTITY_STALE_MS,
+      forceRefresh: options?.forceRefresh,
+    }
+  );
+}
+
+export function peekCachedWarehouseCommodities(
+  warehouseId: string
+): { warehouseId: string; commodities: WarehouseCommodity[] } | undefined {
+  return peekQueryCache<{ warehouseId: string; commodities: WarehouseCommodity[] }>(
+    `warehouses:commodities:${warehouseId}`
+  );
 }
 
 /**
  * Fetch commodities assigned to a specific warehouse
  */
 export async function getWarehouseCommodities(
-  warehouseId: string
+  warehouseId: string,
+  options?: { forceRefresh?: boolean }
 ): Promise<{ warehouseId: string; commodities: WarehouseCommodity[] }> {
-  const res = await fetchWithAuth(
-    `/api/warehouses/${encodeURIComponent(warehouseId)}/commodities`,
+  return fetchWithSwrCache(
+    `warehouses:commodities:${warehouseId}`,
+    async () => {
+      const res = await fetchWithAuth(
+        `/api/warehouses/${encodeURIComponent(warehouseId)}/commodities`,
+        {
+          method: 'GET',
+        }
+      );
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(
+          json?.error?.message || `Failed to load warehouse commodities: HTTP ${res.status}`
+        ) as Error & { code?: string; status?: number };
+        err.code = json?.error?.code;
+        err.status = res.status;
+        throw err;
+      }
+
+      return {
+        warehouseId: json?.data?.warehouseId || warehouseId,
+        commodities: json?.data?.commodities || [],
+      };
+    },
     {
-      method: 'GET',
+      tags: ['warehouses', 'commodities'],
+      staleTimeMs: ENTITY_STALE_MS,
+      forceRefresh: options?.forceRefresh,
     }
   );
-
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(
-      json?.error?.message || `Failed to load warehouse commodities: HTTP ${res.status}`
-    ) as Error & { code?: string; status?: number };
-    err.code = json?.error?.code;
-    err.status = res.status;
-    throw err;
-  }
-
-  return {
-    warehouseId: json?.data?.warehouseId || warehouseId,
-    commodities: json?.data?.commodities || [],
-  };
 }
 
 /**
@@ -626,6 +767,7 @@ export async function assignWarehouseCommodities(
     throw err;
   }
 
+  invalidateQueryTags('warehouses', 'commodities', 'stock:overview');
   return {
     warehouseId: json?.data?.warehouseId || warehouseId,
     addedCommodityIds: json?.data?.addedCommodityIds || [],
@@ -659,6 +801,7 @@ export async function removeWarehouseCommodity(
     throw err;
   }
 
+  invalidateQueryTags('warehouses', 'commodities', 'stock:overview');
   return {
     warehouseId: json?.data?.warehouseId || warehouseId,
     commodityId: json?.data?.commodityId || commodityId,
@@ -684,6 +827,7 @@ export async function createCommodity(name: string): Promise<BusinessCommodity> 
     throw err;
   }
 
+  invalidateQueryTags('commodities', 'warehouses', 'stock:overview');
   return json?.data?.commodity;
 }
 
@@ -709,6 +853,7 @@ export async function updateCommodity(
     throw err;
   }
 
+  invalidateQueryTags('commodities', 'warehouses', 'stock:overview');
   return json?.data?.commodity;
 }
 
@@ -916,40 +1061,106 @@ function stockSubmissionQuery(filters: StockSubmissionListFilters = {}): string 
   return query ? `?${query}` : '';
 }
 
+export function peekCachedStockSubmissions(
+  filters: StockSubmissionListFilters = {}
+): StockSubmissionPage | undefined {
+  return peekQueryCache<StockSubmissionPage>(`stock:submissions:all:${stockSubmissionQuery(filters)}`);
+}
+
 /** List the active business's submissions (OWNER/ADMIN only). */
 export async function getStockSubmissions(
-  filters: StockSubmissionListFilters = {}
+  filters: StockSubmissionListFilters = {},
+  options?: { forceRefresh?: boolean }
 ): Promise<StockSubmissionPage> {
-  const res = await fetchWithAuth(`/api/stock-submissions${stockSubmissionQuery(filters)}`, {
-    method: 'GET',
-  });
-  return readStockSubmissionResponse(res, 'Failed to load stock submissions');
+  const query = stockSubmissionQuery(filters);
+  return fetchWithSwrCache(
+    `stock:submissions:all:${query}`,
+    async () => {
+      const res = await fetchWithAuth(`/api/stock-submissions${query}`, {
+        method: 'GET',
+      });
+      return readStockSubmissionResponse<StockSubmissionPage>(
+        res,
+        'Failed to load stock submissions'
+      );
+    },
+    {
+      tags: ['stock:submissions'],
+      staleTimeMs: SUBMISSIONS_STALE_MS,
+      forceRefresh: options?.forceRefresh,
+    }
+  );
+}
+
+export function peekCachedMyStockSubmissions(
+  filters: StockSubmissionListFilters = {}
+): StockSubmissionPage | undefined {
+  return peekQueryCache<StockSubmissionPage>(`stock:submissions:mine:${stockSubmissionQuery(filters)}`);
 }
 
 /** List only the authenticated employee's own submissions. */
 export async function getMyStockSubmissions(
-  filters: StockSubmissionListFilters = {}
+  filters: StockSubmissionListFilters = {},
+  options?: { forceRefresh?: boolean }
 ): Promise<StockSubmissionPage> {
-  const res = await fetchWithAuth(`/api/stock-submissions/mine${stockSubmissionQuery(filters)}`, {
-    method: 'GET',
-  });
-  return readStockSubmissionResponse(res, 'Failed to load your stock submissions');
+  const query = stockSubmissionQuery(filters);
+  return fetchWithSwrCache(
+    `stock:submissions:mine:${query}`,
+    async () => {
+      const res = await fetchWithAuth(`/api/stock-submissions/mine${query}`, {
+        method: 'GET',
+      });
+      return readStockSubmissionResponse<StockSubmissionPage>(
+        res,
+        'Failed to load your stock submissions'
+      );
+    },
+    {
+      tags: ['stock:submissions'],
+      staleTimeMs: SUBMISSIONS_STALE_MS,
+      forceRefresh: options?.forceRefresh,
+    }
+  );
 }
 
 /** Fetch a submission header and its ordered item rows. */
 export async function getStockSubmission(id: string): Promise<StockSubmissionDetail> {
-  const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}`, {
-    method: 'GET',
-  });
-  return readStockSubmissionResponse(res, 'Failed to load stock submission');
+  return fetchWithSwrCache(
+    `stock:submission:${id}`,
+    async () => {
+      const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}`, {
+        method: 'GET',
+      });
+      return readStockSubmissionResponse<StockSubmissionDetail>(
+        res,
+        'Failed to load stock submission'
+      );
+    },
+    {
+      tags: ['stock:submissions'],
+      staleTimeMs: SUBMISSIONS_STALE_MS,
+    }
+  );
 }
 
 /** Fetch append-only review history for a visible submission. */
 export async function getStockSubmissionReviews(id: string): Promise<StockSubmissionReviewHistory> {
-  const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}/reviews`, {
-    method: 'GET',
-  });
-  return readStockSubmissionResponse(res, 'Failed to load stock review history');
+  return fetchWithSwrCache(
+    `stock:submission-reviews:${id}`,
+    async () => {
+      const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}/reviews`, {
+        method: 'GET',
+      });
+      return readStockSubmissionResponse<StockSubmissionReviewHistory>(
+        res,
+        'Failed to load stock review history'
+      );
+    },
+    {
+      tags: ['stock:submissions'],
+      staleTimeMs: SUBMISSIONS_STALE_MS,
+    }
+  );
 }
 
 /** Approve a pending stock submission (OWNER/ADMIN only). */
@@ -965,7 +1176,18 @@ export async function approveStockSubmission(
     method: 'POST',
     body: JSON.stringify({ priceOverrides }),
   });
-  return readStockSubmissionResponse(res, 'Failed to approve stock submission');
+  const data = await readStockSubmissionResponse<StockSubmissionReviewResult>(
+    res,
+    'Failed to approve stock submission'
+  );
+  invalidateQueryTags(
+    'stock:submissions',
+    'stock:history',
+    'stock:overview',
+    'warehouses',
+    'stock:reports'
+  );
+  return data;
 }
 
 /** Reject a pending stock submission with a required reason (OWNER/ADMIN only). */
@@ -977,7 +1199,12 @@ export async function rejectStockSubmission(
     method: 'POST',
     body: JSON.stringify({ reason }),
   });
-  return readStockSubmissionResponse(res, 'Failed to reject stock submission');
+  const data = await readStockSubmissionResponse<StockSubmissionReviewResult>(
+    res,
+    'Failed to reject stock submission'
+  );
+  invalidateQueryTags('stock:submissions', 'stock:history');
+  return data;
 }
 
 /** Restore a rejected stock submission to pending approval (OWNER/ADMIN only). */
@@ -985,7 +1212,12 @@ export async function restoreStockSubmission(id: string): Promise<StockSubmissio
   const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}/restore`, {
     method: 'POST',
   });
-  return readStockSubmissionResponse(res, 'Failed to restore stock submission');
+  const data = await readStockSubmissionResponse<StockSubmissionReviewResult>(
+    res,
+    'Failed to restore stock submission'
+  );
+  invalidateQueryTags('stock:submissions', 'stock:history');
+  return data;
 }
 
 /** Post stock immediately as an authenticated OWNER/ADMIN. */
@@ -996,7 +1228,17 @@ export async function postDirectStockTransaction(
     method: 'POST',
     body: JSON.stringify(payload),
   });
-  return readStockSubmissionResponse(res, 'Failed to post stock transaction');
+  const data = await readStockSubmissionResponse<DirectStockTransactionResult>(
+    res,
+    'Failed to post stock transaction'
+  );
+  invalidateQueryTags(
+    'stock:history',
+    'stock:overview',
+    'warehouses',
+    'stock:reports'
+  );
+  return data;
 }
 
 async function callEmployeeSubmissionRpc<T>(
@@ -1010,6 +1252,7 @@ async function callEmployeeSubmissionRpc<T>(
     err.code = error.code;
     throw err;
   }
+  invalidateQueryTags('stock:submissions', 'stock:history', 'stock:overview');
   return data as T;
 }
 
@@ -1273,34 +1516,87 @@ export async function getOwnerStockTransactions(
   offset = 0
 ): Promise<OwnerStockTransactionPage> {
   const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  const res = await fetchWithAuth(`/api/stock/transactions?${params.toString()}`, {
-    method: 'GET',
-  });
-  return readStockSubmissionResponse(res, 'Failed to load stock transactions');
+  return fetchWithSwrCache(
+    `stock:transactions:${params.toString()}`,
+    async () => {
+      const res = await fetchWithAuth(`/api/stock/transactions?${params.toString()}`, {
+        method: 'GET',
+      });
+      return readStockSubmissionResponse<OwnerStockTransactionPage>(
+        res,
+        'Failed to load stock transactions'
+      );
+    },
+    {
+      tags: ['stock:history'],
+      staleTimeMs: STOCK_STALE_MS,
+    }
+  );
+}
+
+export function peekCachedStockOverview(
+  options: { includeInactive?: boolean } = {}
+): StockOverviewResponse | undefined {
+  return peekQueryCache<StockOverviewResponse>(
+    `stock:overview:${options.includeInactive ? '1' : '0'}`
+  );
 }
 
 /** Fetch aggregated stock overview across accessible warehouses. */
 export async function getStockOverview(
-  options: { includeInactive?: boolean } = {}
+  options: { includeInactive?: boolean; forceRefresh?: boolean } = {}
 ): Promise<StockOverviewResponse> {
   const query = options.includeInactive ? '?includeInactive=true' : '';
-  const res = await fetchWithAuth(`/api/stock/overview${query}`, {
-    method: 'GET',
-  });
-  return readStockSubmissionResponse(res, 'Failed to load stock overview');
+  return fetchWithSwrCache(
+    `stock:overview:${options.includeInactive ? '1' : '0'}`,
+    async () => {
+      const res = await fetchWithAuth(`/api/stock/overview${query}`, {
+        method: 'GET',
+      });
+      return readStockSubmissionResponse<StockOverviewResponse>(
+        res,
+        'Failed to load stock overview'
+      );
+    },
+    {
+      tags: ['stock:overview'],
+      staleTimeMs: STOCK_STALE_MS,
+      forceRefresh: options.forceRefresh,
+    }
+  );
+}
+
+export function peekCachedWarehouseStockDetail(
+  warehouseId: string
+): WarehouseStockDetailResponse | undefined {
+  return peekQueryCache<WarehouseStockDetailResponse>(`stock:warehouse-detail:${warehouseId}`);
 }
 
 /** Fetch live commodity balances and recent movements for a single warehouse. */
 export async function getWarehouseStockDetail(
-  warehouseId: string
+  warehouseId: string,
+  options?: { forceRefresh?: boolean }
 ): Promise<WarehouseStockDetailResponse> {
-  const res = await fetchWithAuth(
-    `/api/stock/warehouses/${encodeURIComponent(warehouseId)}`,
+  return fetchWithSwrCache(
+    `stock:warehouse-detail:${warehouseId}`,
+    async () => {
+      const res = await fetchWithAuth(
+        `/api/stock/warehouses/${encodeURIComponent(warehouseId)}`,
+        {
+          method: 'GET',
+        }
+      );
+      return readStockSubmissionResponse<WarehouseStockDetailResponse>(
+        res,
+        'Failed to load warehouse stock details'
+      );
+    },
     {
-      method: 'GET',
+      tags: ['stock:overview', 'warehouses'],
+      staleTimeMs: STOCK_STALE_MS,
+      forceRefresh: options?.forceRefresh,
     }
   );
-  return readStockSubmissionResponse(res, 'Failed to load warehouse stock details');
 }
 
 /** Fetch a transaction-paginated warehouse history page using combined server-side filters. */
@@ -1313,26 +1609,48 @@ export async function getWarehouseStockHistory(
   for (const [key, value] of Object.entries(filters)) {
     if (value) params.set(key, value);
   }
-  const res = await fetchWithAuth(
-    `/api/stock/warehouses/${encodeURIComponent(warehouseId)}/history?${params.toString()}`,
-    { method: 'GET' }
+  const qs = params.toString();
+  return fetchWithSwrCache(
+    `stock:wh-history:${warehouseId}:${qs}`,
+    async () => {
+      const res = await fetchWithAuth(
+        `/api/stock/warehouses/${encodeURIComponent(warehouseId)}/history?${qs}`,
+        { method: 'GET' }
+      );
+      return readStockSubmissionResponse<WarehouseHistoryPage>(
+        res,
+        'Failed to load warehouse transaction history'
+      );
+    },
+    {
+      tags: ['stock:history'],
+      staleTimeMs: STOCK_STALE_MS,
+    }
   );
-  return readStockSubmissionResponse(res, 'Failed to load warehouse transaction history');
 }
 
 /** Fetch historical transaction actors for the warehouse employee/creator filter. */
 export async function getWarehouseHistoryActors(
   warehouseId: string
 ): Promise<WarehouseHistoryActor[]> {
-  const res = await fetchWithAuth(
-    `/api/stock/warehouses/${encodeURIComponent(warehouseId)}/history/employees`,
-    { method: 'GET' }
+  return fetchWithSwrCache(
+    `stock:wh-actors:${warehouseId}`,
+    async () => {
+      const res = await fetchWithAuth(
+        `/api/stock/warehouses/${encodeURIComponent(warehouseId)}/history/employees`,
+        { method: 'GET' }
+      );
+      const data = await readStockSubmissionResponse<{ employees: WarehouseHistoryActor[] }>(
+        res,
+        'Failed to load warehouse history employees'
+      );
+      return data.employees;
+    },
+    {
+      tags: ['warehouses', 'employees'],
+      staleTimeMs: ENTITY_STALE_MS,
+    }
   );
-  const data = await readStockSubmissionResponse<{ employees: WarehouseHistoryActor[] }>(
-    res,
-    'Failed to load warehouse history employees'
-  );
-  return data.employees;
 }
 
 /** Export every transaction matching the same server-side filters, independent of UI pagination. */
@@ -1445,20 +1763,54 @@ export interface UnifiedStockHistoryPage {
   pagination: { limit: number; offset: number; total: number };
 }
 
+function buildUnifiedHistoryQueryString(
+  filters: UnifiedStockHistoryFilters = {},
+  limit = 10,
+  offset = 0
+): string {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const sortedEntries = Object.entries(filters).sort(([a], [b]) => a.localeCompare(b));
+  for (const [key, value] of sortedEntries) {
+    if (value) params.set(key, value);
+  }
+  return params.toString();
+}
+
+export function peekCachedUnifiedStockHistory(
+  filters: UnifiedStockHistoryFilters = {},
+  limit = 10,
+  offset = 0
+): UnifiedStockHistoryPage | undefined {
+  return peekQueryCache<UnifiedStockHistoryPage>(
+    `stock:unified-history:${buildUnifiedHistoryQueryString(filters, limit, offset)}`
+  );
+}
+
 /** Fetch unified business-wide stock entry history (direct owner/admin entries + employee submissions). */
 export async function getUnifiedStockHistory(
   filters: UnifiedStockHistoryFilters = {},
   limit = 10,
-  offset = 0
+  offset = 0,
+  options?: { forceRefresh?: boolean }
 ): Promise<UnifiedStockHistoryPage> {
-  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  for (const [key, value] of Object.entries(filters)) {
-    if (value) params.set(key, value);
-  }
-  const res = await fetchWithAuth(`/api/stock/history?${params.toString()}`, {
-    method: 'GET',
-  });
-  return readStockSubmissionResponse(res, 'Failed to load stock history');
+  const qs = buildUnifiedHistoryQueryString(filters, limit, offset);
+  return fetchWithSwrCache(
+    `stock:unified-history:${qs}`,
+    async () => {
+      const res = await fetchWithAuth(`/api/stock/history?${qs}`, {
+        method: 'GET',
+      });
+      return readStockSubmissionResponse<UnifiedStockHistoryPage>(
+        res,
+        'Failed to load stock history'
+      );
+    },
+    {
+      tags: ['stock:history'],
+      staleTimeMs: STOCK_STALE_MS,
+      forceRefresh: options?.forceRefresh,
+    }
+  );
 }
 
 /** Export all matching business-wide stock history entries to Excel (.xlsx) or PDF (.pdf). */
@@ -1626,31 +1978,69 @@ export interface StockReportsPageResponse {
   };
 }
 
-export async function getStockReports(
+export function peekCachedStockReports(
   type: ReportFrequency,
   limit = 10,
   offset = 0
+): StockReportsPageResponse | undefined {
+  return peekQueryCache<StockReportsPageResponse>(`stock:reports:${type}:${limit}:${offset}`);
+}
+
+export async function getStockReports(
+  type: ReportFrequency,
+  limit = 10,
+  offset = 0,
+  options?: { forceRefresh?: boolean }
 ): Promise<StockReportsPageResponse> {
   const params = new URLSearchParams({
     type,
     limit: String(limit),
     offset: String(offset),
   });
-  const res = await fetchWithAuth(`/api/stock/reports?${params.toString()}`);
-  const json = await res.json();
-  if (!res.ok || !json.success) {
-    throw new Error(json?.error?.message || `Failed to load stock reports: HTTP ${res.status}`);
-  }
-  return json.data as StockReportsPageResponse;
+  return fetchWithSwrCache(
+    `stock:reports:${type}:${limit}:${offset}`,
+    async () => {
+      const res = await fetchWithAuth(`/api/stock/reports?${params.toString()}`);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json?.error?.message || `Failed to load stock reports: HTTP ${res.status}`);
+      }
+      return json.data as StockReportsPageResponse;
+    },
+    {
+      tags: ['stock:reports'],
+      staleTimeMs: REPORTS_STALE_MS,
+      forceRefresh: options?.forceRefresh,
+    }
+  );
 }
 
-export async function getStockReportDetail(reportId: string): Promise<StockReportDetail> {
-  const res = await fetchWithAuth(`/api/stock/reports/${encodeURIComponent(reportId)}`);
-  const json = await res.json();
-  if (!res.ok || !json.success) {
-    throw new Error(json?.error?.message || `Failed to load stock report details: HTTP ${res.status}`);
-  }
-  return json.data.report as StockReportDetail;
+export function peekCachedStockReportDetail(reportId: string): StockReportDetail | undefined {
+  return peekQueryCache<StockReportDetail>(`stock:report-detail:${reportId}`);
+}
+
+export async function getStockReportDetail(
+  reportId: string,
+  options?: { forceRefresh?: boolean }
+): Promise<StockReportDetail> {
+  return fetchWithSwrCache(
+    `stock:report-detail:${reportId}`,
+    async () => {
+      const res = await fetchWithAuth(`/api/stock/reports/${encodeURIComponent(reportId)}`);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(
+          json?.error?.message || `Failed to load stock report details: HTTP ${res.status}`
+        );
+      }
+      return json.data.report as StockReportDetail;
+    },
+    {
+      tags: ['stock:reports'],
+      staleTimeMs: ENTITY_STALE_MS,
+      forceRefresh: options?.forceRefresh,
+    }
+  );
 }
 
 export async function generateStockReport(
@@ -1665,6 +2055,7 @@ export async function generateStockReport(
   if (!res.ok || !json.success) {
     throw new Error(json?.error?.message || `Failed to generate stock report: HTTP ${res.status}`);
   }
+  invalidateQueryTags('stock:reports');
   return (json.data.report as StockReportDetail | null) || null;
 }
 

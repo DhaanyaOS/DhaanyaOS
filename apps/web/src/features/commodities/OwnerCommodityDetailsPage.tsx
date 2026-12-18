@@ -24,6 +24,10 @@ import {
   getCurrentBusiness,
   getStockOverview,
   getWarehouses,
+  peekCachedCommodities,
+  peekCachedCurrentBusiness,
+  peekCachedStockOverview,
+  peekCachedWarehouses,
 } from '../../lib/api';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
 
@@ -34,11 +38,25 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
   const { t, language } = useTranslation();
   const navigate = useNavigate();
 
-  const [business, setBusiness] = useState<BusinessData | null>(null);
-  const [commodity, setCommodity] = useState<BusinessCommodity | null>(null);
-  const [commodityStock, setCommodityStock] = useState<CommodityStockSummary | null>(null);
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [isLoadingDetails, setIsLoadingDetails] = useState(true);
+  const cachedBusinessRes = peekCachedCurrentBusiness();
+  const cachedBusiness =
+    cachedBusinessRes?.hasBusiness && cachedBusinessRes.business ? cachedBusinessRes.business : null;
+  const cachedCommodity = commodityId
+    ? peekCachedCommodities('')?.commodities.find((item) => item.id === commodityId) || null
+    : null;
+  const cachedOverview = peekCachedStockOverview();
+  const cachedCommodityStock =
+    commodityId && cachedOverview
+      ? cachedOverview.commoditySummary.find((c) => c.commodityId === commodityId) || null
+      : null;
+  const cachedWarehouses = peekCachedWarehouses()?.warehouses || [];
+
+  const [business, setBusiness] = useState<BusinessData | null>(cachedBusiness);
+  const [commodity, setCommodity] = useState<BusinessCommodity | null>(cachedCommodity);
+  const [commodityStock, setCommodityStock] =
+    useState<CommodityStockSummary | null>(cachedCommodityStock);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(cachedWarehouses);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(!(cachedBusiness && cachedCommodity));
   const [pageError, setPageError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,7 +68,13 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
     }
 
     const loadDetails = async () => {
-      setIsLoadingDetails(true);
+      const hasCached = Boolean(
+        peekCachedCurrentBusiness()?.business &&
+          peekCachedCommodities('')?.commodities.some((item) => item.id === commodityId)
+      );
+      if (!hasCached) {
+        setIsLoadingDetails(true);
+      }
       setPageError(null);
       try {
         const businessResult = await getCurrentBusiness();

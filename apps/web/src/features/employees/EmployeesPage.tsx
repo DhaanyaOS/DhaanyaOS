@@ -34,6 +34,8 @@ import {
   getWarehouses,
   createEmployeeInvitation,
   updateEmployeeWarehouses,
+  peekCachedCurrentBusiness,
+  peekCachedEmployees,
   BusinessData,
   EmployeeInvitationResult,
   ActiveEmployee,
@@ -55,11 +57,20 @@ export const EmployeesPage: React.FC = () => {
   const { t, language } = useTranslation();
   const navigate = useNavigate();
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [business, setBusiness] = useState<BusinessData | null>(null);
-  const [userRole, setUserRole] = useState<string>('OWNER');
-  const [employees, setEmployees] = useState<ActiveEmployee[]>([]);
-  const [pendingInvitations, setPendingInvitations] = useState<PendingInvitation[]>([]);
+  const cachedBusinessRes = peekCachedCurrentBusiness();
+  const cachedBusiness =
+    cachedBusinessRes?.hasBusiness && cachedBusinessRes.business ? cachedBusinessRes.business : null;
+  const cachedEmployeesRes = peekCachedEmployees();
+
+  const [isLoading, setIsLoading] = useState(!(cachedBusiness && cachedEmployeesRes));
+  const [business, setBusiness] = useState<BusinessData | null>(cachedBusiness);
+  const [userRole, setUserRole] = useState<string>(cachedBusiness?.role || 'OWNER');
+  const [employees, setEmployees] = useState<ActiveEmployee[]>(
+    cachedEmployeesRes?.employees || []
+  );
+  const [pendingInvitations, setPendingInvitations] = useState<PendingInvitation[]>(
+    cachedEmployeesRes?.pendingInvitations || []
+  );
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Invite dialog state

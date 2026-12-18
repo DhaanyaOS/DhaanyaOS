@@ -7,6 +7,7 @@ import {
   clearLocalAuthSession,
   onSessionInvalidated,
 } from '../lib/supabase';
+import { setQueryCacheUser } from '../lib/queryCache';
 
 interface AuthContextType {
   user: User | null;
@@ -28,6 +29,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+
+  useEffect(() => {
+    setQueryCacheUser(user?.id);
+  }, [user?.id]);
 
   useEffect(() => {
     let isMounted = true;

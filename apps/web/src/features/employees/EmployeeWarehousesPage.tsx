@@ -16,7 +16,11 @@ import { PageHeader } from '../../components/PageHeader';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { WarehouseCardsSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
-import { getStockOverview, WarehouseStockSummary } from '../../lib/api';
+import {
+  getStockOverview,
+  peekCachedStockOverview,
+  WarehouseStockSummary,
+} from '../../lib/api';
 import { useEmployeeAccess } from './useEmployeeWorkspace';
 
 export const EmployeeWarehousesPage: React.FC = () => {
@@ -24,28 +28,36 @@ export const EmployeeWarehousesPage: React.FC = () => {
   const portal = t.employeePortal;
   const { business, isAccessLoading, accessError, retryAccess } = useEmployeeAccess();
 
-  const [warehouses, setWarehouses] = useState<WarehouseStockSummary[]>([]);
-  const [hasLoadedData, setHasLoadedData] = useState(false);
+  const cachedOverview = peekCachedStockOverview();
+  const [warehouses, setWarehouses] = useState<WarehouseStockSummary[]>(
+    cachedOverview?.warehouseSummary || []
+  );
+  const [hasLoadedData, setHasLoadedData] = useState(Boolean(cachedOverview));
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
 
-  const loadWarehouses = useCallback(async () => {
-    setIsLoadingData(true);
-    setDataError(null);
-    try {
-      const overview = await getStockOverview();
-      setWarehouses(overview.warehouseSummary || []);
-    } catch (err) {
-      setDataError(err instanceof Error ? err.message : t.auth.genericError);
-    } finally {
-      setIsLoadingData(false);
-      setHasLoadedData(true);
-    }
-  }, [t.auth.genericError]);
+  const loadWarehouses = useCallback(
+    async (forceRefresh = false) => {
+      if (forceRefresh || !peekCachedStockOverview()) {
+        setIsLoadingData(true);
+      }
+      setDataError(null);
+      try {
+        const overview = await getStockOverview({ forceRefresh });
+        setWarehouses(overview.warehouseSummary || []);
+      } catch (err) {
+        setDataError(err instanceof Error ? err.message : t.auth.genericError);
+      } finally {
+        setIsLoadingData(false);
+        setHasLoadedData(true);
+      }
+    },
+    [t.auth.genericError]
+  );
 
   useEffect(() => {
     if (!business) return;
-    void loadWarehouses();
+    void loadWarehouses(false);
   }, [business, loadWarehouses]);
 
   const isLoading = isAccessLoading || (!hasLoadedData && !dataError && !accessError);
@@ -71,7 +83,7 @@ export const EmployeeWarehousesPage: React.FC = () => {
       !combinedError ? (
         <button
           type="button"
-          onClick={() => void loadWarehouses()}
+          onClick={() => void loadWarehouses(true)}
           disabled={isLoadingData || isAccessLoading}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] text-xs font-semibold text-[#202B36] dark:text-[#ECEEF2] hover:border-[#15548A] dark:hover:border-[#525B6B] transition-colors disabled:opacity-50"
         >

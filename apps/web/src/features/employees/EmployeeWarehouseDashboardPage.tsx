@@ -25,6 +25,7 @@ import { useTranslation } from '../../i18n/LanguageContext';
 import { getStockLevelColors } from '../../lib/colorPalette';
 import {
   getWarehouseStockDetail,
+  peekCachedWarehouseStockDetail,
   WarehouseStockDetailResponse,
 } from '../../lib/api';
 import { formatStockTonnes, useEmployeeAccess } from './useEmployeeWorkspace';
@@ -37,32 +38,40 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
   const portal = t.employeePortal;
   const { business, isAccessLoading, accessError } = useEmployeeAccess();
 
-  const [detail, setDetail] = useState<WarehouseStockDetailResponse | null>(null);
+  const cachedDetail = warehouseId ? peekCachedWarehouseStockDetail(warehouseId) || null : null;
+  const [detail, setDetail] = useState<WarehouseStockDetailResponse | null>(cachedDetail);
   const [isLoadingStock, setIsLoadingStock] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadWarehouseStock = useCallback(async () => {
-    if (!warehouseId) {
-      setError(t.employeeWarehouse.accessDeniedDesc);
-      return;
-    }
+  const loadWarehouseStock = useCallback(
+    async (forceRefresh = false) => {
+      if (!warehouseId) {
+        setError(t.employeeWarehouse.accessDeniedDesc);
+        return;
+      }
 
-    setIsLoadingStock(true);
-    setError(null);
-    try {
-      const data = await getWarehouseStockDetail(warehouseId);
-      setDetail(data);
-    } catch (err) {
-      setDetail(null);
-      setError(err instanceof Error ? err.message : t.employeeWarehouse.accessDeniedDesc);
-    } finally {
-      setIsLoadingStock(false);
-    }
-  }, [t.employeeWarehouse.accessDeniedDesc, warehouseId]);
+      if (forceRefresh || !peekCachedWarehouseStockDetail(warehouseId)) {
+        setIsLoadingStock(true);
+      }
+      setError(null);
+      try {
+        const data = await getWarehouseStockDetail(warehouseId, { forceRefresh });
+        setDetail(data);
+      } catch (err) {
+        if (forceRefresh || !peekCachedWarehouseStockDetail(warehouseId)) {
+          setDetail(null);
+          setError(err instanceof Error ? err.message : t.employeeWarehouse.accessDeniedDesc);
+        }
+      } finally {
+        setIsLoadingStock(false);
+      }
+    },
+    [t.employeeWarehouse.accessDeniedDesc, warehouseId]
+  );
 
   useEffect(() => {
     if (!business) return;
-    void loadWarehouseStock();
+    void loadWarehouseStock(false);
   }, [business, loadWarehouseStock]);
 
   const isLoading = isAccessLoading || (!detail && !error && !accessError);

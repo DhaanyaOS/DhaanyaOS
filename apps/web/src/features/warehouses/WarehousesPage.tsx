@@ -41,6 +41,9 @@ import {
   getCommodities,
   createCommodity,
   assignWarehouseCommodities,
+  peekCachedCurrentBusiness,
+  peekCachedStockOverview,
+  peekCachedWarehouses,
   BusinessData,
   Warehouse,
   BusinessCommodity,
@@ -75,14 +78,24 @@ export const WarehousesPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [isStockOverviewLoading, setIsStockOverviewLoading] = useState(true);
+  const cachedBusinessRes = peekCachedCurrentBusiness();
+  const cachedBusiness =
+    cachedBusinessRes?.hasBusiness && cachedBusinessRes.business ? cachedBusinessRes.business : null;
+  const cachedWarehousesRes = peekCachedWarehouses();
+  const cachedStockOverview = peekCachedStockOverview({ includeInactive: true });
+
+  const [isLoading, setIsLoading] = useState(!(cachedBusiness && cachedWarehousesRes));
+  const [isStockOverviewLoading, setIsStockOverviewLoading] = useState(!cachedStockOverview);
   const loadRequestIdRef = useRef(0);
-  const [business, setBusiness] = useState<BusinessData | null>(null);
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [stockOverview, setStockOverview] = useState<StockOverviewResponse | null>(null);
+  const [business, setBusiness] = useState<BusinessData | null>(cachedBusiness);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(cachedWarehousesRes?.warehouses || []);
+  const [stockOverview, setStockOverview] = useState<StockOverviewResponse | null>(
+    cachedStockOverview || null
+  );
   const [stockOverviewError, setStockOverviewError] = useState<string | null>(null);
-  const [userRole, setUserRole] = useState<string>('OWNER');
+  const [userRole, setUserRole] = useState<string>(
+    cachedWarehousesRes?.role || cachedBusiness?.role || 'OWNER'
+  );
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Create form & floating Edit modal state
@@ -129,7 +142,9 @@ export const WarehousesPage: React.FC = () => {
       }
 
       setUserRole(role);
-      setIsStockOverviewLoading(true);
+      if (!peekCachedStockOverview({ includeInactive: true })) {
+        setIsStockOverviewLoading(true);
+      }
       setStockOverviewError(null);
 
       // Priority Stage 1: render warehouse cards as soon as getWarehouses resolves

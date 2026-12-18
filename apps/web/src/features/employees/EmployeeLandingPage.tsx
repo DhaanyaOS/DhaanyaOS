@@ -22,7 +22,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { EmployeeDashboardSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
-import { getStockOverview, StockOverviewResponse } from '../../lib/api';
+import { getStockOverview, peekCachedStockOverview, StockOverviewResponse } from '../../lib/api';
 import { formatStockTonnes, useEmployeeAccess } from './useEmployeeWorkspace';
 
 export const EmployeeLandingPage: React.FC = () => {
@@ -30,26 +30,32 @@ export const EmployeeLandingPage: React.FC = () => {
   const portal = t.employeePortal;
   const { user, business, isAccessLoading, accessError, retryAccess } = useEmployeeAccess();
 
-  const [overview, setOverview] = useState<StockOverviewResponse | null>(null);
+  const cachedOverview = peekCachedStockOverview() || null;
+  const [overview, setOverview] = useState<StockOverviewResponse | null>(cachedOverview);
   const [isLoadingStock, setIsLoadingStock] = useState(false);
   const [stockError, setStockError] = useState<string | null>(null);
 
-  const loadOverview = useCallback(async () => {
-    setIsLoadingStock(true);
-    setStockError(null);
-    try {
-      const data = await getStockOverview();
-      setOverview(data);
-    } catch (err) {
-      setStockError(err instanceof Error ? err.message : t.auth.genericError);
-    } finally {
-      setIsLoadingStock(false);
-    }
-  }, [t.auth.genericError]);
+  const loadOverview = useCallback(
+    async (forceRefresh = false) => {
+      if (forceRefresh || !peekCachedStockOverview()) {
+        setIsLoadingStock(true);
+      }
+      setStockError(null);
+      try {
+        const data = await getStockOverview({ forceRefresh });
+        setOverview(data);
+      } catch (err) {
+        setStockError(err instanceof Error ? err.message : t.auth.genericError);
+      } finally {
+        setIsLoadingStock(false);
+      }
+    },
+    [t.auth.genericError]
+  );
 
   useEffect(() => {
     if (!business) return;
-    void loadOverview();
+    void loadOverview(false);
   }, [business, loadOverview]);
 
   const fullName = user?.user_metadata?.full_name || user?.email || '';
@@ -70,7 +76,7 @@ export const EmployeeLandingPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={() => void loadOverview()}
+            onClick={() => void loadOverview(true)}
             disabled={isLoadingStock || isAccessLoading}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] text-xs font-semibold text-[#202B36] dark:text-[#ECEEF2] hover:border-[#15548A] dark:hover:border-[#525B6B] transition-colors disabled:opacity-50"
           >

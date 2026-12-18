@@ -29,6 +29,11 @@ import {
   getStockSubmissionReviews,
   getStockSubmissions,
   getWarehouses,
+  peekCachedCommodities,
+  peekCachedCurrentBusiness,
+  peekCachedEmployees,
+  peekCachedStockSubmissions,
+  peekCachedWarehouses,
   rejectStockSubmission,
   BusinessData,
   EmployeesListResponse,
@@ -158,19 +163,37 @@ export const StockApprovalsPage: React.FC = () => {
   const copy = t.stockApprovals;
   const navigate = useNavigate();
 
-  const [business, setBusiness] = useState<BusinessData | null>(null);
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [commodities, setCommodities] = useState<BusinessCommodity[]>([]);
-  const [employees, setEmployees] = useState<EmployeesListResponse['employees']>([]);
-  const [pageLoading, setPageLoading] = useState(true);
+  const cachedBusinessRes = peekCachedCurrentBusiness();
+  const cachedBusiness =
+    cachedBusinessRes?.hasBusiness && cachedBusinessRes.business ? cachedBusinessRes.business : null;
+  const cachedWarehousesRes = peekCachedWarehouses();
+  const cachedCommoditiesRes = peekCachedCommodities();
+  const cachedEmployeesRes = peekCachedEmployees();
+  const cachedInitialPage = peekCachedStockSubmissions({
+    status: 'PENDING_APPROVAL',
+    limit: PAGE_SIZE,
+    offset: 0,
+  });
+
+  const [business, setBusiness] = useState<BusinessData | null>(cachedBusiness);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(cachedWarehousesRes?.warehouses || []);
+  const [commodities, setCommodities] = useState<BusinessCommodity[]>(
+    cachedCommoditiesRes?.commodities || []
+  );
+  const [employees, setEmployees] = useState<EmployeesListResponse['employees']>(
+    cachedEmployeesRes?.employees || []
+  );
+  const [pageLoading, setPageLoading] = useState(!cachedBusiness);
   const [pageError, setPageError] = useState<string | null>(null);
 
   const [warehouseFilter, setWarehouseFilter] = useState('ALL');
   const [transactionTypeFilter, setTransactionTypeFilter] = useState<TransactionTypeFilter>('ALL');
-  const [submissions, setSubmissions] = useState<StockTransactionSubmission[]>([]);
-  const [pageOffset, setPageOffset] = useState(0);
-  const [total, setTotal] = useState(0);
-  const [submissionsLoaded, setSubmissionsLoaded] = useState(false);
+  const [submissions, setSubmissions] = useState<StockTransactionSubmission[]>(
+    cachedInitialPage?.submissions || []
+  );
+  const [pageOffset, setPageOffset] = useState(cachedInitialPage?.submissions.length || 0);
+  const [total, setTotal] = useState(cachedInitialPage?.pagination.total || 0);
+  const [submissionsLoaded, setSubmissionsLoaded] = useState(Boolean(cachedInitialPage));
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -191,7 +214,9 @@ export const StockApprovalsPage: React.FC = () => {
   useEffect(() => {
     let mounted = true;
     async function loadWorkspace() {
-      setPageLoading(true);
+      if (!peekCachedCurrentBusiness()?.business) {
+        setPageLoading(true);
+      }
       setPageError(null);
       try {
         const result = await getCurrentBusiness();
@@ -231,16 +256,19 @@ export const StockApprovalsPage: React.FC = () => {
   }, [copy.workspaceLoadError, navigate]);
 
   const loadSubmissions = useCallback(async (offset: number, append: boolean) => {
-    setListLoading(true);
+    const queryFilters = {
+      status: 'PENDING_APPROVAL' as const,
+      warehouseId: warehouseFilter === 'ALL' ? undefined : warehouseFilter,
+      transactionType: transactionTypeFilter === 'ALL' ? undefined : transactionTypeFilter,
+      limit: PAGE_SIZE,
+      offset,
+    };
+    if (append || !peekCachedStockSubmissions(queryFilters)) {
+      setListLoading(true);
+    }
     setListError(null);
     try {
-      const page = await getStockSubmissions({
-        status: 'PENDING_APPROVAL',
-        warehouseId: warehouseFilter === 'ALL' ? undefined : warehouseFilter,
-        transactionType: transactionTypeFilter === 'ALL' ? undefined : transactionTypeFilter,
-        limit: PAGE_SIZE,
-        offset,
-      });
+      const page = await getStockSubmissions(queryFilters);
       setSubmissions((current) => append ? [...current, ...page.submissions] : page.submissions);
       setTotal(page.pagination.total);
       setPageOffset(offset + page.submissions.length);

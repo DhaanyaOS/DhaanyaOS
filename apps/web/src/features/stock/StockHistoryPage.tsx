@@ -36,6 +36,10 @@ import {
   getStockSubmissionReviews,
   getUnifiedStockHistory,
   getWarehouses,
+  peekCachedCommodities,
+  peekCachedCurrentBusiness,
+  peekCachedUnifiedStockHistory,
+  peekCachedWarehouses,
   restoreStockSubmission,
   StockSubmissionReviewHistory,
   StockTransactionReview,
@@ -131,11 +135,22 @@ export const StockHistoryPage: React.FC = () => {
   const historyCopy = t.warehouseHistory;
   const navigate = useNavigate();
 
-  const [business, setBusiness] = useState<BusinessData | null>(null);
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [commodities, setCommodities] = useState<BusinessCommodity[]>([]);
-  const [actors, setActors] = useState<UnifiedStockHistoryActor[]>([]);
-  const [pageLoading, setPageLoading] = useState(true);
+  const cachedBusinessRes = peekCachedCurrentBusiness();
+  const cachedBusiness =
+    cachedBusinessRes?.hasBusiness && cachedBusinessRes.business ? cachedBusinessRes.business : null;
+  const cachedWarehousesRes = peekCachedWarehouses();
+  const cachedCommoditiesRes = peekCachedCommodities();
+  const cachedInitialHistory = peekCachedUnifiedStockHistory({}, PAGE_SIZE, 0);
+
+  const [business, setBusiness] = useState<BusinessData | null>(cachedBusiness);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(cachedWarehousesRes?.warehouses || []);
+  const [commodities, setCommodities] = useState<BusinessCommodity[]>(
+    cachedCommoditiesRes?.commodities || []
+  );
+  const [actors, setActors] = useState<UnifiedStockHistoryActor[]>(
+    cachedInitialHistory?.actors || []
+  );
+  const [pageLoading, setPageLoading] = useState(!cachedBusiness);
   const [pageError, setPageError] = useState<string | null>(null);
 
   const [filters, setFilters] = useState<UnifiedStockHistoryFilters>({});
@@ -143,9 +158,11 @@ export const StockHistoryPage: React.FC = () => {
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [draftFilters, setDraftFilters] = useState<UnifiedStockHistoryFilters>({});
   const [offset, setOffset] = useState(0);
-  const [entries, setEntries] = useState<UnifiedStockHistoryEntry[]>([]);
-  const [total, setTotal] = useState(0);
-  const [entriesLoaded, setEntriesLoaded] = useState(false);
+  const [entries, setEntries] = useState<UnifiedStockHistoryEntry[]>(
+    cachedInitialHistory?.entries || []
+  );
+  const [total, setTotal] = useState(cachedInitialHistory?.pagination.total || 0);
+  const [entriesLoaded, setEntriesLoaded] = useState(Boolean(cachedInitialHistory));
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
 
@@ -169,7 +186,9 @@ export const StockHistoryPage: React.FC = () => {
   useEffect(() => {
     let mounted = true;
     async function loadWorkspace() {
-      setPageLoading(true);
+      if (!peekCachedCurrentBusiness()?.business) {
+        setPageLoading(true);
+      }
       setPageError(null);
       try {
         const result = await getCurrentBusiness();
@@ -224,7 +243,9 @@ export const StockHistoryPage: React.FC = () => {
   const loadHistory = useCallback(async () => {
     if (!business) return;
     const requestId = ++historyRequestIdRef.current;
-    setListLoading(true);
+    if (!peekCachedUnifiedStockHistory(debouncedFilters, PAGE_SIZE, offset)) {
+      setListLoading(true);
+    }
     setListError(null);
     try {
       const page = await getUnifiedStockHistory(debouncedFilters, PAGE_SIZE, offset);

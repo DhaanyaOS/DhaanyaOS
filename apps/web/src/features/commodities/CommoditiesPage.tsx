@@ -26,6 +26,8 @@ import {
   getCommodities,
   createCommodity,
   updateCommodity,
+  peekCachedCommodities,
+  peekCachedCurrentBusiness,
   BusinessData,
   BusinessCommodity,
 } from '../../lib/api';
@@ -35,11 +37,22 @@ export const CommoditiesPage: React.FC = () => {
   const { t, language } = useTranslation();
   const navigate = useNavigate();
 
-  const [isLoading, setIsLoading] = useState(true);
+  const cachedBusinessRes = peekCachedCurrentBusiness();
+  const cachedBusiness =
+    cachedBusinessRes?.hasBusiness && cachedBusinessRes.business ? cachedBusinessRes.business : null;
+  const cachedCommoditiesRes = peekCachedCommodities('');
+  const cachedList = cachedCommoditiesRes?.commodities || [];
+  const cachedActiveCount = cachedList.filter((c) => c.isActive).length;
+
+  const [isLoading, setIsLoading] = useState(!(cachedBusiness && cachedCommoditiesRes));
   const [isSearching, setIsSearching] = useState(false);
-  const [business, setBusiness] = useState<BusinessData | null>(null);
-  const [commodities, setCommodities] = useState<BusinessCommodity[]>([]);
-  const [summaryCounts, setSummaryCounts] = useState({ total: 0, active: 0, inactive: 0 });
+  const [business, setBusiness] = useState<BusinessData | null>(cachedBusiness);
+  const [commodities, setCommodities] = useState<BusinessCommodity[]>(cachedList);
+  const [summaryCounts, setSummaryCounts] = useState({
+    total: cachedList.length,
+    active: cachedActiveCount,
+    inactive: cachedList.length - cachedActiveCount,
+  });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -74,7 +87,7 @@ export const CommoditiesPage: React.FC = () => {
 
       if (isInitialLoad) {
         setIsLoading(true);
-      } else {
+      } else if (searchTerm) {
         setIsSearching(true);
       }
       setLoadError(null);

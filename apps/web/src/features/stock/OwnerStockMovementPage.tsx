@@ -10,6 +10,9 @@ import {
   getCommodities,
   getCurrentBusiness,
   getWarehouses,
+  peekCachedCommodities,
+  peekCachedCurrentBusiness,
+  peekCachedWarehouses,
   Warehouse,
 } from '../../lib/api';
 import { getRoleHomeRoute, ROUTES } from '../../lib/routes';
@@ -18,18 +21,36 @@ import { StockDirectEntryForm } from './StockDirectEntryForm';
 export const OwnerStockMovementPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [businessName, setBusinessName] = useState<string>();
-  const [role, setRole] = useState<string>();
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [commodities, setCommodities] = useState<BusinessCommodity[]>([]);
-  const [pageLoading, setPageLoading] = useState(true);
+  const cachedBusinessRes = peekCachedCurrentBusiness();
+  const cachedBusiness =
+    cachedBusinessRes?.hasBusiness && cachedBusinessRes.business ? cachedBusinessRes.business : null;
+  const cachedWarehousesRes = peekCachedWarehouses();
+  const cachedCommoditiesRes = peekCachedCommodities();
+
+  const [businessName, setBusinessName] = useState<string | undefined>(cachedBusiness?.name);
+  const [role, setRole] = useState<string | undefined>(cachedBusiness?.role);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(cachedWarehousesRes?.warehouses || []);
+  const [commodities, setCommodities] = useState<BusinessCommodity[]>(
+    cachedCommoditiesRes?.commodities || []
+  );
+  const [pageLoading, setPageLoading] = useState(
+    !(cachedBusiness && cachedWarehousesRes && cachedCommoditiesRes)
+  );
   const [pageError, setPageError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
 
     async function loadWorkspace() {
-      setPageLoading(true);
+      if (
+        !(
+          peekCachedCurrentBusiness()?.business &&
+          peekCachedWarehouses() &&
+          peekCachedCommodities()
+        )
+      ) {
+        setPageLoading(true);
+      }
       setPageError(null);
       try {
         const result = await getCurrentBusiness();
