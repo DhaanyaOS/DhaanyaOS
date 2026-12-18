@@ -147,25 +147,19 @@ export function computePdfLineTotalPrice(
 export function buildBrandHeaderSection(centeredTitle: string): Content[] {
   const brandHeaderLeft: Column = DHAANYAOS_WORDMARK_DATA_URL
     ? {
-      width: 145,
-      image: DHAANYAOS_WORDMARK_DATA_URL,
-      fit: [118, 46],
-    }
-    : DHAANYAOS_LOGO_DATA_URL
-      ? {
-        width: 165,
+        width: 145,
         image: DHAANYAOS_WORDMARK_DATA_URL,
-        fit: [154, 42],
+        fit: [118, 46],
       }
-    : DHAANYAOS_LOGO_DATA_URL
-      ? {
+      : DHAANYAOS_LOGO_DATA_URL
+        ? {
           width: 165,
           columns: [
             { image: DHAANYAOS_LOGO_DATA_URL, width: 32, height: 32 },
             { text: 'DhaanyaOS', style: 'brandName', margin: [8, 7, 0, 0] },
           ],
         }
-      : {
+        : {
           width: 165,
           text: 'DhaanyaOS',
           style: 'brandName',
