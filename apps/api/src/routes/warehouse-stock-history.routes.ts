@@ -1,7 +1,5 @@
-import { createRequire } from 'node:module';
 import { Router, Request, Response } from 'express';
 import ExcelJS from 'exceljs';
-import PdfPrinter from 'pdfmake';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/auth.js';
 import { createUserSupabaseClient } from '../lib/supabase.js';
@@ -15,6 +13,7 @@ import {
   iterateCompleteHistory,
   WAREHOUSE_HISTORY_EXPORT_HEADERS,
 } from '../lib/warehouse-history-export.js';
+import { streamWarehouseStockHistoryPdf } from '../lib/stock-history-export.js';
 
 export const warehouseStockHistoryRouter = Router();
 
@@ -22,17 +21,6 @@ const uuidSchema = z.string().uuid();
 const exportFormatSchema = z.enum(['xlsx', 'pdf']);
 const PAGE_SIZE = 10;
 const EXPORT_BATCH_SIZE = 100;
-const require = createRequire(import.meta.url);
-const pdfVirtualFonts: Record<string, string> = require('pdfmake/build/vfs_fonts.js');
-
-const pdfPrinter = new PdfPrinter({
-  Roboto: {
-    normal: Buffer.from(pdfVirtualFonts['Roboto-Regular.ttf'], 'base64'),
-    bold: Buffer.from(pdfVirtualFonts['Roboto-Medium.ttf'], 'base64'),
-    italics: Buffer.from(pdfVirtualFonts['Roboto-Italic.ttf'], 'base64'),
-    bolditalics: Buffer.from(pdfVirtualFonts['Roboto-MediumItalic.ttf'], 'base64'),
-  },
-});
 
 interface WarehouseHistoryEntry {
   id: string;
@@ -101,8 +89,10 @@ async function getWarehouseHistoryContext(
   res: Response
 ): Promise<{
   businessId: string;
+  businessName: string;
   warehouseId: string;
   warehouseName: string;
+  warehouseCode: string | null;
   userClient: ReturnType<typeof createUserSupabaseClient>;
 } | null> {
   const token = req.token;
@@ -126,12 +116,19 @@ async function getWarehouseHistoryContext(
   }
 
   const userClient = createUserSupabaseClient(token);
-  const { data: warehouse, error } = await userClient
-    .from('warehouses')
-    .select('id, name')
-    .eq('id', warehouseIdResult.data)
-    .eq('business_id', membership.businessId)
-    .maybeSingle();
+  const [{ data: warehouse, error }, { data: business }] = await Promise.all([
+    userClient
+      .from('warehouses')
+      .select('id, name, warehouse_code')
+      .eq('id', warehouseIdResult.data)
+      .eq('business_id', membership.businessId)
+      .maybeSingle(),
+    userClient
+      .from('businesses')
+      .select('name')
+      .eq('id', membership.businessId)
+      .maybeSingle(),
+  ]);
 
   if (error) {
     console.error('[Warehouse History Route] Warehouse access lookup failed:', error);
@@ -150,8 +147,10 @@ async function getWarehouseHistoryContext(
 
   return {
     businessId: membership.businessId,
+    businessName: business?.name || 'DhaanyaOS Business',
     warehouseId: warehouseIdResult.data,
     warehouseName: warehouse.name,
+    warehouseCode: (warehouse as { warehouse_code?: string | null }).warehouse_code || null,
     userClient,
   };
 }
@@ -395,59 +394,28 @@ async function exportPdf(
     limit: number,
     createdBefore: string
   ) => Promise<{ transactions: WarehouseHistoryTransaction[]; total: number }>,
+  businessName: string,
   warehouseName: string,
+  warehouseCode: string | null,
   filterLabels: string[],
   generatedAt: string,
   exportDate: string
 ): Promise<void> {
-  const bodyRows: Array<Array<string>> = [WAREHOUSE_HISTORY_EXPORT_HEADERS];
+  const transactions: WarehouseHistoryTransaction[] = [];
   for await (const transaction of iterateCompleteHistory(fetchPage, EXPORT_BATCH_SIZE)) {
-    const rows = buildWarehouseHistoryExportRows([transaction]).map((row) =>
-      row.map((value, index) =>
-        index === 0 && value instanceof Date ? value.toISOString().slice(0, 10) : String(value)
-      )
-    );
-    bodyRows.push(...rows);
+    transactions.push(transaction);
   }
-
-  const definition = {
-    pageSize: 'A4',
-    pageOrientation: 'landscape',
-    pageMargins: [20, 32, 20, 28],
-    defaultStyle: { font: 'Roboto', fontSize: 7 },
-    content: [
-      { text: 'Warehouse Stock Transaction History', style: 'title' },
-      { text: `Warehouse: ${warehouseName}`, style: 'subtitle' },
-      {
-        text: `Filters: ${filterLabels.length > 0 ? filterLabels.join(' | ') : 'None'}`,
-        style: 'metadata',
-      },
-      { text: `Generated: ${generatedAt}`, style: 'metadata' },
-      {
-        table: {
-          headerRows: 1,
-          widths: [72, 94, 96, 112, 62, 58, 158, 82],
-          body: bodyRows,
-        },
-        layout: 'lightHorizontalLines',
-      },
-    ],
-    styles: {
-      title: { fontSize: 13, bold: true, margin: [0, 0, 0, 5] },
-      subtitle: { fontSize: 8, color: '#64748B', margin: [0, 0, 0, 4] },
-      metadata: { fontSize: 7, color: '#475569', margin: [0, 0, 0, 3] },
-    },
-  } satisfies Parameters<PdfPrinter['createPdfKitDocument']>[0];
 
   res.setHeader('Content-Type', 'application/pdf');
   setExportContentDisposition(res, warehouseName, exportDate, 'pdf');
-  const document = pdfPrinter.createPdfKitDocument(definition);
-  document.on('error', (error: Error) => {
-    console.error('[Warehouse History Route] PDF stream failed:', error);
-    res.destroy(error);
+  streamWarehouseStockHistoryPdf(res, {
+    transactions,
+    businessName,
+    warehouseName,
+    warehouseCode,
+    filterLabels,
+    generatedAt,
   });
-  document.pipe(res);
-  document.end();
 }
 
 function makeSafeFilename(value: string): string {
@@ -583,7 +551,9 @@ warehouseStockHistoryRouter.get(
         await exportPdf(
           res,
           fetchPage,
+          context.businessName,
           context.warehouseName,
+          context.warehouseCode,
           filterLabels,
           generatedAt,
           exportDate

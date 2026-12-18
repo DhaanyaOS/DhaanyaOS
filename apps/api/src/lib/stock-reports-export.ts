@@ -1,20 +1,17 @@
-import { createRequire } from 'node:module';
 import { Response } from 'express';
 import ExcelJS from 'exceljs';
-import PdfPrinter from 'pdfmake';
+import type { TDocumentDefinitions, TableCell } from 'pdfmake/interfaces.js';
 import { StockReportDetail } from './stock-reports-builder.js';
-
-const require = createRequire(import.meta.url);
-const pdfVirtualFonts: Record<string, string> = require('pdfmake/build/vfs_fonts.js');
-
-const pdfPrinter = new PdfPrinter({
-  Roboto: {
-    normal: Buffer.from(pdfVirtualFonts['Roboto-Regular.ttf'], 'base64'),
-    bold: Buffer.from(pdfVirtualFonts['Roboto-Medium.ttf'], 'base64'),
-    italics: Buffer.from(pdfVirtualFonts['Roboto-Italic.ttf'], 'base64'),
-    bolditalics: Buffer.from(pdfVirtualFonts['Roboto-MediumItalic.ttf'], 'base64'),
-  },
-});
+import {
+  buildBrandHeaderSection,
+  buildNestedItemsTableCell,
+  formatActorDisplay,
+  formatInr,
+  formatKgTonnes,
+  pdfPrinter,
+  SHARED_PDF_STYLES,
+  stripIstSuffix,
+} from './pdf-brand.js';
 
 function sanitizeFilenameSegment(value: string): string {
   return (
@@ -48,19 +45,8 @@ function formatSourceLabel(source: string): string {
   return 'Reversal Entry';
 }
 
-function formatKgTonnes(kg: number): string {
-  const tonnes = Math.round((kg / 1000) * 1000) / 1000;
-  return `${kg.toLocaleString('en-IN', { maximumFractionDigits: 3 })} kg (${tonnes.toFixed(3)} T)`;
-}
-
-function formatActorDisplay(
-  name: string | null | undefined,
-  role: 'EMPLOYEE' | 'OWNER_ADMIN' | null | undefined,
-  employeeCode?: string | null
-): string {
-  if (!name) return '—';
-  const roleLabel = role === 'EMPLOYEE' ? 'Employee' : 'Owner / Admin';
-  return employeeCode ? `${name} (${roleLabel} · ${employeeCode})` : `${name} (${roleLabel})`;
+function formatReportTypeName(reportType: StockReportDetail['reportType']): string {
+  return `${reportType.charAt(0)}${reportType.slice(1).toLowerCase()}`;
 }
 
 /**
@@ -307,12 +293,12 @@ export async function streamStockReportExcel(
 }
 
 /**
- * Streams a DhaanyaOS-branded landscape A4 PDF report containing KPI summary,
- * ending stock balances with Last Movement By, per-user movement breakdown,
- * and itemized approved movements + owner direct entries.
+ * Builds the pdfmake document definition for a DhaanyaOS-branded landscape A4 Stock Report.
  */
-export function streamStockReportPdf(res: Response, report: StockReportDetail): void {
-  const balanceBody: string[][] = [
+export function buildStockReportPdfDefinition(
+  report: StockReportDetail
+): TDocumentDefinitions {
+  const balanceBody = [
     [
       'Warehouse',
       'Code',
@@ -335,13 +321,13 @@ export function streamStockReportPdf(res: Response, report: StockReportDetail): 
           b.netChangeKg.toLocaleString('en-IN', { maximumFractionDigits: 3 }),
           `${b.closingStockKg.toLocaleString('en-IN', { maximumFractionDigits: 3 })} (${(b.closingStockKg / 1000).toFixed(3)} T)`,
           b.lastActorName
-            ? `${formatActorDisplay(b.lastActorName, b.lastActorRole, b.lastActorEmployeeCode)}${b.lastDocumentNumber ? `\n${b.lastDocumentNumber}` : ''}${b.lastMovedAtIst ? ` · ${b.lastMovedAtIst}` : ''}`
+            ? `${formatActorDisplay(b.lastActorName, b.lastActorRole, b.lastActorEmployeeCode, 'Owner')}${b.lastDocumentNumber ? `\n${b.lastDocumentNumber}` : ''}${b.lastMovedAtIst ? ` · ${stripIstSuffix(b.lastMovedAtIst)}` : ''}`
             : '—',
         ])
       : [['No warehouse commodity balances recorded yet.', '', '', '', '', '', '', '', '']]),
   ];
 
-  const actorSummaryBody: string[][] = [
+  const actorSummaryBody = [
     [
       'Entered By',
       'Role / Emp Code',
@@ -355,7 +341,7 @@ export function streamStockReportPdf(res: Response, report: StockReportDetail): 
     ...((report.actorSummaries || []).length > 0
       ? report.actorSummaries.map((a) => [
           a.actorName,
-          `${a.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner / Admin'}${a.employeeCode ? ` (${a.employeeCode})` : ''}`,
+          `${a.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner'}${a.employeeCode ? ` (${a.employeeCode})` : ''}`,
           String(a.approvedMovementCount),
           String(a.directEntryCount),
           String(a.reversalCount),
@@ -366,30 +352,65 @@ export function streamStockReportPdf(res: Response, report: StockReportDetail): 
       : [['No stock movements recorded during this period.', '', '', '', '', '', '', '']]),
   ];
 
-  const movementRows: string[][] = [
-    [
-      'Tx Date & Posted (IST)',
-      'Document & Source',
-      'Entered By & Warehouse',
-      'Commodity & Weight Details',
-      'Pricing & Value (INR)',
-      'Party, Vehicle, Ref & Notes',
-    ],
-    ...(report.movements.length > 0
-      ? report.movements.flatMap((mv) => {
+  // Sort earliest to latest entry
+  const sortedMovements = [...report.movements].sort((a, b) => {
+    const diff = new Date(a.postedAtUtc).getTime() - new Date(b.postedAtUtc).getTime();
+    if (diff !== 0) return diff;
+    return a.documentNumber.localeCompare(b.documentNumber);
+  });
+
+  let aggApprovedCount = 0;
+  let aggDirectCount = 0;
+  let aggReversalCount = 0;
+  let aggInwardKg = 0;
+  let aggOutwardKg = 0;
+  let aggNetKg = 0;
+  let aggInwardValue = 0;
+  let aggOutwardValue = 0;
+  let aggTotalValue = 0;
+  let hasAnyPrice = false;
+  const distinctVehicles = new Set<string>();
+
+  for (const mv of sortedMovements) {
+    if (mv.source === 'APPROVED_MOVEMENT') aggApprovedCount += 1;
+    else if (mv.source === 'OWNER_DIRECT_ENTRY') aggDirectCount += 1;
+    else aggReversalCount += 1;
+
+    if (mv.vehicleNumber && mv.vehicleNumber.trim()) {
+      distinctVehicles.add(mv.vehicleNumber.trim());
+    }
+
+    for (const item of mv.items) {
+      if (item.signedQuantityKg >= 0) {
+        aggInwardKg += item.signedQuantityKg;
+      } else {
+        aggOutwardKg += Math.abs(item.signedQuantityKg);
+      }
+      aggNetKg += item.signedQuantityKg;
+
+      if (item.lineTotalPrice !== null && Number.isFinite(item.lineTotalPrice)) {
+        hasAnyPrice = true;
+        aggTotalValue += item.lineTotalPrice;
+        if (item.signedQuantityKg >= 0) {
+          aggInwardValue += item.lineTotalPrice;
+        } else {
+          aggOutwardValue += item.lineTotalPrice;
+        }
+      }
+    }
+  }
+
+  const movementDataRows: TableCell[][] =
+    sortedMovements.length > 0
+      ? sortedMovements.map((mv, entryIndex) => {
           const items = mv.items.length > 0 ? mv.items : [null];
           const dateColumn = [
             `Tx Date: ${mv.transactionDate}`,
-            `Posted: ${mv.postedAtIst}`,
-            ...(mv.submittedAtIst ? [`Submitted: ${mv.submittedAtIst}`] : []),
-          ].join('\n');
-          const docColumn = [
-            `${mv.documentNumber} (${mv.transactionType})`,
-            mv.source === 'OWNER_DIRECT_ENTRY' ? 'Posted (Direct) — Owner' : formatSourceLabel(mv.source),
-            `Status: ${mv.status}${mv.reversalOfDocumentNumber ? ` · Rev of ${mv.reversalOfDocumentNumber}` : ''}`,
+            `Posted: ${stripIstSuffix(mv.postedAtIst)}`,
+            ...(mv.submittedAtIst ? [`Submitted: ${stripIstSuffix(mv.submittedAtIst)}`] : []),
           ].join('\n');
           const warehouseActorColumn = [
-            `Entered by: ${formatActorDisplay(mv.actorName, mv.actorRole, mv.actorEmployeeCode)}`,
+            `Entered by: ${formatActorDisplay(mv.actorName, mv.actorRole, mv.actorEmployeeCode, 'Owner')}`,
             `Warehouse: ${mv.warehouseName}${mv.warehouseCode ? ` (${mv.warehouseCode})` : ''}`,
           ].join('\n');
           const partyPrefix =
@@ -397,19 +418,19 @@ export function streamStockReportPdf(res: Response, report: StockReportDetail): 
           const partyDisplay = mv.partyName
             ? `${partyPrefix}: ${mv.partyName}${mv.partyCity ? ` (${mv.partyCity})` : ''}`
             : '';
-          const logisticsColumn = [
+          const partyRefNotesColumn = [
             partyDisplay,
-            mv.vehicleNumber ? `Vehicle: ${mv.vehicleNumber}` : '',
             mv.referenceNumber ? `Ref: ${mv.referenceNumber}` : '',
             mv.notes ? `Notes: ${mv.notes}` : '',
           ]
             .filter(Boolean)
             .join('\n') || '—';
+          const vehicleColumn = mv.vehicleNumber || '—';
 
-          return items.map((item) => {
+          const formatItemCells = (item: (typeof items)[number]): [string, string] => {
             const qtyDisplay = item
               ? [
-                  item.commodityName,
+                  `${item.commodityName} (${mv.transactionType})`,
                   `${item.enteredQuantity} ${item.enteredUnit}${item.bagWeightKg !== null ? ` (${item.bagWeightKg} kg/bag)` : ''}`,
                   `Norm: ${formatKgTonnes(item.quantityKg)} | Signed: ${item.signedQuantityKg >= 0 ? '+' : ''}${item.signedQuantityKg} kg`,
                 ].join('\n')
@@ -427,40 +448,135 @@ export function streamStockReportPdf(res: Response, report: StockReportDetail): 
                     .join('\n')
                 : 'Not provided';
 
+            return [qtyDisplay, priceDisplay];
+          };
+
+          if (items.length === 1) {
+            const [qtyDisplay, priceDisplay] = formatItemCells(items[0]);
             return [
+              String(entryIndex + 1),
               dateColumn,
-              docColumn,
               warehouseActorColumn,
               qtyDisplay,
               priceDisplay,
-              logisticsColumn,
+              vehicleColumn,
+              partyRefNotesColumn,
             ];
-          });
+          }
+
+          return [
+            String(entryIndex + 1),
+            dateColumn,
+            warehouseActorColumn,
+            buildNestedItemsTableCell(items.map((item) => formatItemCells(item))),
+            '',
+            vehicleColumn,
+            partyRefNotesColumn,
+          ];
         })
-      : [['No stock movements or direct entries during this period.', '', '', '', '', '']]),
+      : [['—', 'No stock movements or direct entries during this period.', '', '', '', '', '']];
+
+  const aggregateWeightLines = [
+    `Inward: +${formatKgTonnes(Math.round(aggInwardKg * 1000) / 1000)}`,
+    `Outward: -${formatKgTonnes(Math.round(aggOutwardKg * 1000) / 1000)}`,
+    `Net: ${aggNetKg >= 0 ? '+' : ''}${formatKgTonnes(Math.round(aggNetKg * 1000) / 1000)}`,
+  ].join('\n');
+
+  const aggregateValueText = hasAnyPrice
+    ? [
+        ...(aggInwardValue > 0 && aggOutwardValue > 0
+          ? [`Inward: ${formatInr(aggInwardValue)}`, `Outward: ${formatInr(aggOutwardValue)}`]
+          : []),
+        `Total: ${formatInr(aggTotalValue)}`,
+      ].join('\n')
+    : '—';
+
+  const aggregateActorsText = [
+    `Entries: ${sortedMovements.length}`,
+    `Approved: ${aggApprovedCount} | Direct: ${aggDirectCount}${aggReversalCount > 0 ? ` | Rev: ${aggReversalCount}` : ''}`,
+  ].join('\n');
+
+  const movementRows: TableCell[][] = [
+    [
+      'Sr. No.',
+      'Tx Date & Posted',
+      'Entered By & Warehouse',
+      'Commodity & Weight Details',
+      'Pricing & Value (INR)',
+      'Vehicle Number',
+      'Party, Ref & Notes',
+    ],
+    ...movementDataRows,
+    ...(sortedMovements.length > 0
+      ? [
+          [
+            { text: 'Total', bold: true, fillColor: '#F1F5F9', color: '#15548A' },
+            {
+              text: `${sortedMovements.length} ${sortedMovements.length === 1 ? 'entry' : 'entries'}`,
+              bold: true,
+              fillColor: '#F1F5F9',
+              color: '#202B36',
+            },
+            { text: aggregateActorsText, bold: true, fillColor: '#F1F5F9', color: '#202B36' },
+            { text: aggregateWeightLines, bold: true, fillColor: '#F1F5F9', color: '#202B36' },
+            { text: aggregateValueText, bold: true, fillColor: '#F1F5F9', color: '#15548A' },
+            {
+              text:
+                distinctVehicles.size > 0
+                  ? `${distinctVehicles.size} ${distinctVehicles.size === 1 ? 'vehicle' : 'vehicles'}`
+                  : '—',
+              bold: true,
+              fillColor: '#F1F5F9',
+              color: '#202B36',
+            },
+            { text: '—', bold: true, fillColor: '#F1F5F9', color: '#64748B' },
+          ],
+        ]
+      : []),
   ];
 
-  const definition = {
+  const definition: TDocumentDefinitions = {
     pageSize: 'A4',
     pageOrientation: 'landscape',
-    pageMargins: [24, 26, 24, 26],
+    pageMargins: [24, 22, 24, 24],
     defaultStyle: { font: 'Roboto', fontSize: 6.8 },
     content: [
+      ...buildBrandHeaderSection(
+        `${formatReportTypeName(report.reportType)} Stock Exchange & Total Stock Report`
+      ),
       {
-        text: `${report.reportType} Stock Exchange & Total Stock Report`,
-        style: 'title',
-      },
-      {
-        text: `Business: ${report.businessName}   |   Period: ${report.periodLabel} (${report.periodStartDate} to ${report.periodEndDate})`,
-        style: 'subtitle',
-      },
-      {
-        text: `Scheduled Cutoff: ${report.scheduledForIst}   |   Generated: ${report.generatedAtIst}   |   Trigger: ${report.triggerSource}`,
-        style: 'metadata',
+        stack: [
+          {
+            text: [
+              { text: 'Business: ', bold: true },
+              { text: report.businessName },
+            ],
+            style: 'metaLine',
+          },
+          {
+            text: [
+              { text: 'Period: ', bold: true },
+              { text: `${report.periodLabel} (${report.periodStartDate} to ${report.periodEndDate})` },
+            ],
+            style: 'metaLine',
+          },
+          {
+            text: [
+              { text: 'Report generated: ', bold: true },
+              { text: stripIstSuffix(report.generatedAtIst) },
+              { text: '      ' },
+              { text: 'Trigger: ', bold: true },
+              { text: report.triggerSource },
+            ],
+            style: 'metaLine',
+          },
+        ],
+        margin: [0, 0, 0, 6],
       },
       {
         table: {
           headerRows: 1,
+          dontBreakRows: true,
           widths: ['*', '*', '*', '*', '*', '*'],
           body: [
             [
@@ -482,7 +598,7 @@ export function streamStockReportPdf(res: Response, report: StockReportDetail): 
           ],
         },
         layout: 'lightHorizontalLines',
-        margin: [0, 4, 0, 10],
+        margin: [0, 2, 0, 10],
       },
       {
         text: 'Current Stock After Changes (Warehouse, Commodity & Last Movement By)',
@@ -491,6 +607,7 @@ export function streamStockReportPdf(res: Response, report: StockReportDetail): 
       {
         table: {
           headerRows: 1,
+          dontBreakRows: true,
           widths: [82, 46, 74, 54, 52, 52, 50, 92, '*'],
           body: balanceBody,
         },
@@ -504,6 +621,7 @@ export function streamStockReportPdf(res: Response, report: StockReportDetail): 
       {
         table: {
           headerRows: 1,
+          dontBreakRows: true,
           widths: [110, 100, 62, 58, 48, 95, 95, '*'],
           body: actorSummaryBody,
         },
@@ -517,19 +635,26 @@ export function streamStockReportPdf(res: Response, report: StockReportDetail): 
       {
         table: {
           headerRows: 1,
-          widths: [104, 104, 128, 134, 96, '*'],
+          dontBreakRows: true,
+          widths: [32, 106, 128, 152, 104, 72, '*'],
           body: movementRows,
         },
         layout: 'lightHorizontalLines',
       },
     ],
-    styles: {
-      title: { fontSize: 13, bold: true, color: '#15548A', margin: [0, 0, 0, 3] },
-      subtitle: { fontSize: 8.5, bold: true, color: '#202B36', margin: [0, 0, 0, 2] },
-      metadata: { fontSize: 7, color: '#64748B', margin: [0, 0, 0, 6] },
-      sectionHeader: { fontSize: 9.5, bold: true, color: '#15548A', margin: [0, 4, 0, 4] },
-    },
-  } satisfies Parameters<PdfPrinter['createPdfKitDocument']>[0];
+    styles: SHARED_PDF_STYLES,
+  };
+
+  return definition;
+}
+
+/**
+ * Streams a DhaanyaOS-branded landscape A4 PDF report containing KPI summary,
+ * ending stock balances with Last Movement By, per-user movement breakdown,
+ * and itemized approved movements + owner direct entries.
+ */
+export function streamStockReportPdf(res: Response, report: StockReportDetail): void {
+  const definition = buildStockReportPdfDefinition(report);
 
   res.setHeader('Content-Type', 'application/pdf');
   setReportExportDisposition(res, report, 'pdf');

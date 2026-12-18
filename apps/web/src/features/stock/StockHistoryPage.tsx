@@ -401,7 +401,10 @@ export const StockHistoryPage: React.FC = () => {
       setIsExporting(format);
       setExportError(null);
       try {
-        const blob = await exportUnifiedStockHistory(filters, format);
+        const blob = await exportUnifiedStockHistory(
+          { ...filters, exportScope: 'STOCK_HISTORY' },
+          format
+        );
         const objectUrl = window.URL.createObjectURL(blob);
         const anchor = document.createElement('a');
         anchor.href = objectUrl;

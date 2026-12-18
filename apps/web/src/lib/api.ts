@@ -1367,6 +1367,12 @@ export type UnifiedStockHistoryStatus =
 export type UnifiedStockHistoryType = 'OPENING' | 'INWARD' | 'OUTWARD' | 'REVERSAL';
 export type UnifiedStockActorRole = 'EMPLOYEE' | 'OWNER_ADMIN';
 
+export type StockHistoryExportScope =
+  | 'STOCK_HISTORY'
+  | 'WAREHOUSE_DETAILS'
+  | 'COMMODITY_DETAILS'
+  | 'EMPLOYEE_DETAILS';
+
 export interface UnifiedStockHistoryFilters {
   warehouseId?: string;
   warehouseSearch?: string;
@@ -1381,6 +1387,7 @@ export interface UnifiedStockHistoryFilters {
   toDate?: string;
   supplier?: string;
   customer?: string;
+  exportScope?: StockHistoryExportScope;
 }
 
 export interface UnifiedStockHistoryItem {

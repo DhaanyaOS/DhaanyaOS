@@ -9,6 +9,7 @@ import {
   parseReportSlug,
 } from '../src/lib/stock-reports-schedule.js';
 import { buildReportSnapshotFromContext } from '../src/lib/stock-reports-builder.js';
+import { buildStockReportPdfDefinition } from '../src/lib/stock-reports-export.js';
 
 test('IST cron trigger matcher fires at exact Daily 12:00 AM, Weekly Sun 12:30 AM, Monthly 1st 1:00 AM, and Yearly Jan 1 2:00 AM IST', () => {
   // Regular weekday midnight IST (Thu Dec 17 2026 00:00 IST -> Dec 16 18:30Z)
@@ -298,4 +299,51 @@ test('buildReportSnapshotFromContext separates approved movements from direct en
   assert.equal(report.warehouseBalances[0].lastActorName, 'Harshwardhan');
   assert.equal(report.warehouseBalances[0].lastDocumentNumber, 'STK-000003');
   assert.equal(report.actorSummaries.length, 2);
+
+  const pdfDef = buildStockReportPdfDefinition(report) as {
+    content: Array<Record<string, unknown>>;
+  };
+  const headerColumns = pdfDef.content[0].columns as Array<Record<string, unknown>>;
+  assert.equal(headerColumns.length, 3);
+  assert.equal(headerColumns[1].text, 'Daily Stock Exchange & Total Stock Report');
+
+  const movementsTableBlock = pdfDef.content[9] as {
+    table: { dontBreakRows?: boolean; body: Array<Array<string | { text: string }>> };
+  };
+  assert.equal(movementsTableBlock.table.dontBreakRows, true);
+  const rows = movementsTableBlock.table.body;
+  const headerRow = rows[0].map((cell) => (typeof cell === 'string' ? cell : cell.text));
+  assert.deepEqual(headerRow, [
+    'Sr. No.',
+    'Tx Date & Posted',
+    'Entered By & Warehouse',
+    'Commodity & Weight Details',
+    'Pricing & Value (INR)',
+    'Vehicle Number',
+    'Party, Ref & Notes',
+  ]);
+  assert.equal(headerRow.some((h) => /IST/i.test(h)), false);
+  assert.equal(headerRow.some((h) => /Document|Source/i.test(h)), false);
+
+  // Earliest entry (tx-approved at 14:00) comes first with Sr. No. 1, latest (tx-direct at 19:30) second with Sr. No. 2
+  assert.equal(rows[1][0], '1');
+  assert.match(String(rows[1][2]), /Ramesh \(Employee · EMP-001\)/);
+  assert.equal(rows[1][5], 'MH12XY9999');
+  assert.equal(/IST/i.test(String(rows[1][1])), false);
+
+  assert.equal(rows[2][0], '2');
+  assert.match(String(rows[2][2]), /Harshwardhan \(Owner\)/);
+  assert.equal(/Admin/i.test(String(rows[2][2])), false);
+  assert.equal(rows[2][5], '—');
+
+  // Last row is the aggregate row
+  const aggregateRow = rows[rows.length - 1];
+  const aggFirst = typeof aggregateRow[0] === 'string' ? aggregateRow[0] : aggregateRow[0].text;
+  const aggWeight = typeof aggregateRow[3] === 'string' ? aggregateRow[3] : aggregateRow[3].text;
+  const aggValue = typeof aggregateRow[4] === 'string' ? aggregateRow[4] : aggregateRow[4].text;
+  assert.equal(aggFirst, 'Total');
+  assert.match(aggWeight, /Inward: \+2,000 kg/);
+  assert.match(aggWeight, /Outward: -300 kg/);
+  assert.match(aggWeight, /Net: \+1,700 kg/);
+  assert.match(aggValue, /1,04,000\.00/);
 });

@@ -6,6 +6,10 @@ import {
   iterateCompleteHistory,
   WAREHOUSE_HISTORY_EXPORT_HEADERS,
 } from '../src/lib/warehouse-history-export.js';
+import {
+  buildUnifiedStockHistoryPdfDefinition,
+  buildWarehouseStockHistoryPdfDefinition,
+} from '../src/lib/stock-history-export.js';
 
 test('exports every commodity line with business-facing columns and reversal semantics', () => {
   const rows = buildWarehouseHistoryExportRows([
@@ -106,4 +110,209 @@ test('streams complete history one validated page at a time', async () => {
 
   assert.deepEqual(calls, [0, 2]);
   assert.deepEqual(streamed, [1, 2, 3]);
+});
+
+test('unified stock history PDF follows branded style, respects exportScope & commodity filter, and aggregates totals', () => {
+  const def = buildUnifiedStockHistoryPdfDefinition({
+    businessName: 'Kishor_Agro',
+    exportScope: 'COMMODITY_DETAILS',
+    scopeSubject: { label: 'Commodity', value: 'Soyabean' },
+    filterLabels: ['Warehouse: A_Warehouse (WH-001)'],
+    commodityFilterId: 'comm-soy',
+    hasExplicitStatusFilter: false,
+    generatedAt: '2026-12-17T12:00:00.000Z',
+    entries: [
+      {
+        id: 'tx:later',
+        entrySource: 'DIRECT',
+        documentNumber: 'STK-000002',
+        reversalOfDocumentNumber: null,
+        warehouseId: 'wh-1',
+        warehouseName: 'A_Warehouse',
+        warehouseCode: 'WH-001',
+        transactionType: 'OUTWARD',
+        status: 'POSTED',
+        transactionDate: '2026-12-16',
+        createdAt: '2026-12-16T14:00:00.000Z',
+        actorUserId: 'u-owner',
+        actorRole: 'OWNER_ADMIN',
+        actorName: 'Harshwardhan',
+        actorEmployeeCode: null,
+        referenceNumber: null,
+        vehicleNumber: null,
+        senderName: null,
+        senderCity: null,
+        receiverName: 'Mill C',
+        receiverCity: 'Nashik',
+        supplierName: null,
+        customerName: 'Mill C',
+        notes: null,
+        rejectionReason: null,
+        items: [
+          {
+            id: 'i-soy-out',
+            commodityId: 'comm-soy',
+            commodityName: 'Soyabean',
+            entryType: 'OUTWARD',
+            direction: -1,
+            enteredQuantity: 10,
+            enteredUnit: 'BAG',
+            bagWeightKg: 30,
+            quantityKg: 300,
+            signedQuantityKg: -300,
+            pricePerUnit: 1800,
+            priceUnit: 'BAG',
+          },
+          {
+            id: 'i-toor-out',
+            commodityId: 'comm-toor',
+            commodityName: 'Toor_Daal',
+            entryType: 'OUTWARD',
+            direction: -1,
+            enteredQuantity: 20,
+            enteredUnit: 'BAG',
+            bagWeightKg: 30,
+            quantityKg: 600,
+            signedQuantityKg: -600,
+            pricePerUnit: 2000,
+            priceUnit: 'BAG',
+          },
+        ],
+      },
+      {
+        id: 'sub:earlier',
+        entrySource: 'SUBMISSION',
+        documentNumber: 'STK-000001',
+        reversalOfDocumentNumber: null,
+        warehouseId: 'wh-1',
+        warehouseName: 'A_Warehouse',
+        warehouseCode: 'WH-001',
+        transactionType: 'INWARD',
+        status: 'APPROVED',
+        transactionDate: '2026-12-15',
+        createdAt: '2026-12-15T09:00:00.000Z',
+        actorUserId: 'u-emp',
+        actorRole: 'EMPLOYEE',
+        actorName: 'harsh',
+        actorEmployeeCode: 'EMP-001',
+        referenceNumber: 'REF-1',
+        vehicleNumber: 'MH12AB1234',
+        senderName: 'Farm A',
+        senderCity: 'Pune',
+        receiverName: null,
+        receiverCity: null,
+        supplierName: 'Farm A',
+        customerName: null,
+        notes: 'Clean bags',
+        rejectionReason: null,
+        items: [
+          {
+            id: 'i-soy-in',
+            commodityId: 'comm-soy',
+            commodityName: 'Soyabean',
+            entryType: 'INWARD',
+            direction: 1,
+            enteredQuantity: 2,
+            enteredUnit: 'METRIC_TONNE',
+            bagWeightKg: null,
+            quantityKg: 2000,
+            signedQuantityKg: 2000,
+            pricePerUnit: 50000,
+            priceUnit: 'METRIC_TONNE',
+          },
+        ],
+      },
+    ],
+  });
+
+  const content = def.content as Array<Record<string, unknown>>;
+  const headerCols = content[0].columns as Array<Record<string, unknown>>;
+  assert.equal(headerCols[1].text, 'Commodity Stock Transaction Report');
+
+  const metaStack = (content[2].stack as Array<{ text: Array<{ text: string }> }>).map((row) =>
+    row.text.map((s) => s.text).join('')
+  );
+  assert.match(metaStack[0], /Commodity: Soyabean/);
+  assert.match(metaStack[1], /Source: Commodity Stock Details/);
+  assert.match(metaStack[1], /Warehouse: A_Warehouse \(WH-001\)/);
+  assert.equal(/IST/i.test(metaStack.join(' ')), false);
+
+  const mainTable = content[5].table as {
+    dontBreakRows?: boolean;
+    body: Array<Array<string | { text: string }>>;
+  };
+  assert.equal(mainTable.dontBreakRows, true);
+  const rows = mainTable.body;
+
+  // Earliest entry (Dec 15) first with Sr. No. 1, latest (Dec 16) second with Sr. No. 2
+  assert.equal(rows[1][0], '1');
+  assert.match(String(rows[1][2]), /harsh \(Employee · EMP-001\)/);
+  assert.equal(rows[1][5], 'MH12AB1234');
+
+  // Entry 2 filtered to Soyabean only (-300 kg), Owner without '/ Admin'
+  assert.equal(rows[2][0], '2');
+  assert.match(String(rows[2][2]), /Harshwardhan \(Owner\)/);
+  assert.equal(/Admin/i.test(String(rows[2][2])), false);
+  assert.equal(/Toor_Daal/.test(String(rows[2][3])), false);
+
+  // Total row reflects Soyabean only (+2000 inward, -300 outward, +1700 net, 1,18,000 total)
+  const totalRow = rows[rows.length - 1];
+  const aggWeight = typeof totalRow[3] === 'string' ? totalRow[3] : totalRow[3].text;
+  const aggVal = typeof totalRow[4] === 'string' ? totalRow[4] : totalRow[4].text;
+  assert.match(aggWeight, /Inward: \+2,000 kg \(2\.000 T\)/);
+  assert.match(aggWeight, /Outward: -300 kg \(0\.300 T\)/);
+  assert.match(aggWeight, /Net: \+1,700 kg \(1\.700 T\)/);
+  assert.match(aggVal, /Total: INR 1,18,000\.00/);
+});
+
+test('warehouse scoped history PDF follows branded layout, Owner label, chronological order, and aggregate row', () => {
+  const def = buildWarehouseStockHistoryPdfDefinition({
+    businessName: 'Kishor_Agro',
+    warehouseName: 'A_Warehouse',
+    warehouseCode: 'WH-001',
+    filterLabels: ['Direction: INWARD'],
+    generatedAt: '2026-12-17T12:00:00.000Z',
+    transactions: [
+      {
+        id: 'tx-1',
+        documentNumber: 'STK-000001',
+        transactionType: 'INWARD',
+        status: 'POSTED',
+        transactionDate: '2026-12-15',
+        referenceNumber: 'REF-10',
+        vehicleNumber: 'MH14AA1111',
+        supplierName: 'Farm Z',
+        customerName: null,
+        createdAt: '2026-12-15T10:00:00.000Z',
+        actorUserId: 'u-1',
+        actorRole: 'OWNER_ADMIN',
+        actorName: 'Harshwardhan',
+        reversalOfDocumentNumber: null,
+        entries: [
+          {
+            id: 'e-1',
+            commodityId: 'c-1',
+            commodityName: 'Toor_Daal',
+            entryType: 'INWARD',
+            direction: 1,
+            enteredQuantity: 10,
+            enteredUnit: 'QUINTAL',
+            bagWeightKg: null,
+            quantityKg: 1000,
+          },
+        ],
+      },
+    ],
+  });
+
+  const content = def.content as Array<Record<string, unknown>>;
+  const headerCols = content[0].columns as Array<Record<string, unknown>>;
+  assert.equal(headerCols[1].text, 'Warehouse Stock Transaction Report');
+  const mainTable = content[5].table as { dontBreakRows?: boolean; body: Array<Array<string | { text: string }>> };
+  assert.equal(mainTable.dontBreakRows, true);
+  assert.match(String(mainTable.body[1][2]), /Harshwardhan \(Owner\)/);
+  assert.equal(mainTable.body[1][4], 'MH14AA1111');
+  const totalWeight =
+    typeof mainTable.body[2][3] === 'string' ? mainTable.body[2][3] : mainTable.body[2][3].text;
+  assert.match(totalWeight, /Inward: \+1,000 kg \(1\.000 T\)/);
 });

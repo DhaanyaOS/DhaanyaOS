@@ -387,7 +387,17 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
       setExportError(null);
       try {
         const effectiveFilters = mergeScopeFilters(filters);
-        const blob = await exportUnifiedStockHistory(effectiveFilters, format);
+        const exportScope = lockedWarehouseId
+          ? 'WAREHOUSE_DETAILS'
+          : lockedCommodityId
+            ? 'COMMODITY_DETAILS'
+            : lockedActorUserId
+              ? 'EMPLOYEE_DETAILS'
+              : 'STOCK_HISTORY';
+        const blob = await exportUnifiedStockHistory(
+          { ...effectiveFilters, exportScope },
+          format
+        );
         const objectUrl = window.URL.createObjectURL(blob);
         const anchor = document.createElement('a');
         anchor.href = objectUrl;
@@ -404,7 +414,15 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
         setIsExporting(null);
       }
     },
-    [exportFilenamePrefix, filters, historyCopy.exportError, mergeScopeFilters]
+    [
+      exportFilenamePrefix,
+      filters,
+      historyCopy.exportError,
+      lockedActorUserId,
+      lockedCommodityId,
+      lockedWarehouseId,
+      mergeScopeFilters,
+    ]
   );
 
   const transactionTypeLabel = useCallback(

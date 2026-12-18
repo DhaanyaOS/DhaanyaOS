@@ -1,7 +1,5 @@
-import { createRequire } from 'node:module';
 import { Router, Request, Response } from 'express';
 import ExcelJS from 'exceljs';
-import PdfPrinter from 'pdfmake';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/auth.js';
 import { createUserSupabaseClient } from '../lib/supabase.js';
@@ -9,22 +7,15 @@ import {
   isOwnerOrAdminRole,
   resolveCallerActiveMembership,
 } from '../lib/membership.js';
+import {
+  type StockHistoryExportScope,
+  streamUnifiedStockHistoryPdf,
+} from '../lib/stock-history-export.js';
 
 export const stockHistoryRouter = Router();
 
 const PAGE_SIZE_DEFAULT = 10;
 const ROW_BATCH_SIZE = 1000;
-const require = createRequire(import.meta.url);
-const pdfVirtualFonts: Record<string, string> = require('pdfmake/build/vfs_fonts.js');
-
-const pdfPrinter = new PdfPrinter({
-  Roboto: {
-    normal: Buffer.from(pdfVirtualFonts['Roboto-Regular.ttf'], 'base64'),
-    bold: Buffer.from(pdfVirtualFonts['Roboto-Medium.ttf'], 'base64'),
-    italics: Buffer.from(pdfVirtualFonts['Roboto-Italic.ttf'], 'base64'),
-    bolditalics: Buffer.from(pdfVirtualFonts['Roboto-MediumItalic.ttf'], 'base64'),
-  },
-});
 
 const dateOnlySchema = z
   .string()
@@ -53,6 +44,12 @@ const historyStatusSchema = z.enum([
 const historyTypeSchema = z.enum(['OPENING', 'INWARD', 'OUTWARD', 'REVERSAL']);
 const actorRoleSchema = z.enum(['EMPLOYEE', 'OWNER_ADMIN']);
 const exportFormatSchema = z.enum(['xlsx', 'pdf']);
+const exportScopeSchema = z.enum([
+  'STOCK_HISTORY',
+  'WAREHOUSE_DETAILS',
+  'COMMODITY_DETAILS',
+  'EMPLOYEE_DETAILS',
+]);
 
 const stockHistoryQuerySchema = z
   .object({
@@ -69,6 +66,7 @@ const stockHistoryQuerySchema = z
     toDate: dateOnlySchema.optional(),
     supplier: optionalFilterText,
     customer: optionalFilterText,
+    exportScope: exportScopeSchema.optional(),
     limit: z.coerce.number().int().min(1).max(100).default(PAGE_SIZE_DEFAULT),
     offset: z.coerce.number().int().min(0).max(1_000_000_000).default(0),
   })
@@ -91,10 +89,12 @@ interface StockHistoryItemDto {
   commodityId: string;
   commodityName: string;
   entryType: 'OPENING' | 'INWARD' | 'OUTWARD' | 'REVERSAL';
+  direction?: 1 | -1;
   enteredQuantity: number;
   enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bagWeightKg: number | null;
   quantityKg: number;
+  signedQuantityKg?: number;
   pricePerUnit: number | null;
   priceUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG' | null;
 }
@@ -116,6 +116,7 @@ interface UnifiedStockHistoryEntryDto {
   actorUserId: string;
   actorRole: UnifiedStockActorRole;
   actorName: string;
+  actorEmployeeCode?: string | null;
   referenceNumber: string | null;
   vehicleNumber: string | null;
   senderName: string | null;
@@ -133,6 +134,7 @@ interface StockHistoryActorOption {
   actorUserId: string;
   actorRole: UnifiedStockActorRole;
   actorName: string;
+  employeeCode?: string | null;
 }
 
 interface StockTransactionRow {
@@ -160,12 +162,14 @@ interface StockLedgerEntryRow {
   warehouse_id: string;
   commodity_id: string;
   entry_type: 'OPENING' | 'INWARD' | 'OUTWARD' | 'REVERSAL';
+  direction?: 1 | -1;
   entered_quantity: number | string;
   entered_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bag_weight_kg: number | string | null;
   price_per_unit: number | string | null;
   price_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG' | null;
   quantity_kg: number | string;
+  signed_quantity_kg?: number | string;
 }
 
 interface StockSubmissionRow {
@@ -342,7 +346,12 @@ async function resolveActorDirectory(
       callerName ||
       membership?.employeeCode ||
       (actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner / Admin');
-    actorsById.set(uid, { actorUserId: uid, actorRole, actorName });
+    actorsById.set(uid, {
+      actorUserId: uid,
+      actorRole,
+      actorName,
+      employeeCode: membership?.employeeCode || null,
+    });
   }
 
   const actorsList = Array.from(actorsById.values()).sort((a, b) => {
@@ -411,7 +420,7 @@ async function loadUnifiedStockHistory(
         let q = userClient
           .from('stock_ledger_entries')
           .select(
-            'id, transaction_id, warehouse_id, commodity_id, entry_type, entered_quantity, entered_unit, bag_weight_kg, price_per_unit, price_unit, quantity_kg'
+            'id, transaction_id, warehouse_id, commodity_id, entry_type, direction, entered_quantity, entered_unit, bag_weight_kg, price_per_unit, price_unit, quantity_kg, signed_quantity_kg'
           )
           .eq('business_id', businessId)
           .order('created_at', { ascending: true })
@@ -485,10 +494,15 @@ async function loadUnifiedStockHistory(
       commodityId: entry.commodity_id,
       commodityName: commodityMap.get(entry.commodity_id) || 'Commodity',
       entryType: entry.entry_type,
+      direction: entry.direction === -1 ? -1 : 1,
       enteredQuantity: Number(entry.entered_quantity),
       enteredUnit: entry.entered_unit,
       bagWeightKg: entry.bag_weight_kg === null ? null : Number(entry.bag_weight_kg),
       quantityKg: roundKg(Number(entry.quantity_kg)),
+      signedQuantityKg:
+        entry.signed_quantity_kg !== undefined
+          ? roundKg(Number(entry.signed_quantity_kg))
+          : (entry.direction === -1 ? -1 : 1) * roundKg(Number(entry.quantity_kg)),
       pricePerUnit: entry.price_per_unit === null ? null : Number(entry.price_per_unit),
       priceUnit: entry.price_unit,
     });
@@ -569,6 +583,7 @@ async function loadUnifiedStockHistory(
       actorUserId: sub.submitted_by,
       actorRole: actorInfo?.actorRole === 'OWNER_ADMIN' ? 'OWNER_ADMIN' : 'EMPLOYEE',
       actorName: actorInfo?.actorName || 'Employee',
+      actorEmployeeCode: actorInfo?.employeeCode || null,
       referenceNumber: sub.reference_number,
       vehicleNumber: approvedTx?.vehicle_number ?? sub.vehicle_number,
       senderName,
@@ -620,6 +635,7 @@ async function loadUnifiedStockHistory(
       actorUserId: tx.created_by,
       actorRole: actorInfo?.actorRole || 'OWNER_ADMIN',
       actorName: actorInfo?.actorName || 'Owner / Admin',
+      actorEmployeeCode: actorInfo?.employeeCode || null,
       referenceNumber: tx.reference_number,
       vehicleNumber: tx.vehicle_number,
       senderName: tx.sender_name,
@@ -758,25 +774,38 @@ function buildExportRows(
   });
 }
 
-async function resolveExportFilterLabels(
+async function resolveExportContextAndFilters(
   userClient: ReturnType<typeof createUserSupabaseClient>,
   businessId: string,
   filters: Omit<ParsedStockHistoryQuery, 'limit' | 'offset'>,
-  actors: StockHistoryActorOption[]
-): Promise<string[]> {
+  actors: StockHistoryActorOption[],
+  exportScope: StockHistoryExportScope
+): Promise<{
+  filterLabels: string[];
+  scopeSubject: { label: string; value: string } | null;
+}> {
   const labels: string[] = [];
+  let scopeSubject: { label: string; value: string } | null = null;
 
   if (filters.warehouseId) {
     const { data } = await userClient
       .from('warehouses')
-      .select('name')
+      .select('name, warehouse_code')
       .eq('business_id', businessId)
       .eq('id', filters.warehouseId)
       .maybeSingle();
-    labels.push(`Warehouse: ${data?.name || 'Selected warehouse'}`);
+    const warehouseDisplay = data?.name
+      ? `${data.name}${data.warehouse_code ? ` (${data.warehouse_code})` : ''}`
+      : 'Selected warehouse';
+    if (exportScope === 'WAREHOUSE_DETAILS') {
+      scopeSubject = { label: 'Warehouse', value: warehouseDisplay };
+    } else {
+      labels.push(`Warehouse: ${warehouseDisplay}`);
+    }
   } else if (filters.warehouseSearch) {
     labels.push(`Warehouse: ${filters.warehouseSearch}`);
   }
+
   if (filters.commodityId) {
     const { data } = await userClient
       .from('business_commodities')
@@ -784,18 +813,32 @@ async function resolveExportFilterLabels(
       .eq('business_id', businessId)
       .eq('id', filters.commodityId)
       .maybeSingle();
-    labels.push(`Commodity: ${data?.name || 'Selected commodity'}`);
+    const commodityDisplay = data?.name || 'Selected commodity';
+    if (exportScope === 'COMMODITY_DETAILS') {
+      scopeSubject = { label: 'Commodity', value: commodityDisplay };
+    } else {
+      labels.push(`Commodity: ${commodityDisplay}`);
+    }
   } else if (filters.commoditySearch) {
     labels.push(`Commodity: ${filters.commoditySearch}`);
   }
+
   if (filters.actorUserId) {
     const match = actors.find((a) => a.actorUserId === filters.actorUserId);
-    labels.push(`Entered By: ${match?.actorName || 'Selected user'}`);
+    const actorDisplay = match
+      ? `${match.actorName}${match.employeeCode ? ` (${match.employeeCode})` : ''}`
+      : 'Selected user';
+    if (exportScope === 'EMPLOYEE_DETAILS') {
+      scopeSubject = { label: 'Employee', value: actorDisplay };
+    } else {
+      labels.push(`Entered By: ${actorDisplay}`);
+    }
   } else if (filters.actorSearch) {
     labels.push(`Entered By: ${filters.actorSearch}`);
   }
+
   if (filters.actorRole) {
-    labels.push(`Role: ${filters.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner / Admin'}`);
+    labels.push(`Role: ${filters.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner'}`);
   }
   if (filters.transactionType) {
     labels.push(`Type: ${filters.transactionType}`);
@@ -809,7 +852,7 @@ async function resolveExportFilterLabels(
   if (filters.supplier) labels.push(`Supplier: ${filters.supplier}`);
   if (filters.customer) labels.push(`Customer: ${filters.customer}`);
 
-  return labels;
+  return { filterLabels: labels, scopeSubject };
 }
 
 function setExportDisposition(res: Response, exportDate: string, format: 'xlsx' | 'pdf'): void {
@@ -861,66 +904,6 @@ async function streamExcelExport(
 
   worksheet.commit();
   await workbook.commit();
-}
-
-function streamPdfExport(
-  res: Response,
-  entries: UnifiedStockHistoryEntryDto[],
-  businessName: string,
-  filterLabels: string[],
-  generatedAt: string,
-  exportDate: string
-): void {
-  const bodyRows: string[][] = [
-    EXPORT_HEADERS,
-    ...buildExportRows(entries).map((row) =>
-      row.map((value, index) =>
-        index === 0 && value instanceof Date ? value.toISOString().slice(0, 10) : String(value)
-      )
-    ),
-  ];
-
-  const definition = {
-    pageSize: 'A4',
-    pageOrientation: 'landscape',
-    pageMargins: [20, 28, 20, 28],
-    defaultStyle: { font: 'Roboto', fontSize: 6.5 },
-    content: [
-      { text: 'Stock Entry History', style: 'title' },
-      { text: `Business: ${businessName}`, style: 'subtitle' },
-      {
-        text: `Filters: ${filterLabels.length > 0 ? filterLabels.join(' | ') : 'None (All Entries)'}`,
-        style: 'metadata',
-      },
-      {
-        text: `Total Entries: ${entries.length}   |   Generated: ${generatedAt}`,
-        style: 'metadata',
-      },
-      {
-        table: {
-          headerRows: 1,
-          widths: [46, 46, 62, 42, 50, 66, 66, 42, 38, 48, 86, 64],
-          body: bodyRows,
-        },
-        layout: 'lightHorizontalLines',
-      },
-    ],
-    styles: {
-      title: { fontSize: 13, bold: true, color: '#15548A', margin: [0, 0, 0, 4] },
-      subtitle: { fontSize: 8.5, bold: true, color: '#334155', margin: [0, 0, 0, 3] },
-      metadata: { fontSize: 7, color: '#64748B', margin: [0, 0, 0, 6] },
-    },
-  } satisfies Parameters<PdfPrinter['createPdfKitDocument']>[0];
-
-  res.setHeader('Content-Type', 'application/pdf');
-  setExportDisposition(res, exportDate, 'pdf');
-  const document = pdfPrinter.createPdfKitDocument(definition);
-  document.on('error', (error: Error) => {
-    console.error('[Stock History Route] PDF stream failed:', error);
-    res.destroy(error);
-  });
-  document.pipe(res);
-  document.end();
 }
 
 stockHistoryRouter.get(
@@ -1025,7 +1008,8 @@ stockHistoryRouter.get(
       return;
     }
 
-    const { limit: _limit, offset: _offset, ...filters } = parsed.data;
+    const { limit: _limit, offset: _offset, exportScope, ...filters } = parsed.data;
+    const resolvedScope: StockHistoryExportScope = exportScope || 'STOCK_HISTORY';
     const userClient = createUserSupabaseClient(token);
     const callerFullName =
       (typeof req.user?.rawUser?.user_metadata?.full_name === 'string' &&
@@ -1054,19 +1038,28 @@ stockHistoryRouter.get(
       if (formatResult.data === 'xlsx') {
         await streamExcelExport(res, entries, exportDate);
       } else {
-        const filterLabels = await resolveExportFilterLabels(
+        const { filterLabels, scopeSubject } = await resolveExportContextAndFilters(
           userClient,
           membership.businessId,
           filters,
-          actors
+          actors,
+          resolvedScope
         );
-        streamPdfExport(
+        const filename = `stock-history-${exportDate}.pdf`;
+        streamUnifiedStockHistoryPdf(
           res,
-          entries,
-          businessResult.data?.name || 'DhaanyaOS Business',
-          filterLabels,
-          generatedAt,
-          exportDate
+          {
+            entries,
+            businessName: businessResult.data?.name || 'DhaanyaOS Business',
+            exportScope: resolvedScope,
+            scopeSubject,
+            filterLabels,
+            commodityFilterId: filters.commodityId,
+            commoditySearch: filters.commoditySearch,
+            hasExplicitStatusFilter: Boolean(filters.status),
+            generatedAt,
+          },
+          filename
         );
       }
     } catch (error) {
