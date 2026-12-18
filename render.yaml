@@ -3,8 +3,8 @@ services:
     name: dhaanyaos-api
     runtime: node
     plan: free
-    buildCommand: npm ci --include=dev && npm run build:api
-    startCommand: npm run start --workspace=@dhaanyaos/api
+    buildCommand: npm ci --workspace=@dhaanyaos/api --include=dev && npm run build:api && npm prune --omit=dev --workspace=@dhaanyaos/api
+    startCommand: cd apps/api && node dist/server.js
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
