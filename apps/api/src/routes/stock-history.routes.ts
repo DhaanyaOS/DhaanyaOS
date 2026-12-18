@@ -345,7 +345,7 @@ async function resolveActorDirectory(
       inviteNames.get(uid) ||
       callerName ||
       membership?.employeeCode ||
-      (actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner / Admin');
+      (actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner');
     actorsById.set(uid, {
       actorUserId: uid,
       actorRole,
@@ -634,7 +634,7 @@ async function loadUnifiedStockHistory(
       createdAt: tx.created_at,
       actorUserId: tx.created_by,
       actorRole: actorInfo?.actorRole || 'OWNER_ADMIN',
-      actorName: actorInfo?.actorName || 'Owner / Admin',
+      actorName: actorInfo?.actorName || 'Owner',
       actorEmployeeCode: actorInfo?.employeeCode || null,
       referenceNumber: tx.reference_number,
       vehicleNumber: tx.vehicle_number,
@@ -673,7 +673,7 @@ async function loadUnifiedStockHistory(
     }
     if (filters.actorUserId && entry.actorUserId !== filters.actorUserId) return false;
     if (actorSearchFilter) {
-      const roleText = entry.actorRole === 'EMPLOYEE' ? 'employee' : 'owner / admin';
+      const roleText = entry.actorRole === 'EMPLOYEE' ? 'employee' : 'owner';
       const actorTarget = `${entry.actorName} ${roleText}`.toLowerCase();
       if (!actorTarget.includes(actorSearchFilter)) return false;
     }

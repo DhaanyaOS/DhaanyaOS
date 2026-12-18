@@ -37,7 +37,7 @@ export const ThemeToggle: React.FC<{ className?: string }> = React.memo(({ class
         onClick={() => setTheme('dark')}
         className={`relative p-1.5 rounded-md transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#4B5563]/40 ${
           theme === 'dark'
-            ? 'bg-[#258DB1] text-white shadow-xs'
+            ? 'bg-[#2C313A] text-white shadow-xs'
             : 'text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229]'
         }`}
         aria-pressed={theme === 'dark'}

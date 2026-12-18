@@ -473,6 +473,7 @@ export const StockHistoryPage: React.FC = () => {
         normalized === roleLabel.trim().toLowerCase() ||
         normalized === 'owner / admin' ||
         normalized === 'owner/admin' ||
+        normalized === 'owner' ||
         normalized === 'employee'
       );
     },

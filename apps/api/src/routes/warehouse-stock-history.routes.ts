@@ -253,7 +253,7 @@ async function fetchHistoryPage(
       ...transaction,
       actorName:
         actorNames.get(transaction.actorUserId) ||
-        (transaction.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner / Admin'),
+        (transaction.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner'),
     })),
     pagination: { limit, offset, total },
   };
@@ -325,7 +325,7 @@ async function fetchHistoryActors(
     actorRole: actor.actor_role,
     actorName:
       actorNames.get(actor.actor_user_id) ||
-      (actor.actor_role === 'EMPLOYEE' ? 'Employee' : 'Owner / Admin'),
+      (actor.actor_role === 'EMPLOYEE' ? 'Employee' : 'Owner'),
   }));
 }
 

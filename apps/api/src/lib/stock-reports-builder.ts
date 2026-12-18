@@ -388,7 +388,7 @@ async function resolveActorsMap(
       callerName ||
       adminNameByUser.get(uid) ||
       mem?.employeeCode ||
-      (role === 'OWNER_ADMIN' ? 'Owner / Admin' : 'Employee');
+      (role === 'OWNER_ADMIN' ? 'Owner' : 'Employee');
     map.set(uid, { role, name: resolvedName, employeeCode: mem?.employeeCode || null });
   }
 
@@ -588,7 +588,7 @@ export function buildReportSnapshotFromContext(
     const txActorRole =
       txActor?.role || (txSource === 'APPROVED_MOVEMENT' ? 'EMPLOYEE' : 'OWNER_ADMIN');
     const txActorName =
-      txActor?.name || (txActorRole === 'EMPLOYEE' ? 'Employee' : 'Owner / Admin');
+      txActor?.name || (txActorRole === 'EMPLOYEE' ? 'Employee' : 'Owner');
     const txActorCode = txActor?.employeeCode || null;
 
     for (const entry of entries) {

@@ -436,7 +436,7 @@ export const CommoditiesPage: React.FC = () => {
                     <Link
                       to={`${ROUTES.OWNER.COMMODITIES}/${encodeURIComponent(commodity.id)}`}
                       aria-label={`${t.commodities.viewDetails}: ${commodity.name}`}
-                      className="flex-1 p-5 pb-4 rounded-t-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#258DB1]"
+                      className="flex-1 p-5 pb-4 rounded-t-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#258DB1] dark:focus-visible:ring-[#525B6B]"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="space-y-1.5 min-w-0">
@@ -459,7 +459,7 @@ export const CommoditiesPage: React.FC = () => {
                             </span>
                           </span>
 
-                          <h3 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2] group-hover:text-[#15548A] dark:group-hover:text-[#38BDF8] transition-colors truncate pt-0.5">
+                          <h3 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2] group-hover:text-[#15548A] dark:group-hover:text-[#F4B51B] transition-colors truncate pt-0.5">
                             {commodity.name}
                           </h3>
                         </div>

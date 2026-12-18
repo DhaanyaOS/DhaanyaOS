@@ -472,6 +472,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
       normalized === roleLabel.trim().toLowerCase() ||
       normalized === 'owner / admin' ||
       normalized === 'owner/admin' ||
+      normalized === 'owner' ||
       normalized === 'employee'
     );
   }, []);
