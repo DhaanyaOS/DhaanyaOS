@@ -9,7 +9,10 @@ import {
   parseReportSlug,
 } from '../src/lib/stock-reports-schedule.js';
 import { buildReportSnapshotFromContext } from '../src/lib/stock-reports-builder.js';
-import { buildStockReportPdfDefinition } from '../src/lib/stock-reports-export.js';
+import {
+  buildStockReportExcelWorkbook,
+  buildStockReportPdfDefinition,
+} from '../src/lib/stock-reports-export.js';
 
 test('IST cron trigger matcher fires at exact Daily 12:00 AM, Weekly Sun 12:30 AM, Monthly 1st 1:00 AM, and Yearly Jan 1 2:00 AM IST', () => {
   // Regular weekday midnight IST (Thu Dec 17 2026 00:00 IST -> Dec 16 18:30Z)
@@ -346,4 +349,35 @@ test('buildReportSnapshotFromContext separates approved movements from direct en
   assert.match(aggWeight, /Outward: -300 kg/);
   assert.match(aggWeight, /Net: \+1,700 kg/);
   assert.match(aggValue, /1,04,000\.00/);
+
+  // Excel workbook matches branded style, chronological order, Sr. No., Owner label, no IST, and Total footers
+  const workbook = buildStockReportExcelWorkbook(report);
+  const summarySheet = workbook.getWorksheet('Summary & Current Stock');
+  const movementsSheet = workbook.getWorksheet('Stock Movements');
+  assert.ok(summarySheet);
+  assert.ok(movementsSheet);
+  assert.equal(workbook.model.media.length > 0, true);
+  assert.equal(summarySheet.getCell('C1').value, 'Daily Stock Exchange & Total Stock Report');
+  assert.equal(movementsSheet.getCell('C1').value, 'Daily Stock Exchange — Movements Detail');
+
+  const movementHeaderRow = movementsSheet.getRow(9);
+  const movementHeaders = (movementHeaderRow.values as Array<string | undefined>).slice(1);
+  assert.equal(movementHeaders[0], 'Sr. No.');
+  assert.equal(movementHeaders.includes('Vehicle Number'), true);
+  assert.equal(movementHeaders.some((h) => /IST/i.test(String(h || ''))), false);
+
+  // Earliest entry (tx-approved by Ramesh) is Row 10 with Sr. No. 1; latest (tx-direct by Harshwardhan) is Row 11 with Sr. No. 2
+  const firstMvRow = movementsSheet.getRow(10);
+  const secondMvRow = movementsSheet.getRow(11);
+  assert.equal(firstMvRow.getCell(1).value, 1);
+  assert.match(String(firstMvRow.getCell(6).value), /Ramesh \(Employee · EMP-001\)/);
+  assert.equal(firstMvRow.getCell(19).value, 'MH12XY9999');
+  assert.equal(secondMvRow.getCell(1).value, 2);
+  assert.match(String(secondMvRow.getCell(6).value), /Harshwardhan \(Owner\)/);
+  assert.equal(/Admin/i.test(String(secondMvRow.getCell(6).value)), false);
+
+  const mvTotalRow = movementsSheet.getRow(12);
+  assert.equal(mvTotalRow.getCell(1).value, 'Total');
+  assert.equal(mvTotalRow.getCell(15).value, 1700);
+  assert.equal(mvTotalRow.getCell(18).value, 104000);
 });

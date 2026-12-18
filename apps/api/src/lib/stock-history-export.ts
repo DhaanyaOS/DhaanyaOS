@@ -1,5 +1,19 @@
 import type { Response } from 'express';
+import ExcelJS from 'exceljs';
 import type { TDocumentDefinitions, TableCell } from 'pdfmake/interfaces.js';
+import {
+  addBrandedExcelHeader,
+  addExcelKpiStrip,
+  addExcelSectionTitle,
+  addStyledTableHeaderRow,
+  configureLandscapeSheet,
+  createBrandedWorkbook,
+  EXCEL_COLORS,
+  EXCEL_NUM_FMTS,
+  setExcelContentDisposition,
+  styleDataRow,
+  styleTotalFooterRow,
+} from './excel-brand.js';
 import {
   buildBrandHeaderSection,
   buildNestedItemsTableCell,
@@ -151,13 +165,7 @@ function resolveSignedItemKg(
   return Math.abs(item.quantityKg);
 }
 
-/**
- * Builds the DhaanyaOS-branded landscape A4 PDF definition for Stock History
- * and Scoped Stock Transaction History exports (Warehouse, Commodity, Employee).
- */
-export function buildUnifiedStockHistoryPdfDefinition(
-  ctx: UnifiedHistoryPdfContext
-): TDocumentDefinitions {
+function prepareUnifiedHistoryExportData(ctx: UnifiedHistoryPdfContext) {
   const presentation = getScopePresentation(ctx.exportScope);
   const commoditySearchLower = ctx.commoditySearch?.trim().toLowerCase();
 
@@ -236,6 +244,46 @@ export function buildUnifiedStockHistoryPdfDefinition(
       }
     }
   }
+
+  return {
+    presentation,
+    sortedEntries,
+    filterVisibleItems,
+    postedOrApprovedCount,
+    otherStatusCount,
+    aggInwardKg,
+    aggOutwardKg,
+    aggNetKg,
+    aggInwardValue,
+    aggOutwardValue,
+    aggTotalValue,
+    hasAnyPrice,
+    distinctVehicles,
+  };
+}
+
+/**
+ * Builds the DhaanyaOS-branded landscape A4 PDF definition for Stock History
+ * and Scoped Stock Transaction History exports (Warehouse, Commodity, Employee).
+ */
+export function buildUnifiedStockHistoryPdfDefinition(
+  ctx: UnifiedHistoryPdfContext
+): TDocumentDefinitions {
+  const {
+    presentation,
+    sortedEntries,
+    filterVisibleItems,
+    postedOrApprovedCount,
+    otherStatusCount,
+    aggInwardKg,
+    aggOutwardKg,
+    aggNetKg,
+    aggInwardValue,
+    aggOutwardValue,
+    aggTotalValue,
+    hasAnyPrice,
+    distinctVehicles,
+  } = prepareUnifiedHistoryExportData(ctx);
 
   const tableDataRows: TableCell[][] =
     sortedEntries.length > 0
@@ -527,6 +575,305 @@ export function streamUnifiedStockHistoryPdf(
   document.end();
 }
 
+/**
+ * Builds the DhaanyaOS-branded Excel workbook for Stock History
+ * and Scoped Stock Transaction History exports (Warehouse, Commodity, Employee).
+ */
+export function buildUnifiedStockHistoryExcelWorkbook(
+  ctx: UnifiedHistoryPdfContext
+): ExcelJS.Workbook {
+  const {
+    presentation,
+    sortedEntries,
+    filterVisibleItems,
+    postedOrApprovedCount,
+    otherStatusCount,
+    aggInwardKg,
+    aggOutwardKg,
+    aggNetKg,
+    aggInwardValue,
+    aggOutwardValue,
+    aggTotalValue,
+    hasAnyPrice,
+    distinctVehicles,
+  } = prepareUnifiedHistoryExportData(ctx);
+
+  const workbook = createBrandedWorkbook();
+  const sheet = workbook.addWorksheet(presentation.title.slice(0, 31));
+  const headers = [
+    'Sr. No.',
+    'Tx Date',
+    'Recorded Time',
+    'Status',
+    'Entered By',
+    'Warehouse',
+    'Commodity',
+    'Type',
+    'Quantity',
+    'Unit',
+    'Bag Wt (kg)',
+    'Norm Qty (kg)',
+    'Norm (T)',
+    'Signed Qty (kg)',
+    'Unit Price (INR)',
+    'Price Unit',
+    'Line Value (INR)',
+    'Vehicle Number',
+    'Party (Supplier / Customer)',
+    'Reference & Notes',
+  ];
+  const totalCols = headers.length;
+  sheet.columns = [
+    { key: 'srNo', width: 10 },
+    { key: 'txDate', width: 14 },
+    { key: 'createdAt', width: 22 },
+    { key: 'status', width: 18 },
+    { key: 'enteredBy', width: 28 },
+    { key: 'warehouse', width: 24 },
+    { key: 'commodity', width: 20 },
+    { key: 'type', width: 13 },
+    { key: 'qty', width: 12 },
+    { key: 'unit', width: 14 },
+    { key: 'bagWeight', width: 12 },
+    { key: 'normKg', width: 14 },
+    { key: 'normT', width: 12 },
+    { key: 'signedKg', width: 15 },
+    { key: 'pricePerUnit', width: 16 },
+    { key: 'priceUnit', width: 13 },
+    { key: 'lineValue', width: 17 },
+    { key: 'vehicle', width: 16 },
+    { key: 'party', width: 26 },
+    { key: 'notes', width: 32 },
+  ];
+
+  const firstMetaRow: Array<{ label: string; value: string }> = [
+    { label: 'Business', value: ctx.businessName },
+  ];
+  if (ctx.scopeSubject) {
+    firstMetaRow.push({ label: ctx.scopeSubject.label, value: ctx.scopeSubject.value });
+  }
+  firstMetaRow.push({ label: 'Source', value: presentation.sourceLabel });
+
+  let nextRow = addBrandedExcelHeader(workbook, sheet, {
+    title: presentation.title,
+    totalCols,
+    logoColSpan: 2,
+    metaRows: [
+      firstMetaRow,
+      [
+        {
+          label: 'Filters',
+          value:
+            ctx.filterLabels.length > 0
+              ? ctx.filterLabels.join(' | ')
+              : presentation.emptyFilterFallback,
+        },
+        { label: 'Report Generated', value: formatPdfTimestamp(ctx.generatedAt) },
+        { label: 'Total Entries', value: String(sortedEntries.length) },
+      ],
+    ],
+  });
+
+  nextRow = addExcelKpiStrip(sheet, nextRow, totalCols, [
+    { label: 'Total Entries', value: sortedEntries.length, numFmt: EXCEL_NUM_FMTS.integer },
+    { label: 'Posted / Approved', value: postedOrApprovedCount, numFmt: EXCEL_NUM_FMTS.integer },
+    { label: 'Pending / Other', value: otherStatusCount, numFmt: EXCEL_NUM_FMTS.integer },
+    { label: 'Total Inward', value: formatKgTonnes(aggInwardKg), colorArgb: EXCEL_COLORS.inwardGreen },
+    { label: 'Total Outward', value: formatKgTonnes(aggOutwardKg), colorArgb: EXCEL_COLORS.outwardRed },
+    {
+      label: 'Net Exchange',
+      value: `${aggNetKg >= 0 ? '+' : ''}${formatKgTonnes(aggNetKg)}`,
+      colorArgb: EXCEL_COLORS.brandNavy,
+    },
+  ]);
+
+  nextRow = addExcelSectionTitle(
+    sheet,
+    nextRow,
+    totalCols,
+    'Stock Entries & Transaction Details (Earliest to Latest)'
+  );
+
+  const headerRowNum = nextRow;
+  addStyledTableHeaderRow(sheet, headerRowNum, headers, [9, 11, 12, 13, 14, 15, 17]);
+  nextRow += 1;
+
+  if (sortedEntries.length === 0) {
+    const emptyRow = sheet.getRow(nextRow);
+    emptyRow.getCell(1).value = 'No stock entries match the selected filters.';
+    sheet.mergeCells(nextRow, 1, nextRow, totalCols);
+    styleDataRow(emptyRow, totalCols, { isEntryEnd: true });
+    nextRow += 1;
+  } else {
+    sortedEntries.forEach((entry, entryIndex) => {
+      const visibleItems = filterVisibleItems(entry);
+      const items = visibleItems.length > 0 ? visibleItems : [null];
+      const statusDisplay = `${formatHistoryStatusLabel(entry.status)}${
+        entry.reversalOfDocumentNumber ? ` · Rev of ${entry.reversalOfDocumentNumber}` : ''
+      }`;
+      const actorDisplay = formatActorDisplay(
+        entry.actorName,
+        entry.actorRole,
+        entry.actorEmployeeCode,
+        'Owner'
+      );
+      const warehouseDisplay = `${entry.warehouseName}${entry.warehouseCode ? ` (${entry.warehouseCode})` : ''}`;
+
+      const partyParts: string[] = [];
+      if (entry.senderName || entry.supplierName) {
+        const name = entry.senderName || entry.supplierName;
+        partyParts.push(`Supplier: ${name}${entry.senderCity ? ` (${entry.senderCity})` : ''}`);
+      } else if (entry.receiverName || entry.customerName) {
+        const name = entry.receiverName || entry.customerName;
+        partyParts.push(`Customer: ${name}${entry.receiverCity ? ` (${entry.receiverCity})` : ''}`);
+      }
+      const partyDisplay = partyParts.join(' | ') || '—';
+
+      const refAndNotes = [
+        entry.referenceNumber ? `Ref: ${entry.referenceNumber}` : null,
+        entry.notes ? `Notes: ${entry.notes}` : null,
+        entry.rejectionReason ? `Rejected: ${entry.rejectionReason}` : null,
+      ]
+        .filter(Boolean)
+        .join(' | ');
+
+      items.forEach((item, itemIdx) => {
+        const isLastItem = itemIdx === items.length - 1;
+        const signedKg = item ? resolveSignedItemKg(entry.transactionType, item) : 0;
+        const normKg = item ? item.quantityKg : 0;
+        const lineTotal = item
+          ? computePdfLineTotalPrice(
+              item.enteredQuantity,
+              item.enteredUnit,
+              item.quantityKg,
+              item.pricePerUnit,
+              item.priceUnit
+            )
+          : null;
+        const itemType = item ? item.entryType : entry.transactionType;
+
+        const row = sheet.getRow(nextRow);
+        row.values = [
+          entryIndex + 1,
+          entry.transactionDate,
+          formatPdfTimestamp(entry.createdAt),
+          statusDisplay,
+          actorDisplay,
+          warehouseDisplay,
+          item?.commodityName || '—',
+          itemType,
+          item?.enteredQuantity ?? '',
+          item?.enteredUnit || '',
+          item?.bagWeightKg ?? '',
+          item ? normKg : '',
+          item ? Math.round((normKg / 1000) * 1000) / 1000 : '',
+          item ? signedKg : '',
+          item?.pricePerUnit ?? '',
+          item?.priceUnit || '',
+          lineTotal ?? '',
+          entry.vehicleNumber || '—',
+          partyDisplay,
+          refAndNotes || '—',
+        ];
+        row.height = 22;
+        styleDataRow(row, totalCols, {
+          zebra: entryIndex % 2 === 1,
+          isInternalItemBreak: !isLastItem,
+          isEntryEnd: isLastItem,
+          rightAlignedCols: [9, 11, 12, 13, 14, 15, 17],
+          centerAlignedCols: [1],
+        });
+
+        row.getCell(1).numFmt = EXCEL_NUM_FMTS.integer;
+        row.getCell(9).numFmt = EXCEL_NUM_FMTS.qty;
+        row.getCell(11).numFmt = EXCEL_NUM_FMTS.qty;
+        row.getCell(12).numFmt = EXCEL_NUM_FMTS.qty;
+        row.getCell(13).numFmt = EXCEL_NUM_FMTS.tonnes;
+        row.getCell(14).numFmt = EXCEL_NUM_FMTS.signedQty;
+        row.getCell(15).numFmt = EXCEL_NUM_FMTS.unitPrice;
+        row.getCell(17).numFmt = EXCEL_NUM_FMTS.inr;
+
+        row.getCell(4).font = {
+          bold: true,
+          size: 10,
+          color: {
+            argb:
+              entry.status === 'POSTED' || entry.status === 'APPROVED'
+                ? EXCEL_COLORS.inwardGreen
+                : entry.status === 'PENDING_APPROVAL'
+                  ? EXCEL_COLORS.pendingAmber
+                  : EXCEL_COLORS.outwardRed,
+          },
+        };
+        row.getCell(8).font = {
+          bold: true,
+          size: 10,
+          color: {
+            argb: signedKg >= 0 ? EXCEL_COLORS.inwardGreen : EXCEL_COLORS.outwardRed,
+          },
+        };
+        row.getCell(14).font = {
+          bold: true,
+          size: 10,
+          color: {
+            argb: signedKg >= 0 ? EXCEL_COLORS.inwardGreen : EXCEL_COLORS.outwardRed,
+          },
+        };
+
+        nextRow += 1;
+      });
+    });
+
+    const totalRow = sheet.getRow(nextRow);
+    const weightSummaryNote = `In: +${Math.round(aggInwardKg).toLocaleString('en-IN')} kg | Out: -${Math.round(aggOutwardKg).toLocaleString('en-IN')} kg`;
+    totalRow.values = [
+      'Total',
+      `${sortedEntries.length} entries`,
+      '',
+      `Posted/Approved: ${postedOrApprovedCount}${otherStatusCount > 0 ? ` | Other: ${otherStatusCount}` : ''}`,
+      '',
+      '',
+      weightSummaryNote,
+      '',
+      '',
+      '',
+      '',
+      aggInwardKg + aggOutwardKg,
+      Math.round(((aggInwardKg + aggOutwardKg) / 1000) * 1000) / 1000,
+      aggNetKg,
+      '',
+      hasAnyPrice ? `In: ${formatInr(aggInwardValue)} | Out: ${formatInr(aggOutwardValue)}` : '',
+      hasAnyPrice ? aggTotalValue : '',
+      distinctVehicles.size > 0
+        ? `${distinctVehicles.size} vehicle${distinctVehicles.size === 1 ? '' : 's'}`
+        : '—',
+      '',
+      '',
+    ];
+    styleTotalFooterRow(totalRow, totalCols, [9, 11, 12, 13, 14, 15, 17]);
+    totalRow.getCell(12).numFmt = EXCEL_NUM_FMTS.qty;
+    totalRow.getCell(13).numFmt = EXCEL_NUM_FMTS.tonnes;
+    totalRow.getCell(14).numFmt = EXCEL_NUM_FMTS.signedQty;
+    if (hasAnyPrice) {
+      totalRow.getCell(17).numFmt = EXCEL_NUM_FMTS.inr;
+    }
+  }
+
+  configureLandscapeSheet(sheet, headerRowNum);
+  return workbook;
+}
+
+export async function streamUnifiedStockHistoryExcel(
+  res: Response,
+  ctx: UnifiedHistoryPdfContext,
+  filename: string
+): Promise<void> {
+  const workbook = buildUnifiedStockHistoryExcelWorkbook(ctx);
+  setExcelContentDisposition(res, filename);
+  await workbook.xlsx.write(res);
+  res.end();
+}
+
 export interface LegacyWarehouseHistoryItem {
   id: string;
   commodityId: string;
@@ -566,13 +913,7 @@ export interface LegacyWarehouseHistoryPdfContext {
   generatedAt: string;
 }
 
-/**
- * Builds the DhaanyaOS-branded landscape A4 PDF definition for the warehouse-scoped
- * transaction history endpoint (`GET /api/stock/warehouses/:warehouseId/history/export`).
- */
-export function buildWarehouseStockHistoryPdfDefinition(
-  ctx: LegacyWarehouseHistoryPdfContext
-): TDocumentDefinitions {
+function prepareWarehouseHistoryExportData(ctx: LegacyWarehouseHistoryPdfContext) {
   const sortedTxs = [...ctx.transactions].sort((a, b) => {
     if (a.transactionDate !== b.transactionDate) {
       return a.transactionDate.localeCompare(b.transactionDate);
@@ -604,6 +945,34 @@ export function buildWarehouseStockHistoryPdfDefinition(
       aggNetKg += signedKg;
     }
   }
+
+  return {
+    sortedTxs,
+    postedCount,
+    reversedCount,
+    aggInwardKg,
+    aggOutwardKg,
+    aggNetKg,
+    distinctVehicles,
+  };
+}
+
+/**
+ * Builds the DhaanyaOS-branded landscape A4 PDF definition for the warehouse-scoped
+ * transaction history endpoint (`GET /api/stock/warehouses/:warehouseId/history/export`).
+ */
+export function buildWarehouseStockHistoryPdfDefinition(
+  ctx: LegacyWarehouseHistoryPdfContext
+): TDocumentDefinitions {
+  const {
+    sortedTxs,
+    postedCount,
+    reversedCount,
+    aggInwardKg,
+    aggOutwardKg,
+    aggNetKg,
+    distinctVehicles,
+  } = prepareWarehouseHistoryExportData(ctx);
 
   const dataRows: TableCell[][] =
     sortedTxs.length > 0
@@ -845,4 +1214,249 @@ export function streamWarehouseStockHistoryPdf(
   });
   document.pipe(res);
   document.end();
+}
+
+/**
+ * Builds the DhaanyaOS-branded Excel workbook for the warehouse-scoped transaction
+ * history endpoint (`GET /api/stock/warehouses/:warehouseId/history/export?format=xlsx`).
+ */
+export function buildWarehouseStockHistoryExcelWorkbook(
+  ctx: LegacyWarehouseHistoryPdfContext
+): ExcelJS.Workbook {
+  const {
+    sortedTxs,
+    postedCount,
+    reversedCount,
+    aggInwardKg,
+    aggOutwardKg,
+    aggNetKg,
+    distinctVehicles,
+  } = prepareWarehouseHistoryExportData(ctx);
+
+  const workbook = createBrandedWorkbook();
+  const sheet = workbook.addWorksheet('Warehouse Stock History');
+  const headers = [
+    'Sr. No.',
+    'Tx Date',
+    'Recorded Time',
+    'Status',
+    'Entered By',
+    'Warehouse',
+    'Commodity',
+    'Direction',
+    'Quantity',
+    'Unit',
+    'Bag Wt (kg)',
+    'Norm Qty (kg)',
+    'Norm (T)',
+    'Signed Qty (kg)',
+    'Vehicle Number',
+    'Party (Supplier / Customer)',
+    'Reference #',
+  ];
+  const totalCols = headers.length;
+  sheet.columns = [
+    { key: 'srNo', width: 10 },
+    { key: 'txDate', width: 14 },
+    { key: 'createdAt', width: 22 },
+    { key: 'status', width: 16 },
+    { key: 'enteredBy', width: 26 },
+    { key: 'warehouse', width: 24 },
+    { key: 'commodity', width: 20 },
+    { key: 'direction', width: 13 },
+    { key: 'qty', width: 12 },
+    { key: 'unit', width: 14 },
+    { key: 'bagWeight', width: 12 },
+    { key: 'normKg', width: 14 },
+    { key: 'normT', width: 12 },
+    { key: 'signedKg', width: 15 },
+    { key: 'vehicle', width: 16 },
+    { key: 'party', width: 26 },
+    { key: 'reference', width: 18 },
+  ];
+
+  const warehouseDisplay = `${ctx.warehouseName}${ctx.warehouseCode ? ` (${ctx.warehouseCode})` : ''}`;
+
+  let nextRow = addBrandedExcelHeader(workbook, sheet, {
+    title: 'Warehouse Stock Transaction Report',
+    totalCols,
+    logoColSpan: 2,
+    metaRows: [
+      [
+        { label: 'Business', value: ctx.businessName },
+        { label: 'Warehouse', value: warehouseDisplay },
+        { label: 'Source', value: 'Warehouse Stock Details' },
+      ],
+      [
+        {
+          label: 'Filters',
+          value:
+            ctx.filterLabels.length > 0
+              ? ctx.filterLabels.join(' | ')
+              : 'None (All Warehouse Transactions)',
+        },
+        { label: 'Report Generated', value: formatPdfTimestamp(ctx.generatedAt) },
+        { label: 'Total Transactions', value: String(sortedTxs.length) },
+      ],
+    ],
+  });
+
+  nextRow = addExcelKpiStrip(sheet, nextRow, totalCols, [
+    { label: 'Total Transactions', value: sortedTxs.length, numFmt: EXCEL_NUM_FMTS.integer },
+    { label: 'Posted', value: postedCount, numFmt: EXCEL_NUM_FMTS.integer },
+    { label: 'Reversed', value: reversedCount, numFmt: EXCEL_NUM_FMTS.integer },
+    { label: 'Total Inward', value: formatKgTonnes(aggInwardKg), colorArgb: EXCEL_COLORS.inwardGreen },
+    { label: 'Total Outward', value: formatKgTonnes(aggOutwardKg), colorArgb: EXCEL_COLORS.outwardRed },
+    {
+      label: 'Net Exchange',
+      value: `${aggNetKg >= 0 ? '+' : ''}${formatKgTonnes(aggNetKg)}`,
+      colorArgb: EXCEL_COLORS.brandNavy,
+    },
+  ]);
+
+  nextRow = addExcelSectionTitle(
+    sheet,
+    nextRow,
+    totalCols,
+    'Warehouse Stock Transactions (Earliest to Latest)'
+  );
+
+  const headerRowNum = nextRow;
+  addStyledTableHeaderRow(sheet, headerRowNum, headers, [9, 11, 12, 13, 14]);
+  nextRow += 1;
+
+  if (sortedTxs.length === 0) {
+    const emptyRow = sheet.getRow(nextRow);
+    emptyRow.getCell(1).value = 'No stock transactions match the selected filters.';
+    sheet.mergeCells(nextRow, 1, nextRow, totalCols);
+    styleDataRow(emptyRow, totalCols, { isEntryEnd: true });
+    nextRow += 1;
+  } else {
+    sortedTxs.forEach((tx, txIndex) => {
+      const items = tx.entries.length > 0 ? tx.entries : [null];
+      const statusDisplay = `${tx.status === 'REVERSED' ? 'Reversed' : 'Posted'}${
+        tx.reversalOfDocumentNumber ? ` · Rev of ${tx.reversalOfDocumentNumber}` : ''
+      }`;
+      const actorDisplay = formatActorDisplay(tx.actorName, tx.actorRole, null, 'Owner');
+      const partyDisplay = tx.supplierName
+        ? `Supplier: ${tx.supplierName}`
+        : tx.customerName
+          ? `Customer: ${tx.customerName}`
+          : '—';
+
+      items.forEach((item, itemIdx) => {
+        const isLastItem = itemIdx === items.length - 1;
+        const signedKg = item
+          ? item.direction === -1
+            ? -Math.abs(item.quantityKg)
+            : Math.abs(item.quantityKg)
+          : 0;
+        const normKg = item ? item.quantityKg : 0;
+        const directionLabel =
+          item && item.entryType === 'OPENING'
+            ? 'OPENING'
+            : signedKg >= 0
+              ? 'INWARD'
+              : 'OUTWARD';
+
+        const row = sheet.getRow(nextRow);
+        row.values = [
+          txIndex + 1,
+          tx.transactionDate,
+          formatPdfTimestamp(tx.createdAt),
+          statusDisplay,
+          actorDisplay,
+          warehouseDisplay,
+          item?.commodityName || '—',
+          directionLabel,
+          item?.enteredQuantity ?? '',
+          item?.enteredUnit || '',
+          item?.bagWeightKg ?? '',
+          item ? normKg : '',
+          item ? Math.round((normKg / 1000) * 1000) / 1000 : '',
+          item ? signedKg : '',
+          tx.vehicleNumber || '—',
+          partyDisplay,
+          tx.referenceNumber || '—',
+        ];
+        row.height = 22;
+        styleDataRow(row, totalCols, {
+          zebra: txIndex % 2 === 1,
+          isInternalItemBreak: !isLastItem,
+          isEntryEnd: isLastItem,
+          rightAlignedCols: [9, 11, 12, 13, 14],
+          centerAlignedCols: [1],
+        });
+
+        row.getCell(1).numFmt = EXCEL_NUM_FMTS.integer;
+        row.getCell(9).numFmt = EXCEL_NUM_FMTS.qty;
+        row.getCell(11).numFmt = EXCEL_NUM_FMTS.qty;
+        row.getCell(12).numFmt = EXCEL_NUM_FMTS.qty;
+        row.getCell(13).numFmt = EXCEL_NUM_FMTS.tonnes;
+        row.getCell(14).numFmt = EXCEL_NUM_FMTS.signedQty;
+
+        row.getCell(8).font = {
+          bold: true,
+          size: 10,
+          color: { argb: signedKg >= 0 ? EXCEL_COLORS.inwardGreen : EXCEL_COLORS.outwardRed },
+        };
+        row.getCell(14).font = {
+          bold: true,
+          size: 10,
+          color: { argb: signedKg >= 0 ? EXCEL_COLORS.inwardGreen : EXCEL_COLORS.outwardRed },
+        };
+
+        nextRow += 1;
+      });
+    });
+
+    const totalRow = sheet.getRow(nextRow);
+    const weightSummaryNote = `In: +${Math.round(aggInwardKg).toLocaleString('en-IN')} kg | Out: -${Math.round(aggOutwardKg).toLocaleString('en-IN')} kg`;
+    totalRow.values = [
+      'Total',
+      `${sortedTxs.length} ${sortedTxs.length === 1 ? 'entry' : 'entries'}`,
+      '',
+      `Posted: ${postedCount}${reversedCount > 0 ? ` | Reversed: ${reversedCount}` : ''}`,
+      '',
+      '',
+      weightSummaryNote,
+      '',
+      '',
+      '',
+      '',
+      aggInwardKg + aggOutwardKg,
+      Math.round(((aggInwardKg + aggOutwardKg) / 1000) * 1000) / 1000,
+      aggNetKg,
+      distinctVehicles.size > 0
+        ? `${distinctVehicles.size} vehicle${distinctVehicles.size === 1 ? '' : 's'}`
+        : '—',
+      '',
+      '',
+    ];
+    styleTotalFooterRow(totalRow, totalCols, [9, 11, 12, 13, 14]);
+    totalRow.getCell(12).numFmt = EXCEL_NUM_FMTS.qty;
+    totalRow.getCell(13).numFmt = EXCEL_NUM_FMTS.tonnes;
+    totalRow.getCell(14).numFmt = EXCEL_NUM_FMTS.signedQty;
+  }
+
+  configureLandscapeSheet(sheet, headerRowNum);
+  return workbook;
+}
+
+export async function streamWarehouseStockHistoryExcel(
+  res: Response,
+  ctx: LegacyWarehouseHistoryPdfContext,
+  filename?: string
+): Promise<void> {
+  const workbook = buildWarehouseStockHistoryExcelWorkbook(ctx);
+  if (filename) {
+    setExcelContentDisposition(res, filename);
+  } else {
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+  }
+  await workbook.xlsx.write(res);
+  res.end();
 }

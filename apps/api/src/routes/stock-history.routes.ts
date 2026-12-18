@@ -1,5 +1,4 @@
 import { Router, Request, Response } from 'express';
-import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/auth.js';
 import { createUserSupabaseClient } from '../lib/supabase.js';
@@ -9,6 +8,7 @@ import {
 } from '../lib/membership.js';
 import {
   type StockHistoryExportScope,
+  streamUnifiedStockHistoryExcel,
   streamUnifiedStockHistoryPdf,
 } from '../lib/stock-history-export.js';
 
@@ -701,21 +701,6 @@ async function loadUnifiedStockHistory(
   return { entries: filtered, actors: actorsList };
 }
 
-const EXPORT_HEADERS = [
-  'Date',
-  'Doc / Entry',
-  'Warehouse',
-  'Type',
-  'Status',
-  'Entered By',
-  'Commodity',
-  'Quantity',
-  'Unit',
-  'Norm. (kg)',
-  'Supplier / Customer',
-  'Vehicle / Ref',
-];
-
 function formatExportStatus(status: UnifiedStockHistoryStatus): string {
   switch (status) {
     case 'POSTED':
@@ -731,47 +716,6 @@ function formatExportStatus(status: UnifiedStockHistoryStatus): string {
     case 'REVERSED':
       return 'Reversed';
   }
-}
-
-function formatExportType(entry: UnifiedStockHistoryEntryDto): string {
-  if (entry.transactionType === 'OPENING') return 'Opening balance';
-  if (entry.transactionType === 'REVERSAL') {
-    return entry.reversalOfDocumentNumber ? `Reversal (${entry.reversalOfDocumentNumber})` : 'Reversal';
-  }
-  return entry.transactionType === 'INWARD' ? 'Inward' : 'Outward';
-}
-
-function buildExportRows(
-  entries: UnifiedStockHistoryEntryDto[]
-): Array<Array<string | number | Date>> {
-  return entries.flatMap((entry) => {
-    const items = entry.items.length > 0 ? entry.items : [null];
-    const party = entry.supplierName || entry.customerName || '';
-    const vehicleOrRef = [entry.vehicleNumber, entry.referenceNumber].filter(Boolean).join(' / ');
-    const roleLabel = entry.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner / Admin';
-    const isGenericActorName =
-      entry.actorName.trim().toLowerCase() === roleLabel.toLowerCase() ||
-      entry.actorName.trim().toLowerCase() === 'owner/admin';
-    const actorDisplay = isGenericActorName
-      ? entry.actorName
-      : `${entry.actorName} (${roleLabel})`;
-    const docLabel = entry.documentNumber || (entry.entrySource === 'SUBMISSION' ? 'Submission' : '');
-
-    return items.map((item) => [
-      new Date(`${entry.transactionDate}T00:00:00.000Z`),
-      docLabel,
-      entry.warehouseName,
-      formatExportType(entry),
-      formatExportStatus(entry.status),
-      actorDisplay,
-      item?.commodityName || '',
-      item?.enteredQuantity ?? '',
-      item?.enteredUnit || '',
-      item?.quantityKg ?? '',
-      party,
-      vehicleOrRef,
-    ]);
-  });
 }
 
 async function resolveExportContextAndFilters(
@@ -853,57 +797,6 @@ async function resolveExportContextAndFilters(
   if (filters.customer) labels.push(`Customer: ${filters.customer}`);
 
   return { filterLabels: labels, scopeSubject };
-}
-
-function setExportDisposition(res: Response, exportDate: string, format: 'xlsx' | 'pdf'): void {
-  const filename = `stock-history-${exportDate}.${format}`;
-  res.setHeader(
-    'Content-Disposition',
-    `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`
-  );
-}
-
-async function streamExcelExport(
-  res: Response,
-  entries: UnifiedStockHistoryEntryDto[],
-  exportDate: string
-): Promise<void> {
-  res.setHeader(
-    'Content-Type',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-  );
-  setExportDisposition(res, exportDate, 'xlsx');
-
-  const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
-    stream: res,
-    useStyles: true,
-    useSharedStrings: true,
-  });
-  const worksheet = workbook.addWorksheet('Stock History');
-  worksheet.columns = [
-    { header: EXPORT_HEADERS[0], key: 'date', width: 14, style: { numFmt: 'dd-mmm-yyyy' } },
-    { header: EXPORT_HEADERS[1], key: 'doc', width: 16 },
-    { header: EXPORT_HEADERS[2], key: 'warehouse', width: 22 },
-    { header: EXPORT_HEADERS[3], key: 'type', width: 16 },
-    { header: EXPORT_HEADERS[4], key: 'status', width: 18 },
-    { header: EXPORT_HEADERS[5], key: 'actor', width: 26 },
-    { header: EXPORT_HEADERS[6], key: 'commodity', width: 22 },
-    { header: EXPORT_HEADERS[7], key: 'quantity', width: 14, style: { numFmt: '#,##0.###' } },
-    { header: EXPORT_HEADERS[8], key: 'unit', width: 14 },
-    { header: EXPORT_HEADERS[9], key: 'normKg', width: 14, style: { numFmt: '#,##0.###' } },
-    { header: EXPORT_HEADERS[10], key: 'party', width: 26 },
-    { header: EXPORT_HEADERS[11], key: 'vehicleRef', width: 22 },
-  ];
-  worksheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  worksheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF15548A' } };
-  worksheet.getRow(1).commit();
-
-  for (const rowValues of buildExportRows(entries)) {
-    worksheet.addRow(rowValues).commit();
-  }
-
-  worksheet.commit();
-  await workbook.commit();
 }
 
 stockHistoryRouter.get(
@@ -1034,32 +927,36 @@ stockHistoryRouter.get(
 
       const generatedAt = new Date().toISOString();
       const exportDate = generatedAt.slice(0, 10);
+      const { filterLabels, scopeSubject } = await resolveExportContextAndFilters(
+        userClient,
+        membership.businessId,
+        filters,
+        actors,
+        resolvedScope
+      );
+      const exportContext = {
+        entries,
+        businessName: businessResult.data?.name || 'DhaanyaOS Business',
+        exportScope: resolvedScope,
+        scopeSubject,
+        filterLabels,
+        commodityFilterId: filters.commodityId,
+        commoditySearch: filters.commoditySearch,
+        hasExplicitStatusFilter: Boolean(filters.status),
+        generatedAt,
+      };
 
       if (formatResult.data === 'xlsx') {
-        await streamExcelExport(res, entries, exportDate);
-      } else {
-        const { filterLabels, scopeSubject } = await resolveExportContextAndFilters(
-          userClient,
-          membership.businessId,
-          filters,
-          actors,
-          resolvedScope
+        await streamUnifiedStockHistoryExcel(
+          res,
+          exportContext,
+          `stock-history-${exportDate}.xlsx`
         );
-        const filename = `stock-history-${exportDate}.pdf`;
+      } else {
         streamUnifiedStockHistoryPdf(
           res,
-          {
-            entries,
-            businessName: businessResult.data?.name || 'DhaanyaOS Business',
-            exportScope: resolvedScope,
-            scopeSubject,
-            filterLabels,
-            commodityFilterId: filters.commodityId,
-            commoditySearch: filters.commoditySearch,
-            hasExplicitStatusFilter: Boolean(filters.status),
-            generatedAt,
-          },
-          filename
+          exportContext,
+          `stock-history-${exportDate}.pdf`
         );
       }
     } catch (error) {

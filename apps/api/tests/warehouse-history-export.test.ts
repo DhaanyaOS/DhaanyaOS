@@ -7,7 +7,9 @@ import {
   WAREHOUSE_HISTORY_EXPORT_HEADERS,
 } from '../src/lib/warehouse-history-export.js';
 import {
+  buildUnifiedStockHistoryExcelWorkbook,
   buildUnifiedStockHistoryPdfDefinition,
+  buildWarehouseStockHistoryExcelWorkbook,
   buildWarehouseStockHistoryPdfDefinition,
 } from '../src/lib/stock-history-export.js';
 
@@ -315,4 +317,187 @@ test('warehouse scoped history PDF follows branded layout, Owner label, chronolo
   const totalWeight =
     typeof mainTable.body[2][3] === 'string' ? mainTable.body[2][3] : mainTable.body[2][3].text;
   assert.match(totalWeight, /Inward: \+1,000 kg \(1\.000 T\)/);
+});
+
+test('unified & warehouse Excel workbooks follow branded style, scope, commodity filter, chronological order, and totals', () => {
+  const unifiedWorkbook = buildUnifiedStockHistoryExcelWorkbook({
+    businessName: 'Kishor_Agro',
+    exportScope: 'COMMODITY_DETAILS',
+    scopeSubject: { label: 'Commodity', value: 'Soyabean' },
+    filterLabels: ['Warehouse: A_Warehouse (WH-001)'],
+    commodityFilterId: 'c-soy',
+    hasExplicitStatusFilter: false,
+    generatedAt: '2026-12-17T12:00:00.000Z',
+    entries: [
+      {
+        id: 'tx-latest',
+        entrySource: 'DIRECT',
+        documentNumber: 'STK-000002',
+        reversalOfDocumentNumber: null,
+        warehouseId: 'wh-1',
+        warehouseName: 'A_Warehouse',
+        warehouseCode: 'WH-001',
+        transactionType: 'OUTWARD',
+        status: 'POSTED',
+        transactionDate: '2026-12-16',
+        createdAt: '2026-12-16T10:00:00.000Z',
+        actorUserId: 'u-1',
+        actorRole: 'OWNER_ADMIN',
+        actorName: 'Harshwardhan',
+        actorEmployeeCode: null,
+        referenceNumber: null,
+        vehicleNumber: null,
+        senderName: null,
+        senderCity: null,
+        receiverName: 'Buyer A',
+        receiverCity: 'Pune',
+        supplierName: null,
+        customerName: 'Buyer A',
+        notes: null,
+        rejectionReason: null,
+        items: [
+          {
+            id: 'i-soy-out',
+            commodityId: 'c-soy',
+            commodityName: 'Soyabean',
+            entryType: 'OUTWARD',
+            direction: -1,
+            enteredQuantity: 10,
+            enteredUnit: 'BAG',
+            bagWeightKg: 30,
+            quantityKg: 300,
+            signedQuantityKg: -300,
+            pricePerUnit: 1800,
+            priceUnit: 'BAG',
+          },
+          {
+            id: 'i-toor-out',
+            commodityId: 'c-toor',
+            commodityName: 'Toor_Daal',
+            entryType: 'OUTWARD',
+            direction: -1,
+            enteredQuantity: 5,
+            enteredUnit: 'BAG',
+            bagWeightKg: 30,
+            quantityKg: 150,
+            signedQuantityKg: -150,
+            pricePerUnit: 2000,
+            priceUnit: 'BAG',
+          },
+        ],
+      },
+      {
+        id: 'sub-earliest',
+        entrySource: 'SUBMISSION',
+        documentNumber: 'SUB-000001',
+        reversalOfDocumentNumber: null,
+        warehouseId: 'wh-1',
+        warehouseName: 'A_Warehouse',
+        warehouseCode: 'WH-001',
+        transactionType: 'INWARD',
+        status: 'APPROVED',
+        transactionDate: '2026-12-15',
+        createdAt: '2026-12-15T08:00:00.000Z',
+        actorUserId: 'u-2',
+        actorRole: 'EMPLOYEE',
+        actorName: 'harsh',
+        actorEmployeeCode: 'EMP-0001',
+        referenceNumber: 'REF-1',
+        vehicleNumber: 'MH12AB1234',
+        senderName: 'Farm X',
+        senderCity: 'Nashik',
+        receiverName: null,
+        receiverCity: null,
+        supplierName: 'Farm X',
+        customerName: null,
+        notes: 'Good batch',
+        rejectionReason: null,
+        items: [
+          {
+            id: 'i-soy-in',
+            commodityId: 'c-soy',
+            commodityName: 'Soyabean',
+            entryType: 'INWARD',
+            direction: 1,
+            enteredQuantity: 2,
+            enteredUnit: 'METRIC_TONNE',
+            bagWeightKg: null,
+            quantityKg: 2000,
+            signedQuantityKg: 2000,
+            pricePerUnit: 50000,
+            priceUnit: 'METRIC_TONNE',
+          },
+        ],
+      },
+    ],
+  });
+
+  const unifiedSheet = unifiedWorkbook.getWorksheet(1);
+  assert.ok(unifiedSheet);
+  assert.equal(unifiedWorkbook.model.media.length > 0, true);
+  assert.equal(unifiedSheet.getCell('C1').value, 'Commodity Stock Transaction Report');
+
+  // Table header is row 9, Entry 1 (2026-12-15) row 10, Entry 2 (2026-12-16) row 11, Total row 12
+  assert.equal(unifiedSheet.getRow(9).getCell(1).value, 'Sr. No.');
+  assert.equal(unifiedSheet.getRow(10).getCell(1).value, 1);
+  assert.match(String(unifiedSheet.getRow(10).getCell(5).value), /harsh \(Employee · EMP-0001\)/);
+  assert.equal(unifiedSheet.getRow(10).getCell(18).value, 'MH12AB1234');
+
+  assert.equal(unifiedSheet.getRow(11).getCell(1).value, 2);
+  assert.match(String(unifiedSheet.getRow(11).getCell(5).value), /Harshwardhan \(Owner\)/);
+  assert.equal(/Admin/i.test(String(unifiedSheet.getRow(11).getCell(5).value)), false);
+  assert.equal(unifiedSheet.getRow(11).getCell(7).value, 'Soyabean');
+
+  assert.equal(unifiedSheet.getRow(12).getCell(1).value, 'Total');
+  assert.equal(unifiedSheet.getRow(12).getCell(14).value, 1700);
+  assert.equal(unifiedSheet.getRow(12).getCell(17).value, 118000);
+
+  const whWorkbook = buildWarehouseStockHistoryExcelWorkbook({
+    businessName: 'Kishor_Agro',
+    warehouseName: 'A_Warehouse',
+    warehouseCode: 'WH-001',
+    filterLabels: ['Direction: INWARD'],
+    generatedAt: '2026-12-17T12:00:00.000Z',
+    transactions: [
+      {
+        id: 'tx-1',
+        documentNumber: 'STK-000001',
+        transactionType: 'INWARD',
+        status: 'POSTED',
+        transactionDate: '2026-12-15',
+        referenceNumber: 'REF-10',
+        vehicleNumber: 'MH14AA1111',
+        supplierName: 'Farm Z',
+        customerName: null,
+        createdAt: '2026-12-15T10:00:00.000Z',
+        actorUserId: 'u-1',
+        actorRole: 'OWNER_ADMIN',
+        actorName: 'Harshwardhan',
+        reversalOfDocumentNumber: null,
+        entries: [
+          {
+            id: 'e-1',
+            commodityId: 'c-1',
+            commodityName: 'Toor_Daal',
+            entryType: 'INWARD',
+            direction: 1,
+            enteredQuantity: 10,
+            enteredUnit: 'QUINTAL',
+            bagWeightKg: null,
+            quantityKg: 1000,
+          },
+        ],
+      },
+    ],
+  });
+
+  const whSheet = whWorkbook.getWorksheet('Warehouse Stock History');
+  assert.ok(whSheet);
+  assert.equal(whSheet.getCell('C1').value, 'Warehouse Stock Transaction Report');
+  assert.equal(whSheet.getRow(9).getCell(1).value, 'Sr. No.');
+  assert.equal(whSheet.getRow(10).getCell(1).value, 1);
+  assert.match(String(whSheet.getRow(10).getCell(5).value), /Harshwardhan \(Owner\)/);
+  assert.equal(whSheet.getRow(10).getCell(15).value, 'MH14AA1111');
+  assert.equal(whSheet.getRow(11).getCell(1).value, 'Total');
+  assert.equal(whSheet.getRow(11).getCell(14).value, 1000);
 });

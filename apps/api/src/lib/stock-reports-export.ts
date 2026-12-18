@@ -3,6 +3,19 @@ import ExcelJS from 'exceljs';
 import type { TDocumentDefinitions, TableCell } from 'pdfmake/interfaces.js';
 import { StockReportDetail } from './stock-reports-builder.js';
 import {
+  addBrandedExcelHeader,
+  addExcelKpiStrip,
+  addExcelSectionTitle,
+  addStyledTableHeaderRow,
+  configureLandscapeSheet,
+  createBrandedWorkbook,
+  EXCEL_COLORS,
+  EXCEL_NUM_FMTS,
+  setExcelContentDisposition,
+  styleDataRow,
+  styleTotalFooterRow,
+} from './excel-brand.js';
+import {
   buildBrandHeaderSection,
   buildNestedItemsTableCell,
   formatActorDisplay,
@@ -24,25 +37,32 @@ function sanitizeFilenameSegment(value: string): string {
   );
 }
 
+function getReportExportFilename(
+  report: StockReportDetail,
+  format: 'xlsx' | 'pdf'
+): string {
+  const bizSlug = sanitizeFilenameSegment(report.businessName);
+  const typeSlug = report.reportType.toLowerCase();
+  const periodSlug = sanitizeFilenameSegment(report.periodKey);
+  return `${bizSlug}-${typeSlug}-stock-report-${periodSlug}.${format}`;
+}
+
 function setReportExportDisposition(
   res: Response,
   report: StockReportDetail,
   format: 'xlsx' | 'pdf'
 ): void {
-  const bizSlug = sanitizeFilenameSegment(report.businessName);
-  const typeSlug = report.reportType.toLowerCase();
-  const periodSlug = sanitizeFilenameSegment(report.periodKey);
-  const filename = `${bizSlug}-${typeSlug}-stock-report-${periodSlug}.${format}`;
+  const filename = getReportExportFilename(report, format);
   res.setHeader(
     'Content-Disposition',
     `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`
   );
 }
 
-function formatSourceLabel(source: string): string {
-  if (source === 'APPROVED_MOVEMENT') return 'Approved Stock Movement';
-  if (source === 'OWNER_DIRECT_ENTRY') return 'Owner Direct Entry';
-  return 'Reversal Entry';
+function formatReportSourceStatus(source: string, status: string): string {
+  if (status === 'REVERSED' || source === 'REVERSAL') return 'Reversed';
+  if (source === 'APPROVED_MOVEMENT') return 'Approved';
+  return 'Posted (Direct)';
 }
 
 function formatReportTypeName(reportType: StockReportDetail['reportType']): string {
@@ -50,115 +70,134 @@ function formatReportTypeName(reportType: StockReportDetail['reportType']): stri
 }
 
 /**
- * Streams a multi-sheet Excel workbook containing:
- *   1) Summary, Warehouse & Commodity Current Stock After Changes (with Last Movement By) + User Breakdown
- *   2) Approved Stock Movements & Owner Direct Stock Entries (with full actor/party/pricing details)
+ * Builds the DhaanyaOS-branded multi-sheet Excel workbook for Stock Reports:
+ *   1) Summary & Current Stock (Wordmark header, 6-KPI strip, Warehouse/Commodity balances + Total, User breakdown + Total)
+ *   2) Stock Movements (Chronological earliest-to-latest, Sr. No., separate Vehicle Number, multi-item grouping, Total footer)
  */
-export async function streamStockReportExcel(
-  res: Response,
-  report: StockReportDetail
-): Promise<void> {
-  res.setHeader(
-    'Content-Type',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-  );
-  setReportExportDisposition(res, report, 'xlsx');
-
-  const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
-    stream: res,
-    useStyles: true,
-    useSharedStrings: true,
-  });
+export function buildStockReportExcelWorkbook(report: StockReportDetail): ExcelJS.Workbook {
+  const workbook = createBrandedWorkbook();
+  const reportTypeName = formatReportTypeName(report.reportType);
 
   // Sheet 1: Summary & Current Stock
   const summarySheet = workbook.addWorksheet('Summary & Current Stock');
+  const summaryTotalCols = 10;
   summarySheet.columns = [
-    { key: 'col1', width: 26 },
-    { key: 'col2', width: 15 },
-    { key: 'col3', width: 22 },
-    { key: 'col4', width: 17, style: { numFmt: '#,##0.###' } },
-    { key: 'col5', width: 17, style: { numFmt: '#,##0.###' } },
-    { key: 'col6', width: 17, style: { numFmt: '#,##0.###' } },
-    { key: 'col7', width: 17, style: { numFmt: '#,##0.###' } },
-    { key: 'col8', width: 20, style: { numFmt: '#,##0.###' } },
-    { key: 'col9', width: 17, style: { numFmt: '#,##0.###' } },
-    { key: 'col10', width: 38 },
+    { key: 'warehouse', width: 24 },
+    { key: 'code', width: 13 },
+    { key: 'commodity', width: 22 },
+    { key: 'opening', width: 16, style: { numFmt: EXCEL_NUM_FMTS.qty } },
+    { key: 'inward', width: 16, style: { numFmt: EXCEL_NUM_FMTS.qty } },
+    { key: 'outward', width: 16, style: { numFmt: EXCEL_NUM_FMTS.qty } },
+    { key: 'net', width: 16, style: { numFmt: EXCEL_NUM_FMTS.signedQty } },
+    { key: 'closingKg', width: 18, style: { numFmt: EXCEL_NUM_FMTS.qty } },
+    { key: 'closingT', width: 16, style: { numFmt: EXCEL_NUM_FMTS.tonnes } },
+    { key: 'lastMovedBy', width: 38 },
   ];
 
-  const titleRow = summarySheet.addRow([
-    `DhaanyaOS — ${report.reportType} Stock Exchange & Total Stock Report`,
-  ]);
-  titleRow.font = { bold: true, size: 13, color: { argb: 'FF15548A' } };
-  titleRow.commit();
-
-  summarySheet
-    .addRow([
-      `Business: ${report.businessName}`,
-      `Period: ${report.periodLabel}`,
-      `Range: ${report.periodStartDate} to ${report.periodEndDate}`,
-    ])
-    .commit();
-  summarySheet
-    .addRow([
-      `Scheduled Window (IST): ${report.scheduledForIst}`,
-      `Generated At (IST): ${report.generatedAtIst}`,
-      `Trigger: ${report.triggerSource}`,
-    ])
-    .commit();
-  summarySheet.addRow([]).commit();
-
-  const kpiHeader = summarySheet.addRow(['Report Metric', 'Value']);
-  kpiHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  kpiHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF15548A' } };
-  kpiHeader.commit();
-
-  const kpiRows: Array<[string, number | string]> = [
-    ['Approved Stock Movements (Employee)', report.summary.approvedMovementCount],
-    ['Owner Direct Stock Entries', report.summary.directEntryCount],
-    ['Reversal Transactions', report.summary.reversalCount],
-    ['Opening Total Stock (kg)', report.summary.openingTotalStockKg],
-    ['Total Period Inward (kg)', report.summary.totalInwardKg],
-    ['Total Period Outward (kg)', report.summary.totalOutwardKg],
-    ['Net Stock Exchange (kg)', report.summary.netChangeKg],
-    ['Current Total Stock After Changes (kg)', report.summary.closingTotalStockKg],
-    [
-      'Current Total Stock After Changes (Tonnes)',
-      Math.round((report.summary.closingTotalStockKg / 1000) * 1000) / 1000,
+  let nextRow = addBrandedExcelHeader(workbook, summarySheet, {
+    title: `${reportTypeName} Stock Exchange & Total Stock Report`,
+    totalCols: summaryTotalCols,
+    logoColSpan: 2,
+    metaRows: [
+      [
+        { label: 'Business', value: report.businessName },
+        {
+          label: 'Period',
+          value: `${report.periodLabel} (${report.periodStartDate} to ${report.periodEndDate})`,
+        },
+      ],
+      [
+        { label: 'Report Generated', value: stripIstSuffix(report.generatedAtIst) },
+        { label: 'Scheduled Window', value: stripIstSuffix(report.scheduledForIst) },
+        { label: 'Trigger', value: report.triggerSource },
+      ],
     ],
-  ];
-  for (const kpi of kpiRows) {
-    summarySheet.addRow(kpi).commit();
-  }
+  });
 
-  summarySheet.addRow([]).commit();
-
-  const balanceTitle = summarySheet.addRow(['Warehouse & Commodity Current Stock (After Changes)']);
-  balanceTitle.font = { bold: true, size: 11, color: { argb: 'FF15548A' } };
-  balanceTitle.commit();
-
-  const balanceHeader = summarySheet.addRow([
-    'Warehouse',
-    'Warehouse Code',
-    'Commodity',
-    'Opening Stock (kg)',
-    'Period Inward (kg)',
-    'Period Outward (kg)',
-    'Net Change (kg)',
-    'Current Stock (kg)',
-    'Current Stock (T)',
-    'Last Movement By (Doc # · IST)',
+  nextRow = addExcelKpiStrip(summarySheet, nextRow, summaryTotalCols, [
+    {
+      label: 'Approved Movements',
+      value: report.summary.approvedMovementCount,
+      numFmt: EXCEL_NUM_FMTS.integer,
+    },
+    {
+      label: 'Owner Direct Entries',
+      value: report.summary.directEntryCount,
+      numFmt: EXCEL_NUM_FMTS.integer,
+    },
+    {
+      label: 'Period Inward',
+      value: formatKgTonnes(report.summary.totalInwardKg),
+      colorArgb: EXCEL_COLORS.inwardGreen,
+    },
+    {
+      label: 'Period Outward',
+      value: formatKgTonnes(report.summary.totalOutwardKg),
+      colorArgb: EXCEL_COLORS.outwardRed,
+    },
+    {
+      label: 'Net Exchange',
+      value: formatKgTonnes(report.summary.netChangeKg),
+    },
+    {
+      label: 'Current Stock After Changes',
+      value: formatKgTonnes(report.summary.closingTotalStockKg),
+      colorArgb: EXCEL_COLORS.brandNavy,
+    },
   ]);
-  balanceHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  balanceHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF15548A' } };
-  balanceHeader.commit();
 
-  for (const row of report.warehouseBalances) {
-    const lastMovedText = row.lastActorName
-      ? `${formatActorDisplay(row.lastActorName, row.lastActorRole, row.lastActorEmployeeCode)}${row.lastDocumentNumber ? ` · ${row.lastDocumentNumber}` : ''}${row.lastMovedAtIst ? ` · ${row.lastMovedAtIst}` : ''}`
-      : 'No recorded movements';
+  nextRow = addExcelSectionTitle(
+    summarySheet,
+    nextRow,
+    summaryTotalCols,
+    'Current Stock After Changes (Warehouse, Commodity & Last Movement By)'
+  );
 
-    summarySheet
-      .addRow([
+  addStyledTableHeaderRow(
+    summarySheet,
+    nextRow,
+    [
+      'Warehouse',
+      'Code',
+      'Commodity',
+      'Opening (kg)',
+      'Period Inward (kg)',
+      'Period Outward (kg)',
+      'Net Change (kg)',
+      'Current Stock (kg)',
+      'Current Stock (T)',
+      'Last Movement By',
+    ],
+    [4, 5, 6, 7, 8, 9]
+  );
+  nextRow += 1;
+
+  let sumOpening = 0;
+  let sumBalInward = 0;
+  let sumBalOutward = 0;
+  let sumBalNet = 0;
+  let sumClosing = 0;
+
+  if (report.warehouseBalances.length === 0) {
+    const emptyRow = summarySheet.getRow(nextRow);
+    emptyRow.getCell(1).value = 'No warehouse commodity balances recorded yet.';
+    summarySheet.mergeCells(nextRow, 1, nextRow, summaryTotalCols);
+    styleDataRow(emptyRow, summaryTotalCols, { isEntryEnd: true });
+    nextRow += 1;
+  } else {
+    report.warehouseBalances.forEach((row, index) => {
+      sumOpening += row.openingStockKg;
+      sumBalInward += row.periodInwardKg;
+      sumBalOutward += row.periodOutwardKg;
+      sumBalNet += row.netChangeKg;
+      sumClosing += row.closingStockKg;
+
+      const lastMovedText = row.lastActorName
+        ? `${formatActorDisplay(row.lastActorName, row.lastActorRole, row.lastActorEmployeeCode, 'Owner')}${row.lastMovedAtIst ? ` · ${stripIstSuffix(row.lastMovedAtIst)}` : ''}`
+        : 'No recorded movements';
+
+      const excelRow = summarySheet.getRow(nextRow);
+      excelRow.values = [
         row.warehouseName,
         row.warehouseCode,
         row.commodityName,
@@ -169,127 +208,436 @@ export async function streamStockReportExcel(
         row.closingStockKg,
         Math.round((row.closingStockKg / 1000) * 1000) / 1000,
         lastMovedText,
-      ])
-      .commit();
+      ];
+      excelRow.height = 22;
+      styleDataRow(excelRow, summaryTotalCols, {
+        zebra: index % 2 === 1,
+        isEntryEnd: true,
+        rightAlignedCols: [4, 5, 6, 7, 8, 9],
+      });
+      excelRow.getCell(4).numFmt = EXCEL_NUM_FMTS.qty;
+      excelRow.getCell(5).numFmt = EXCEL_NUM_FMTS.qty;
+      excelRow.getCell(6).numFmt = EXCEL_NUM_FMTS.qty;
+      excelRow.getCell(7).numFmt = EXCEL_NUM_FMTS.signedQty;
+      excelRow.getCell(8).numFmt = EXCEL_NUM_FMTS.qty;
+      excelRow.getCell(9).numFmt = EXCEL_NUM_FMTS.tonnes;
+      nextRow += 1;
+    });
+
+    const balTotalRow = summarySheet.getRow(nextRow);
+    balTotalRow.values = [
+      'Total',
+      '',
+      `${report.warehouseBalances.length} balances`,
+      sumOpening,
+      sumBalInward,
+      sumBalOutward,
+      sumBalNet,
+      sumClosing,
+      Math.round((sumClosing / 1000) * 1000) / 1000,
+      '',
+    ];
+    styleTotalFooterRow(balTotalRow, summaryTotalCols, [4, 5, 6, 7, 8, 9]);
+    balTotalRow.getCell(4).numFmt = EXCEL_NUM_FMTS.qty;
+    balTotalRow.getCell(5).numFmt = EXCEL_NUM_FMTS.qty;
+    balTotalRow.getCell(6).numFmt = EXCEL_NUM_FMTS.qty;
+    balTotalRow.getCell(7).numFmt = EXCEL_NUM_FMTS.signedQty;
+    balTotalRow.getCell(8).numFmt = EXCEL_NUM_FMTS.qty;
+    balTotalRow.getCell(9).numFmt = EXCEL_NUM_FMTS.tonnes;
+    nextRow += 1;
   }
 
-  summarySheet.addRow([]).commit();
+  summarySheet.getRow(nextRow).height = 12;
+  nextRow += 1;
 
-  const actorsTitle = summarySheet.addRow(['Stock Movements by Person (Entered / Submitted By)']);
-  actorsTitle.font = { bold: true, size: 11, color: { argb: 'FF15548A' } };
-  actorsTitle.commit();
+  const actorCols = 9;
+  nextRow = addExcelSectionTitle(
+    summarySheet,
+    nextRow,
+    actorCols,
+    'Stock Movements by User (Entered / Submitted By)'
+  );
 
-  const actorsHeader = summarySheet.addRow([
-    'Entered By',
-    'Role',
-    'Employee Code',
-    'Approved Movements',
-    'Owner Direct Entries',
-    'Reversals',
-    'Total Inward (kg)',
-    'Total Outward (kg)',
-    'Net Change (kg)',
-  ]);
-  actorsHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  actorsHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF15548A' } };
-  actorsHeader.commit();
+  addStyledTableHeaderRow(
+    summarySheet,
+    nextRow,
+    [
+      'Entered By',
+      'Role',
+      'Employee Code',
+      'Approved Movements',
+      'Owner Direct Entries',
+      'Reversals',
+      'Total Inward (kg)',
+      'Total Outward (kg)',
+      'Net Exchange (kg)',
+    ],
+    [4, 5, 6, 7, 8, 9]
+  );
+  nextRow += 1;
 
-  if ((report.actorSummaries || []).length === 0) {
-    summarySheet.addRow(['No stock movements recorded during this period.']).commit();
+  const actorSummaries = report.actorSummaries || [];
+  if (actorSummaries.length === 0) {
+    const emptyActorRow = summarySheet.getRow(nextRow);
+    emptyActorRow.getCell(1).value = 'No stock movements recorded during this period.';
+    summarySheet.mergeCells(nextRow, 1, nextRow, actorCols);
+    styleDataRow(emptyActorRow, actorCols, { isEntryEnd: true });
+    nextRow += 1;
   } else {
-    for (const actor of report.actorSummaries) {
-      summarySheet
-        .addRow([
-          actor.actorName,
-          actor.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner / Admin',
-          actor.employeeCode || '',
-          actor.approvedMovementCount,
-          actor.directEntryCount,
-          actor.reversalCount,
-          actor.totalInwardKg,
-          actor.totalOutwardKg,
-          actor.netChangeKg,
-        ])
-        .commit();
+    let sumActorApproved = 0;
+    let sumActorDirect = 0;
+    let sumActorReversal = 0;
+    let sumActorInward = 0;
+    let sumActorOutward = 0;
+    let sumActorNet = 0;
+
+    actorSummaries.forEach((actor, index) => {
+      sumActorApproved += actor.approvedMovementCount;
+      sumActorDirect += actor.directEntryCount;
+      sumActorReversal += actor.reversalCount;
+      sumActorInward += actor.totalInwardKg;
+      sumActorOutward += actor.totalOutwardKg;
+      sumActorNet += actor.netChangeKg;
+
+      const excelRow = summarySheet.getRow(nextRow);
+      excelRow.values = [
+        actor.actorName,
+        actor.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner',
+        actor.employeeCode || '—',
+        actor.approvedMovementCount,
+        actor.directEntryCount,
+        actor.reversalCount,
+        actor.totalInwardKg,
+        actor.totalOutwardKg,
+        actor.netChangeKg,
+      ];
+      excelRow.height = 22;
+      styleDataRow(excelRow, actorCols, {
+        zebra: index % 2 === 1,
+        isEntryEnd: true,
+        rightAlignedCols: [4, 5, 6, 7, 8, 9],
+      });
+      excelRow.getCell(4).numFmt = EXCEL_NUM_FMTS.integer;
+      excelRow.getCell(5).numFmt = EXCEL_NUM_FMTS.integer;
+      excelRow.getCell(6).numFmt = EXCEL_NUM_FMTS.integer;
+      excelRow.getCell(7).numFmt = EXCEL_NUM_FMTS.qty;
+      excelRow.getCell(8).numFmt = EXCEL_NUM_FMTS.qty;
+      excelRow.getCell(9).numFmt = EXCEL_NUM_FMTS.signedQty;
+      nextRow += 1;
+    });
+
+    const actorTotalRow = summarySheet.getRow(nextRow);
+    actorTotalRow.values = [
+      'Total',
+      `${actorSummaries.length} users`,
+      '',
+      sumActorApproved,
+      sumActorDirect,
+      sumActorReversal,
+      sumActorInward,
+      sumActorOutward,
+      sumActorNet,
+    ];
+    styleTotalFooterRow(actorTotalRow, actorCols, [4, 5, 6, 7, 8, 9]);
+    actorTotalRow.getCell(4).numFmt = EXCEL_NUM_FMTS.integer;
+    actorTotalRow.getCell(5).numFmt = EXCEL_NUM_FMTS.integer;
+    actorTotalRow.getCell(6).numFmt = EXCEL_NUM_FMTS.integer;
+    actorTotalRow.getCell(7).numFmt = EXCEL_NUM_FMTS.qty;
+    actorTotalRow.getCell(8).numFmt = EXCEL_NUM_FMTS.qty;
+    actorTotalRow.getCell(9).numFmt = EXCEL_NUM_FMTS.signedQty;
+  }
+
+  configureLandscapeSheet(summarySheet);
+
+  // Sheet 2: Stock Movements (Earliest to Latest, Sr. No., Dedicated Vehicle Column, Branded Header & Footer)
+  const movementsSheet = workbook.addWorksheet('Stock Movements');
+  const movementHeaders = [
+    'Sr. No.',
+    'Tx Date',
+    'Posted Time',
+    'Submitted Time',
+    'Status',
+    'Entered By',
+    'Warehouse',
+    'Commodity',
+    'Type',
+    'Quantity',
+    'Unit',
+    'Bag Wt (kg)',
+    'Norm Qty (kg)',
+    'Norm (T)',
+    'Signed Qty (kg)',
+    'Unit Price (INR)',
+    'Price Unit',
+    'Line Value (INR)',
+    'Vehicle Number',
+    'Party (Supplier / Customer)',
+    'Reference & Notes',
+  ];
+  const mvTotalCols = movementHeaders.length;
+  movementsSheet.columns = [
+    { key: 'srNo', width: 10 },
+    { key: 'txDate', width: 14 },
+    { key: 'postedAt', width: 22 },
+    { key: 'submittedAt', width: 22 },
+    { key: 'status', width: 16 },
+    { key: 'enteredBy', width: 28 },
+    { key: 'warehouse', width: 24 },
+    { key: 'commodity', width: 20 },
+    { key: 'type', width: 13 },
+    { key: 'qty', width: 12 },
+    { key: 'unit', width: 14 },
+    { key: 'bagWeight', width: 12 },
+    { key: 'normKg', width: 14 },
+    { key: 'normT', width: 12 },
+    { key: 'signedKg', width: 15 },
+    { key: 'pricePerUnit', width: 16 },
+    { key: 'priceUnit', width: 13 },
+    { key: 'lineValue', width: 17 },
+    { key: 'vehicle', width: 16 },
+    { key: 'party', width: 26 },
+    { key: 'notes', width: 30 },
+  ];
+
+  // Sort earliest to latest entry (matching PDF)
+  const sortedMovements = [...report.movements].sort((a, b) => {
+    const diff = new Date(a.postedAtUtc).getTime() - new Date(b.postedAtUtc).getTime();
+    if (diff !== 0) return diff;
+    return a.documentNumber.localeCompare(b.documentNumber);
+  });
+
+  let aggApprovedCount = 0;
+  let aggDirectCount = 0;
+  let aggReversalCount = 0;
+  let aggInwardKg = 0;
+  let aggOutwardKg = 0;
+  let aggNetKg = 0;
+  let aggInwardValue = 0;
+  let aggOutwardValue = 0;
+  let aggTotalValue = 0;
+  let hasAnyPrice = false;
+  const distinctVehicles = new Set<string>();
+
+  for (const mv of sortedMovements) {
+    if (mv.source === 'APPROVED_MOVEMENT') aggApprovedCount += 1;
+    else if (mv.source === 'OWNER_DIRECT_ENTRY') aggDirectCount += 1;
+    else aggReversalCount += 1;
+
+    if (mv.vehicleNumber && mv.vehicleNumber.trim()) {
+      distinctVehicles.add(mv.vehicleNumber.trim());
+    }
+
+    for (const item of mv.items) {
+      if (item.signedQuantityKg >= 0) aggInwardKg += item.signedQuantityKg;
+      else aggOutwardKg += Math.abs(item.signedQuantityKg);
+      aggNetKg += item.signedQuantityKg;
+
+      if (item.lineTotalPrice !== null && Number.isFinite(item.lineTotalPrice)) {
+        hasAnyPrice = true;
+        aggTotalValue += item.lineTotalPrice;
+        if (item.signedQuantityKg >= 0) aggInwardValue += item.lineTotalPrice;
+        else aggOutwardValue += item.lineTotalPrice;
+      }
     }
   }
 
-  summarySheet.commit();
+  let mvNextRow = addBrandedExcelHeader(workbook, movementsSheet, {
+    title: `${reportTypeName} Stock Exchange — Movements Detail`,
+    totalCols: mvTotalCols,
+    logoColSpan: 2,
+    metaRows: [
+      [
+        { label: 'Business', value: report.businessName },
+        {
+          label: 'Period',
+          value: `${report.periodLabel} (${report.periodStartDate} to ${report.periodEndDate})`,
+        },
+      ],
+      [
+        { label: 'Report Generated', value: stripIstSuffix(report.generatedAtIst) },
+        { label: 'Total Entries', value: String(sortedMovements.length) },
+        { label: 'Trigger', value: report.triggerSource },
+      ],
+    ],
+  });
 
-  // Sheet 2: Stock Movements (Complete Audit, User & Logistics Details)
-  const movementsSheet = workbook.addWorksheet('Stock Movements');
-  movementsSheet.columns = [
-    { header: 'Posted At (IST)', key: 'postedAtIst', width: 24 },
-    { header: 'Tx Date', key: 'txDate', width: 13 },
-    { header: 'Document #', key: 'doc', width: 18 },
-    { header: 'Source', key: 'source', width: 24 },
-    { header: 'Reversal Of Doc #', key: 'reversalOf', width: 18 },
-    { header: 'Warehouse', key: 'warehouse', width: 24 },
-    { header: 'Type', key: 'type', width: 12 },
-    { header: 'Status', key: 'status', width: 12 },
-    { header: 'Entered By', key: 'actor', width: 24 },
-    { header: 'Role', key: 'role', width: 15 },
-    { header: 'Employee Code', key: 'empCode', width: 16 },
-    { header: 'Submitted At (IST)', key: 'submittedAt', width: 24 },
-    { header: 'Commodity', key: 'commodity', width: 20 },
-    { header: 'Quantity', key: 'qty', width: 12, style: { numFmt: '#,##0.###' } },
-    { header: 'Unit', key: 'unit', width: 14 },
-    { header: 'Bag Weight (kg)', key: 'bagWeightKg', width: 15, style: { numFmt: '#,##0.###' } },
-    { header: 'Normalized Qty (kg)', key: 'normKg', width: 18, style: { numFmt: '#,##0.###' } },
-    { header: 'Signed Qty (kg)', key: 'signedKg', width: 16, style: { numFmt: '#,##0.###' } },
-    { header: 'Unit Price (INR)', key: 'pricePerUnit', width: 16, style: { numFmt: '#,##0.####' } },
-    { header: 'Price Unit', key: 'priceUnit', width: 14 },
-    { header: 'Line Value (INR)', key: 'lineValue', width: 18, style: { numFmt: '#,##0.00' } },
-    { header: 'Supplier / Customer', key: 'party', width: 24 },
-    { header: 'Party City', key: 'partyCity', width: 18 },
-    { header: 'Vehicle Number', key: 'vehicle', width: 16 },
-    { header: 'Reference #', key: 'reference', width: 18 },
-    { header: 'Notes', key: 'notes', width: 32 },
-  ];
+  mvNextRow = addExcelKpiStrip(movementsSheet, mvNextRow, mvTotalCols, [
+    { label: 'Approved Movements', value: aggApprovedCount, numFmt: EXCEL_NUM_FMTS.integer },
+    { label: 'Owner Direct Entries', value: aggDirectCount, numFmt: EXCEL_NUM_FMTS.integer },
+    { label: 'Total Inward', value: formatKgTonnes(aggInwardKg), colorArgb: EXCEL_COLORS.inwardGreen },
+    { label: 'Total Outward', value: formatKgTonnes(aggOutwardKg), colorArgb: EXCEL_COLORS.outwardRed },
+    { label: 'Net Exchange', value: formatKgTonnes(aggNetKg) },
+    {
+      label: 'Total Value',
+      value: hasAnyPrice ? formatInr(aggTotalValue) : '—',
+      colorArgb: EXCEL_COLORS.brandNavy,
+    },
+  ]);
 
-  movementsSheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  movementsSheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF15548A' } };
-  movementsSheet.getRow(1).commit();
+  mvNextRow = addExcelSectionTitle(
+    movementsSheet,
+    mvNextRow,
+    mvTotalCols,
+    'Approved Stock Movements & Owner Direct Stock Entries (Earliest to Latest)'
+  );
 
-  for (const mv of report.movements) {
-    const items = mv.items.length > 0 ? mv.items : [null];
-    const roleLabel = mv.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner / Admin';
-    for (const item of items) {
-      movementsSheet
-        .addRow([
-          mv.postedAtIst,
+  const mvHeaderRowNumber = mvNextRow;
+  addStyledTableHeaderRow(
+    movementsSheet,
+    mvHeaderRowNumber,
+    movementHeaders,
+    [10, 12, 13, 14, 15, 16, 18]
+  );
+  mvNextRow += 1;
+
+  if (sortedMovements.length === 0) {
+    const emptyRow = movementsSheet.getRow(mvNextRow);
+    emptyRow.getCell(1).value = 'No approved stock movements or owner direct entries recorded in this period.';
+    movementsSheet.mergeCells(mvNextRow, 1, mvNextRow, mvTotalCols);
+    styleDataRow(emptyRow, mvTotalCols, { isEntryEnd: true });
+    mvNextRow += 1;
+  } else {
+    sortedMovements.forEach((mv, entryIndex) => {
+      const items = mv.items.length > 0 ? mv.items : [null];
+      const actorDisplay = formatActorDisplay(
+        mv.actorName,
+        mv.actorRole,
+        mv.actorEmployeeCode,
+        'Owner'
+      );
+      const warehouseDisplay = `${mv.warehouseName}${mv.warehouseCode ? ` (${mv.warehouseCode})` : ''}`;
+      const statusLabel = formatReportSourceStatus(mv.source, mv.status);
+      const partyPrefix =
+        mv.supplierName || mv.transactionType === 'INWARD' ? 'Supplier' : 'Customer';
+      const partyDisplay = mv.partyName
+        ? `${partyPrefix}: ${mv.partyName}${mv.partyCity ? ` (${mv.partyCity})` : ''}`
+        : '—';
+      const refAndNotes = [
+        mv.referenceNumber ? `Ref: ${mv.referenceNumber}` : null,
+        mv.notes ? `Notes: ${mv.notes}` : null,
+      ]
+        .filter(Boolean)
+        .join(' | ');
+
+      items.forEach((item, itemIdx) => {
+        const isLastItem = itemIdx === items.length - 1;
+        const signedKg = item?.signedQuantityKg ?? mv.netQuantityKg;
+        const normKg = item?.quantityKg ?? Math.abs(signedKg);
+
+        const row = movementsSheet.getRow(mvNextRow);
+        row.values = [
+          entryIndex + 1,
           mv.transactionDate,
-          mv.documentNumber,
-          formatSourceLabel(mv.source),
-          mv.reversalOfDocumentNumber || '',
-          `${mv.warehouseName}${mv.warehouseCode ? ` (${mv.warehouseCode})` : ''}`,
+          stripIstSuffix(mv.postedAtIst),
+          mv.submittedAtIst ? stripIstSuffix(mv.submittedAtIst) : '—',
+          statusLabel,
+          actorDisplay,
+          warehouseDisplay,
+          item?.commodityName || '—',
           mv.transactionType,
-          mv.status,
-          mv.actorName,
-          roleLabel,
-          mv.actorEmployeeCode || '',
-          mv.submittedAtIst || '',
-          item?.commodityName || '',
           item?.enteredQuantity ?? '',
           item?.enteredUnit || '',
           item?.bagWeightKg ?? '',
-          item?.quantityKg ?? '',
-          item?.signedQuantityKg ?? mv.netQuantityKg,
+          normKg,
+          Math.round((normKg / 1000) * 1000) / 1000,
+          signedKg,
           item?.pricePerUnit ?? '',
           item?.priceUnit || '',
           item?.lineTotalPrice ?? '',
-          mv.partyName || '',
-          mv.partyCity || '',
-          mv.vehicleNumber || '',
-          mv.referenceNumber || '',
-          mv.notes || '',
-        ])
-        .commit();
+          mv.vehicleNumber || '—',
+          partyDisplay,
+          refAndNotes || '—',
+        ];
+        row.height = 22;
+        styleDataRow(row, mvTotalCols, {
+          zebra: entryIndex % 2 === 1,
+          isInternalItemBreak: !isLastItem,
+          isEntryEnd: isLastItem,
+          rightAlignedCols: [10, 12, 13, 14, 15, 16, 18],
+          centerAlignedCols: [1],
+        });
+
+        row.getCell(1).numFmt = EXCEL_NUM_FMTS.integer;
+        row.getCell(10).numFmt = EXCEL_NUM_FMTS.qty;
+        row.getCell(12).numFmt = EXCEL_NUM_FMTS.qty;
+        row.getCell(13).numFmt = EXCEL_NUM_FMTS.qty;
+        row.getCell(14).numFmt = EXCEL_NUM_FMTS.tonnes;
+        row.getCell(15).numFmt = EXCEL_NUM_FMTS.signedQty;
+        row.getCell(16).numFmt = EXCEL_NUM_FMTS.unitPrice;
+        row.getCell(18).numFmt = EXCEL_NUM_FMTS.inr;
+
+        row.getCell(9).font = {
+          bold: true,
+          size: 10,
+          color: {
+            argb: signedKg >= 0 ? EXCEL_COLORS.inwardGreen : EXCEL_COLORS.outwardRed,
+          },
+        };
+        row.getCell(15).font = {
+          bold: true,
+          size: 10,
+          color: {
+            argb: signedKg >= 0 ? EXCEL_COLORS.inwardGreen : EXCEL_COLORS.outwardRed,
+          },
+        };
+
+        mvNextRow += 1;
+      });
+    });
+
+    const totalRow = movementsSheet.getRow(mvNextRow);
+    const totalSummaryMeta = `Approved: ${aggApprovedCount} | Direct: ${aggDirectCount}${aggReversalCount > 0 ? ` | Reversed: ${aggReversalCount}` : ''}`;
+    totalRow.values = [
+      'Total',
+      `${sortedMovements.length} entries`,
+      totalSummaryMeta,
+      '',
+      '',
+      '',
+      '',
+      `In: +${Math.round(aggInwardKg).toLocaleString('en-IN')} kg | Out: -${Math.round(aggOutwardKg).toLocaleString('en-IN')} kg`,
+      '',
+      '',
+      '',
+      '',
+      aggInwardKg + aggOutwardKg,
+      Math.round(((aggInwardKg + aggOutwardKg) / 1000) * 1000) / 1000,
+      aggNetKg,
+      '',
+      hasAnyPrice ? `In: ${formatInr(aggInwardValue)} | Out: ${formatInr(aggOutwardValue)}` : '',
+      hasAnyPrice ? aggTotalValue : '',
+      distinctVehicles.size > 0
+        ? `${distinctVehicles.size} vehicle${distinctVehicles.size === 1 ? '' : 's'}`
+        : '—',
+      '',
+      '',
+    ];
+    styleTotalFooterRow(totalRow, mvTotalCols, [10, 12, 13, 14, 15, 16, 18]);
+    totalRow.getCell(13).numFmt = EXCEL_NUM_FMTS.qty;
+    totalRow.getCell(14).numFmt = EXCEL_NUM_FMTS.tonnes;
+    totalRow.getCell(15).numFmt = EXCEL_NUM_FMTS.signedQty;
+    if (hasAnyPrice) {
+      totalRow.getCell(18).numFmt = EXCEL_NUM_FMTS.inr;
     }
   }
 
-  movementsSheet.commit();
-  await workbook.commit();
+  configureLandscapeSheet(movementsSheet, mvHeaderRowNumber);
+  return workbook;
+}
+
+/**
+ * Streams a DhaanyaOS-branded multi-sheet Excel workbook containing:
+ *   1) Summary, Warehouse & Commodity Current Stock After Changes (with Last Movement By) + User Breakdown
+ *   2) Approved Stock Movements & Owner Direct Stock Entries (chronological, Sr. No., dedicated Vehicle column, Total footer)
+ */
+export async function streamStockReportExcel(
+  res: Response,
+  report: StockReportDetail
+): Promise<void> {
+  const workbook = buildStockReportExcelWorkbook(report);
+  setExcelContentDisposition(res, getReportExportFilename(report, 'xlsx'));
+  await workbook.xlsx.write(res);
+  res.end();
 }
 
 /**
