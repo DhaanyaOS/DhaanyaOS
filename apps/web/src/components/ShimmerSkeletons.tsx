@@ -779,7 +779,12 @@ export const RouteGateSkeleton: React.FC<{ label?: string }> = ({ label }) => (
         <img
           src="/brand/dhaanyaos-logo.png"
           alt="DhaanyaOS"
-          className="h-9 w-9 rounded-xl object-contain"
+          className="h-9 w-9 rounded-xl object-contain block dark:hidden"
+        />
+        <img
+          src="/brand/dhaanyaos-logo-dark.png"
+          alt="DhaanyaOS"
+          className="h-9 w-9 rounded-xl object-contain hidden dark:block"
         />
         <SkeletonBox className="h-5 w-28 hidden sm:block" />
         <SkeletonBox className="h-7 w-32 rounded-lg hidden md:block" />

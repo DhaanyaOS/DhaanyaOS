@@ -54,7 +54,7 @@ export const pdfPrinter = new PdfPrinter({
 });
 
 export const SHARED_PDF_STYLES: StyleDictionary = {
-  brandName: { fontSize: 12.5, bold: true, color: '#15548A' },
+  brandName: { fontSize: 16, bold: true, color: '#15548A' },
   title: { fontSize: 13.5, bold: true, color: '#15548A' },
   metaLine: { fontSize: 8, color: '#202B36', margin: [0, 0, 0, 2.5] },
   sectionHeader: { fontSize: 9.5, bold: true, color: '#15548A', margin: [0, 4, 0, 4] },
@@ -147,23 +147,29 @@ export function computePdfLineTotalPrice(
 export function buildBrandHeaderSection(centeredTitle: string): Content[] {
   const brandHeaderLeft: Column = DHAANYAOS_WORDMARK_DATA_URL
     ? {
-        width: 145,
+      width: 145,
+      image: DHAANYAOS_WORDMARK_DATA_URL,
+      fit: [118, 46],
+    }
+    : DHAANYAOS_LOGO_DATA_URL
+      ? {
+        width: 165,
         image: DHAANYAOS_WORDMARK_DATA_URL,
-        fit: [118, 46],
+        fit: [154, 42],
       }
     : DHAANYAOS_LOGO_DATA_URL
       ? {
-          width: 145,
+          width: 165,
           columns: [
-            { image: DHAANYAOS_LOGO_DATA_URL, width: 24, height: 24 },
-            { text: 'DhaanyaOS', style: 'brandName', margin: [6, 5, 0, 0] },
+            { image: DHAANYAOS_LOGO_DATA_URL, width: 32, height: 32 },
+            { text: 'DhaanyaOS', style: 'brandName', margin: [8, 7, 0, 0] },
           ],
         }
       : {
-          width: 145,
+          width: 165,
           text: 'DhaanyaOS',
           style: 'brandName',
-          margin: [0, 4, 0, 0],
+          margin: [0, 8, 0, 0],
         };
 
   return [
@@ -175,9 +181,9 @@ export function buildBrandHeaderSection(centeredTitle: string): Content[] {
           text: centeredTitle,
           style: 'title',
           alignment: 'center',
-          margin: [0, 14, 0, 0],
+          margin: [0, 12, 0, 0],
         },
-        { width: 145, text: '' },
+        { width: 165, text: '' },
       ],
       margin: [0, 0, 0, 4],
     },

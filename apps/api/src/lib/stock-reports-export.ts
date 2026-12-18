@@ -377,7 +377,7 @@ export function buildStockReportExcelWorkbook(report: StockReportDetail): ExcelJ
   const mvTotalCols = movementHeaders.length;
   movementsSheet.columns = [
     { key: 'srNo', width: 10 },
-    { key: 'txDate', width: 14 },
+    { key: 'txDate', width: 17 },
     { key: 'postedAt', width: 22 },
     { key: 'submittedAt', width: 22 },
     { key: 'status', width: 16 },
@@ -660,18 +660,18 @@ export function buildStockReportPdfDefinition(
     ],
     ...(report.warehouseBalances.length > 0
       ? report.warehouseBalances.map((b) => [
-          b.warehouseName,
-          b.warehouseCode,
-          b.commodityName,
-          b.openingStockKg.toLocaleString('en-IN', { maximumFractionDigits: 3 }),
-          b.periodInwardKg.toLocaleString('en-IN', { maximumFractionDigits: 3 }),
-          b.periodOutwardKg.toLocaleString('en-IN', { maximumFractionDigits: 3 }),
-          b.netChangeKg.toLocaleString('en-IN', { maximumFractionDigits: 3 }),
-          `${b.closingStockKg.toLocaleString('en-IN', { maximumFractionDigits: 3 })} (${(b.closingStockKg / 1000).toFixed(3)} T)`,
-          b.lastActorName
-            ? `${formatActorDisplay(b.lastActorName, b.lastActorRole, b.lastActorEmployeeCode, 'Owner')}${b.lastDocumentNumber ? `\n${b.lastDocumentNumber}` : ''}${b.lastMovedAtIst ? ` · ${stripIstSuffix(b.lastMovedAtIst)}` : ''}`
-            : '—',
-        ])
+        b.warehouseName,
+        b.warehouseCode,
+        b.commodityName,
+        b.openingStockKg.toLocaleString('en-IN', { maximumFractionDigits: 3 }),
+        b.periodInwardKg.toLocaleString('en-IN', { maximumFractionDigits: 3 }),
+        b.periodOutwardKg.toLocaleString('en-IN', { maximumFractionDigits: 3 }),
+        b.netChangeKg.toLocaleString('en-IN', { maximumFractionDigits: 3 }),
+        `${b.closingStockKg.toLocaleString('en-IN', { maximumFractionDigits: 3 })} (${(b.closingStockKg / 1000).toFixed(3)} T)`,
+        b.lastActorName
+          ? `${formatActorDisplay(b.lastActorName, b.lastActorRole, b.lastActorEmployeeCode, 'Owner')}${b.lastDocumentNumber ? `\n${b.lastDocumentNumber}` : ''}${b.lastMovedAtIst ? ` · ${stripIstSuffix(b.lastMovedAtIst)}` : ''}`
+          : '—',
+      ])
       : [['No warehouse commodity balances recorded yet.', '', '', '', '', '', '', '', '']]),
   ];
 
@@ -688,15 +688,15 @@ export function buildStockReportPdfDefinition(
     ],
     ...((report.actorSummaries || []).length > 0
       ? report.actorSummaries.map((a) => [
-          a.actorName,
-          `${a.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner'}${a.employeeCode ? ` (${a.employeeCode})` : ''}`,
-          String(a.approvedMovementCount),
-          String(a.directEntryCount),
-          String(a.reversalCount),
-          formatKgTonnes(a.totalInwardKg),
-          formatKgTonnes(a.totalOutwardKg),
-          formatKgTonnes(a.netChangeKg),
-        ])
+        a.actorName,
+        `${a.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner'}${a.employeeCode ? ` (${a.employeeCode})` : ''}`,
+        String(a.approvedMovementCount),
+        String(a.directEntryCount),
+        String(a.reversalCount),
+        formatKgTonnes(a.totalInwardKg),
+        formatKgTonnes(a.totalOutwardKg),
+        formatKgTonnes(a.netChangeKg),
+      ])
       : [['No stock movements recorded during this period.', '', '', '', '', '', '', '']]),
   ];
 
@@ -751,77 +751,77 @@ export function buildStockReportPdfDefinition(
   const movementDataRows: TableCell[][] =
     sortedMovements.length > 0
       ? sortedMovements.map((mv, entryIndex) => {
-          const items = mv.items.length > 0 ? mv.items : [null];
-          const dateColumn = [
-            `Tx Date: ${mv.transactionDate}`,
-            `Posted: ${stripIstSuffix(mv.postedAtIst)}`,
-            ...(mv.submittedAtIst ? [`Submitted: ${stripIstSuffix(mv.submittedAtIst)}`] : []),
-          ].join('\n');
-          const warehouseActorColumn = [
-            `Entered by: ${formatActorDisplay(mv.actorName, mv.actorRole, mv.actorEmployeeCode, 'Owner')}`,
-            `Warehouse: ${mv.warehouseName}${mv.warehouseCode ? ` (${mv.warehouseCode})` : ''}`,
-          ].join('\n');
-          const partyPrefix =
-            mv.supplierName || mv.transactionType === 'INWARD' ? 'Supplier' : 'Customer';
-          const partyDisplay = mv.partyName
-            ? `${partyPrefix}: ${mv.partyName}${mv.partyCity ? ` (${mv.partyCity})` : ''}`
-            : '';
-          const partyRefNotesColumn = [
-            partyDisplay,
-            mv.referenceNumber ? `Ref: ${mv.referenceNumber}` : '',
-            mv.notes ? `Notes: ${mv.notes}` : '',
-          ]
-            .filter(Boolean)
-            .join('\n') || '—';
-          const vehicleColumn = mv.vehicleNumber || '—';
+        const items = mv.items.length > 0 ? mv.items : [null];
+        const dateColumn = [
+          `Tx Date: ${mv.transactionDate}`,
+          `Posted: ${stripIstSuffix(mv.postedAtIst)}`,
+          ...(mv.submittedAtIst ? [`Submitted: ${stripIstSuffix(mv.submittedAtIst)}`] : []),
+        ].join('\n');
+        const warehouseActorColumn = [
+          `Entered by: ${formatActorDisplay(mv.actorName, mv.actorRole, mv.actorEmployeeCode, 'Owner')}`,
+          `Warehouse: ${mv.warehouseName}${mv.warehouseCode ? ` (${mv.warehouseCode})` : ''}`,
+        ].join('\n');
+        const partyPrefix =
+          mv.supplierName || mv.transactionType === 'INWARD' ? 'Supplier' : 'Customer';
+        const partyDisplay = mv.partyName
+          ? `${partyPrefix}: ${mv.partyName}${mv.partyCity ? ` (${mv.partyCity})` : ''}`
+          : '';
+        const partyRefNotesColumn = [
+          partyDisplay,
+          mv.referenceNumber ? `Ref: ${mv.referenceNumber}` : '',
+          mv.notes ? `Notes: ${mv.notes}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n') || '—';
+        const vehicleColumn = mv.vehicleNumber || '—';
 
-          const formatItemCells = (item: (typeof items)[number]): [string, string] => {
-            const qtyDisplay = item
+        const formatItemCells = (item: (typeof items)[number]): [string, string] => {
+          const qtyDisplay = item
+            ? [
+              `${item.commodityName} (${mv.transactionType})`,
+              `${item.enteredQuantity} ${item.enteredUnit}${item.bagWeightKg !== null ? ` (${item.bagWeightKg} kg/bag)` : ''}`,
+              `Norm: ${formatKgTonnes(item.quantityKg)} | Signed: ${item.signedQuantityKg >= 0 ? '+' : ''}${item.signedQuantityKg} kg`,
+            ].join('\n')
+            : '—';
+
+          const priceDisplay =
+            item && item.pricePerUnit !== null && item.priceUnit
               ? [
-                  `${item.commodityName} (${mv.transactionType})`,
-                  `${item.enteredQuantity} ${item.enteredUnit}${item.bagWeightKg !== null ? ` (${item.bagWeightKg} kg/bag)` : ''}`,
-                  `Norm: ${formatKgTonnes(item.quantityKg)} | Signed: ${item.signedQuantityKg >= 0 ? '+' : ''}${item.signedQuantityKg} kg`,
-                ].join('\n')
-              : '—';
+                `Rate: INR ${item.pricePerUnit.toLocaleString('en-IN', { maximumFractionDigits: 4 })} / ${item.priceUnit}`,
+                item.lineTotalPrice !== null
+                  ? `Value: INR ${item.lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join('\n')
+              : 'Not provided';
 
-            const priceDisplay =
-              item && item.pricePerUnit !== null && item.priceUnit
-                ? [
-                    `Rate: INR ${item.pricePerUnit.toLocaleString('en-IN', { maximumFractionDigits: 4 })} / ${item.priceUnit}`,
-                    item.lineTotalPrice !== null
-                      ? `Value: INR ${item.lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join('\n')
-                : 'Not provided';
+          return [qtyDisplay, priceDisplay];
+        };
 
-            return [qtyDisplay, priceDisplay];
-          };
-
-          if (items.length === 1) {
-            const [qtyDisplay, priceDisplay] = formatItemCells(items[0]);
-            return [
-              String(entryIndex + 1),
-              dateColumn,
-              warehouseActorColumn,
-              qtyDisplay,
-              priceDisplay,
-              vehicleColumn,
-              partyRefNotesColumn,
-            ];
-          }
-
+        if (items.length === 1) {
+          const [qtyDisplay, priceDisplay] = formatItemCells(items[0]);
           return [
             String(entryIndex + 1),
             dateColumn,
             warehouseActorColumn,
-            buildNestedItemsTableCell(items.map((item) => formatItemCells(item))),
-            '',
+            qtyDisplay,
+            priceDisplay,
             vehicleColumn,
             partyRefNotesColumn,
           ];
-        })
+        }
+
+        return [
+          String(entryIndex + 1),
+          dateColumn,
+          warehouseActorColumn,
+          buildNestedItemsTableCell(items.map((item) => formatItemCells(item))),
+          '',
+          vehicleColumn,
+          partyRefNotesColumn,
+        ];
+      })
       : [['—', 'No stock movements or direct entries during this period.', '', '', '', '', '']];
 
   const aggregateWeightLines = [
@@ -832,11 +832,11 @@ export function buildStockReportPdfDefinition(
 
   const aggregateValueText = hasAnyPrice
     ? [
-        ...(aggInwardValue > 0 && aggOutwardValue > 0
-          ? [`Inward: ${formatInr(aggInwardValue)}`, `Outward: ${formatInr(aggOutwardValue)}`]
-          : []),
-        `Total: ${formatInr(aggTotalValue)}`,
-      ].join('\n')
+      ...(aggInwardValue > 0 && aggOutwardValue > 0
+        ? [`Inward: ${formatInr(aggInwardValue)}`, `Outward: ${formatInr(aggOutwardValue)}`]
+        : []),
+      `Total: ${formatInr(aggTotalValue)}`,
+    ].join('\n')
     : '—';
 
   const aggregateActorsText = [
@@ -857,29 +857,29 @@ export function buildStockReportPdfDefinition(
     ...movementDataRows,
     ...(sortedMovements.length > 0
       ? [
-          [
-            { text: 'Total', bold: true, fillColor: '#F1F5F9', color: '#15548A' },
-            {
-              text: `${sortedMovements.length} ${sortedMovements.length === 1 ? 'entry' : 'entries'}`,
-              bold: true,
-              fillColor: '#F1F5F9',
-              color: '#202B36',
-            },
-            { text: aggregateActorsText, bold: true, fillColor: '#F1F5F9', color: '#202B36' },
-            { text: aggregateWeightLines, bold: true, fillColor: '#F1F5F9', color: '#202B36' },
-            { text: aggregateValueText, bold: true, fillColor: '#F1F5F9', color: '#15548A' },
-            {
-              text:
-                distinctVehicles.size > 0
-                  ? `${distinctVehicles.size} ${distinctVehicles.size === 1 ? 'vehicle' : 'vehicles'}`
-                  : '—',
-              bold: true,
-              fillColor: '#F1F5F9',
-              color: '#202B36',
-            },
-            { text: '—', bold: true, fillColor: '#F1F5F9', color: '#64748B' },
-          ],
-        ]
+        [
+          { text: 'Total', bold: true, fillColor: '#F1F5F9', color: '#15548A' },
+          {
+            text: `${sortedMovements.length} ${sortedMovements.length === 1 ? 'entry' : 'entries'}`,
+            bold: true,
+            fillColor: '#F1F5F9',
+            color: '#202B36',
+          },
+          { text: aggregateActorsText, bold: true, fillColor: '#F1F5F9', color: '#202B36' },
+          { text: aggregateWeightLines, bold: true, fillColor: '#F1F5F9', color: '#202B36' },
+          { text: aggregateValueText, bold: true, fillColor: '#F1F5F9', color: '#15548A' },
+          {
+            text:
+              distinctVehicles.size > 0
+                ? `${distinctVehicles.size} ${distinctVehicles.size === 1 ? 'vehicle' : 'vehicles'}`
+                : '—',
+            bold: true,
+            fillColor: '#F1F5F9',
+            color: '#202B36',
+          },
+          { text: '—', bold: true, fillColor: '#F1F5F9', color: '#64748B' },
+        ],
+      ]
       : []),
   ];
 

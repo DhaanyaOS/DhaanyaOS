@@ -2,6 +2,7 @@ import React from 'react';
 import { PackageCheck, Factory, Warehouse } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { BrandLogo } from '../../components/BrandLogo';
 
 export const BrandingPanel: React.FC = React.memo(() => {
   const { t } = useTranslation();
@@ -46,15 +47,16 @@ export const BrandingPanel: React.FC = React.memo(() => {
         }}
       />
 
-      {/* Header section with official logo */}
+      {/* Header section with official icon + theme-matched wordmark */}
       <div className="relative z-10">
-        <div className="inline-block p-1.5 bg-white/90 dark:bg-[#F7F8F7] rounded-xl border border-[#E5E9EF] dark:border-slate-700/80 shadow-xs">
-          <img
-            src="/brand/dhaanyaos-logo.png"
-            alt="DhaanyaOS - Mill Business Management"
-            className="h-14 xl:h-16 w-auto max-w-[280px] object-contain"
-          />
-        </div>
+        <BrandLogo
+          alt="DhaanyaOS - Mill Business Management"
+          className="p-1.5 bg-white/95 dark:bg-[#15181F] rounded-2xl border border-[#E5E9EF] dark:border-[#2A2F38] shadow-xs"
+          imgClassName="h-12 xl:h-14 w-12 xl:w-14 object-contain"
+          showWordmark
+          wordmark={t.brand.name}
+          wordmarkClassName="text-2xl xl:text-[28px] font-black tracking-[-0.03em] text-[#15548A] dark:text-white leading-none select-none"
+        />
 
         <div className="mt-8 max-w-lg">
           <div className="inline-flex items-center gap-2 mb-3">

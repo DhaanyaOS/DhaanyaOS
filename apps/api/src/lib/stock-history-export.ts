@@ -625,7 +625,7 @@ export function buildUnifiedStockHistoryExcelWorkbook(
   const totalCols = headers.length;
   sheet.columns = [
     { key: 'srNo', width: 10 },
-    { key: 'txDate', width: 14 },
+    { key: 'txDate', width: 17 },
     { key: 'createdAt', width: 22 },
     { key: 'status', width: 18 },
     { key: 'enteredBy', width: 28 },
@@ -1257,7 +1257,7 @@ export function buildWarehouseStockHistoryExcelWorkbook(
   const totalCols = headers.length;
   sheet.columns = [
     { key: 'srNo', width: 10 },
-    { key: 'txDate', width: 14 },
+    { key: 'txDate', width: 17 },
     { key: 'createdAt', width: 22 },
     { key: 'status', width: 16 },
     { key: 'enteredBy', width: 26 },

@@ -17,6 +17,7 @@ import { useTranslation } from '../../i18n/LanguageContext';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { SystemStatusBadge } from '../../components/SystemStatusBadge';
+import { BrandLogo } from '../../components/BrandLogo';
 import { FormInput } from '../../components/FormInput';
 import { RouteGateSkeleton } from '../../components/ShimmerSkeletons';
 import {
@@ -153,14 +154,12 @@ export const OnboardingPage: React.FC = () => {
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           {/* Brand Logo */}
           <div className="flex items-center gap-3">
-            <div className="p-1 bg-[#F7F8F7] rounded-lg border border-[#E5E9EF] dark:border-slate-700">
-              <img
-                src="/brand/dhaanyaos-logo.png"
-                alt="DhaanyaOS Logo"
-                className="h-9 w-auto object-contain"
-              />
-            </div>
-            <div className="hidden sm:block">
+            <BrandLogo
+              imgClassName="h-9 w-auto object-contain"
+              showWordmark
+              wordmarkClassName="text-base font-black tracking-[-0.025em] text-[#15548A] dark:text-white leading-none select-none"
+            />
+            <div className="hidden sm:block pl-2 border-l border-[#E5E9EF] dark:border-[#2A2F38]">
               <span className="text-[10px] font-bold tracking-widest text-[#15548A] dark:text-[#E5E7EB] uppercase">
                 {t.brand.tagline}
               </span>

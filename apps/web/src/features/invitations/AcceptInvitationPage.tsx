@@ -18,6 +18,7 @@ import { useTranslation } from '../../i18n/LanguageContext';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { SystemStatusBadge } from '../../components/SystemStatusBadge';
+import { BrandLogo } from '../../components/BrandLogo';
 import { FormInput } from '../../components/FormInput';
 import { FormCardSkeleton } from '../../components/ShimmerSkeletons';
 import { BrandingPanel } from '../auth/BrandingPanel';
@@ -182,13 +183,11 @@ export const AcceptInvitationPage: React.FC = () => {
       {/* Mobile Header */}
       <header className="lg:hidden w-full bg-white dark:bg-[#181B20] border-b border-[#E5E9EF] dark:border-[#2A2F38] px-4 py-3 sticky top-0 z-40 shadow-2xs">
         <div className="max-w-md mx-auto flex items-center justify-between">
-          <div className="p-1 bg-[#F7F8F7] rounded-lg border border-[#E5E9EF] dark:border-slate-700">
-            <img
-              src="/brand/dhaanyaos-logo.png"
-              alt="DhaanyaOS Logo"
-              className="h-9 w-auto object-contain"
-            />
-          </div>
+          <BrandLogo
+            imgClassName="h-9 w-auto object-contain"
+            showWordmark
+            wordmarkClassName="hidden sm:inline text-base font-black tracking-[-0.025em] text-[#15548A] dark:text-white leading-none select-none"
+          />
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <SystemStatusBadge />
             <LanguageSelector />

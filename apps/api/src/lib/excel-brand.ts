@@ -27,7 +27,7 @@ export const EXCEL_NUM_FMTS = {
   date: 'yyyy-mm-dd',
 } as const;
 
-const WORDMARK_ASPECT_RATIO = 2000 / 787;
+const WORDMARK_ASPECT_RATIO = 2251 / 616;
 const workbookLogoImageCache = new WeakMap<ExcelJS.Workbook, number>();
 
 function getWordmarkDataUrl(): string | null {
@@ -56,23 +56,36 @@ function computeNativeLogoAnchors(
   rowHeightPt: number
 ): { tl: ExcelJS.IAnchor; br: ExcelJS.IAnchor } {
   const rowHeightPx = Math.round(rowHeightPt * (EMU_PER_POINT / EMU_PER_PIXEL));
-  const topPadPx = 4;
-  const bottomPadPx = 4;
-  const targetHeightPx = Math.max(28, rowHeightPx - topPadPx - bottomPadPx);
-  const targetWidthPx = Math.round(targetHeightPx * WORDMARK_ASPECT_RATIO);
+  const topPadPx = 6;
+  const bottomPadPx = 6;
+  const maxHeightPx = Math.max(28, rowHeightPx - topPadPx - bottomPadPx);
   const startPx = 6;
-  const desiredEndPx = startPx + targetWidthPx;
 
-  let endCol = 0;
-  let endColOffPx = startPx + targetWidthPx;
-  let accumPx = 0;
-
+  let totalSpanPx = 0;
+  const colWidthsPx: number[] = [];
   for (let c = 1; c <= logoColSpan; c += 1) {
     const rawWidth = worksheet.getColumn(c).width;
     const charWidth = typeof rawWidth === 'number' && rawWidth > 0 ? rawWidth : 10;
     const colPx = Math.round(charWidth * 7 + 5);
-    if (desiredEndPx <= accumPx + colPx || c === logoColSpan) {
-      endCol = c - 1;
+    colWidthsPx.push(colPx);
+    totalSpanPx += colPx;
+  }
+
+  const maxAllowedWidthPx = Math.max(80, totalSpanPx - startPx - 4);
+  const idealWidthPx = Math.round(maxHeightPx * WORDMARK_ASPECT_RATIO);
+  const targetWidthPx = Math.min(idealWidthPx, maxAllowedWidthPx);
+  const targetHeightPx = Math.round(targetWidthPx / WORDMARK_ASPECT_RATIO);
+  const finalTopPadPx = Math.max(4, Math.round((rowHeightPx - targetHeightPx) / 2));
+
+  const desiredEndPx = startPx + targetWidthPx;
+  let endCol = 0;
+  let endColOffPx = desiredEndPx;
+  let accumPx = 0;
+
+  for (let idx = 0; idx < colWidthsPx.length; idx += 1) {
+    const colPx = colWidthsPx[idx];
+    if (desiredEndPx <= accumPx + colPx || idx === colWidthsPx.length - 1) {
+      endCol = idx;
       endColOffPx = Math.max(8, Math.min(colPx - 4, desiredEndPx - accumPx));
       break;
     }
@@ -86,7 +99,7 @@ function computeNativeLogoAnchors(
       nativeCol: 0,
       nativeColOff: startPx * EMU_PER_PIXEL,
       nativeRow: 0,
-      nativeRowOff: topPadPx * EMU_PER_PIXEL,
+      nativeRowOff: finalTopPadPx * EMU_PER_PIXEL,
     },
     br: {
       col: endCol,
@@ -94,7 +107,7 @@ function computeNativeLogoAnchors(
       nativeCol: endCol,
       nativeColOff: endColOffPx * EMU_PER_PIXEL,
       nativeRow: 0,
-      nativeRowOff: (rowHeightPx - bottomPadPx) * EMU_PER_PIXEL,
+      nativeRowOff: (finalTopPadPx + targetHeightPx) * EMU_PER_PIXEL,
     },
   };
 }
@@ -161,8 +174,8 @@ export function addBrandedExcelHeader(
   }
   if (logoColSpan >= 2) {
     const col2 = worksheet.getColumn(2);
-    if (!col2.width || col2.width < 14) {
-      col2.width = 14;
+    if (!col2.width || col2.width < 17) {
+      col2.width = 17;
     }
   }
 

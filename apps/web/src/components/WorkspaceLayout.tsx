@@ -31,6 +31,7 @@ import { useTranslation } from '../i18n/LanguageContext';
 import { LanguageSelector } from './LanguageSelector';
 import { ThemeToggle } from './ThemeToggle';
 import { SystemStatusBadge } from './SystemStatusBadge';
+import { BrandLogo } from './BrandLogo';
 import { ROUTES, getRoleHomeRoute } from '../lib/routes';
 import { onSessionInvalidated } from '../lib/supabase';
 
@@ -56,17 +57,12 @@ const WorkspaceBrandLogo = React.memo<{
   homePath: string;
   brandName: string;
 }>(({ homePath, brandName }) => (
-  <Link to={homePath} className="flex items-center gap-2.5 shrink-0">
-    <div className="p-1 bg-[#F7F8F7] rounded-lg border border-[#E5E9EF] dark:border-slate-700">
-      <img
-        src="/brand/dhaanyaos-logo.png"
-        alt="DhaanyaOS Logo"
-        className="h-8 w-auto object-contain"
-      />
-    </div>
-    <span className="hidden sm:inline text-sm font-extrabold tracking-tight text-[#15548A] dark:text-[#E5E7EB]">
-      {brandName}
-    </span>
+  <Link to={homePath} className="flex items-center shrink-0">
+    <BrandLogo
+      showWordmark
+      wordmark={brandName}
+      wordmarkClassName="hidden sm:inline text-base font-black tracking-[-0.025em] text-[#15548A] dark:text-white leading-none select-none"
+    />
   </Link>
 ));
 
