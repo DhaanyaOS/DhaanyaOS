@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { OwnerStockMovementSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import {
   BusinessCommodity,
   getCommodities,
@@ -89,6 +90,25 @@ export const OwnerStockMovementPage: React.FC = () => {
       mounted = false;
     };
   }, [navigate, t.stockApprovals.workspaceLoadError]);
+
+  const refreshLookups = useCallback(async () => {
+    try {
+      const [warehouseResult, commodityResult] = await Promise.all([
+        getWarehouses(),
+        getCommodities(),
+      ]);
+      setWarehouses(warehouseResult.warehouses);
+      setCommodities(commodityResult.commodities);
+    } catch {
+      // Preserve existing dropdown options during silent background sync.
+    }
+  }, []);
+
+  useQueryTagSync(
+    ['warehouses', 'commodities'],
+    refreshLookups,
+    { enabled: Boolean(businessName) }
+  );
 
   return (
     <WorkspaceLayout businessName={businessName} role={role}>

@@ -22,13 +22,33 @@ export interface CachedFetchOptions {
   forceRefresh?: boolean;
 }
 
+type InvalidationListener = (invalidatedTags: Set<QueryTag>) => void;
+
+interface CrossTabInvalidateMessage {
+  type: 'invalidate';
+  userScope: string;
+  tags: QueryTag[];
+  senderId: string;
+  ts: number;
+}
+
 const MAX_CACHE_ENTRIES = 250;
-const VISIBILITY_REVALIDATE_THRESHOLD_MS = 15_000;
+const VISIBILITY_REVALIDATE_THRESHOLD_MS = 5_000;
+const BROADCAST_CHANNEL_NAME = 'dhaanyaos_query_sync';
+const STORAGE_SYNC_KEY = 'dhaanyaos_query_sync_event';
+const TAB_INSTANCE_ID =
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 const queryCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<unknown>>();
+const invalidationListeners = new Set<InvalidationListener>();
 let activeUserScope = 'anon';
 let lastHiddenAt: number | null = null;
+
+const syncChannel: BroadcastChannel | null =
+  typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(BROADCAST_CHANNEL_NAME) : null;
 
 function buildScopedKey(key: string): string {
   return `${activeUserScope}::${key}`;
@@ -40,6 +60,111 @@ function pruneOldestIfNeeded(): void {
     if (!oldestKey) break;
     queryCache.delete(oldestKey);
   }
+}
+
+/**
+ * Marks cached queries matching any of the given tags as stale without
+ * broadcasting cross-tab or triggering listener callbacks.
+ */
+export function markQueryTagsStale(...tags: QueryTag[]): void {
+  if (tags.length === 0) return;
+  const tagSet = new Set<QueryTag>(tags);
+  for (const entry of queryCache.values()) {
+    if (entry.tags.some((t) => tagSet.has(t))) {
+      entry.invalidated = true;
+    }
+  }
+}
+
+function applyInvalidationLocally(tags: QueryTag[]): void {
+  if (tags.length === 0) return;
+  markQueryTagsStale(...tags);
+  const tagSet = new Set<QueryTag>(tags);
+  for (const listener of invalidationListeners) {
+    try {
+      listener(tagSet);
+    } catch {
+      // Isolate listener errors so one page cannot block others
+    }
+  }
+}
+
+function broadcastInvalidation(tags: QueryTag[]): void {
+  if (tags.length === 0 || typeof window === 'undefined') return;
+  const payload: CrossTabInvalidateMessage = {
+    type: 'invalidate',
+    userScope: activeUserScope,
+    tags,
+    senderId: TAB_INSTANCE_ID,
+    ts: Date.now(),
+  };
+
+  if (syncChannel) {
+    try {
+      syncChannel.postMessage(payload);
+    } catch {
+      // Ignore closed-channel errors
+    }
+  }
+
+  // Fallback for browsers or contexts without BroadcastChannel
+  try {
+    window.localStorage.setItem(STORAGE_SYNC_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota/disabled errors
+  }
+}
+
+function handleCrossTabMessage(payload: CrossTabInvalidateMessage | null | undefined): void {
+  if (
+    !payload ||
+    payload.type !== 'invalidate' ||
+    payload.senderId === TAB_INSTANCE_ID ||
+    payload.userScope !== activeUserScope ||
+    !Array.isArray(payload.tags)
+  ) {
+    return;
+  }
+  applyInvalidationLocally(payload.tags);
+}
+
+if (syncChannel) {
+  syncChannel.onmessage = (event: MessageEvent<CrossTabInvalidateMessage>) => {
+    handleCrossTabMessage(event.data);
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_SYNC_KEY || !event.newValue) return;
+    try {
+      handleCrossTabMessage(JSON.parse(event.newValue) as CrossTabInvalidateMessage);
+    } catch {
+      // Ignore malformed storage sync payloads
+    }
+  });
+}
+
+/**
+ * Subscribe to cache invalidation events (from this tab, another open tab, or visibility return).
+ */
+export function subscribeQueryInvalidation(
+  tags: QueryTag[],
+  onInvalidate: () => void
+): () => void {
+  const watched = new Set<QueryTag>(tags);
+  const listener: InvalidationListener = (invalidatedTags) => {
+    for (const tag of watched) {
+      if (invalidatedTags.has(tag)) {
+        onInvalidate();
+        return;
+      }
+    }
+  };
+  invalidationListeners.add(listener);
+  return () => {
+    invalidationListeners.delete(listener);
+  };
 }
 
 /**
@@ -83,18 +208,13 @@ export function isQueryFresh(key: string, staleTimeMs: number): boolean {
 }
 
 /**
- * Marks all cached queries matching any of the given tags as invalidated.
- * Keeps existing cached payloads available for instant SWR display while ensuring
- * the next read/revalidation pulls updated data from the backend.
+ * Marks all cached queries matching any of the given tags as invalidated in this tab
+ * and notifies all other open browser tabs in the same portal session immediately.
  */
 export function invalidateQueryTags(...tags: QueryTag[]): void {
   if (tags.length === 0) return;
-  const tagSet = new Set<QueryTag>(tags);
-  for (const entry of queryCache.values()) {
-    if (entry.tags.some((t) => tagSet.has(t))) {
-      entry.invalidated = true;
-    }
-  }
+  applyInvalidationLocally(tags);
+  broadcastInvalidation(tags);
 }
 
 /**
@@ -142,7 +262,7 @@ export async function fetchWithSwrCache<T>(
   return requestPromise;
 }
 
-// Mark transactional queries stale when user returns to the tab after being away >15s
+// Revalidate transactional views automatically when returning to a hidden tab after >= 5s
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
@@ -151,12 +271,12 @@ if (typeof document !== 'undefined') {
       const hiddenDuration = Date.now() - lastHiddenAt;
       lastHiddenAt = null;
       if (hiddenDuration >= VISIBILITY_REVALIDATE_THRESHOLD_MS) {
-        invalidateQueryTags(
+        applyInvalidationLocally([
           'stock:overview',
           'stock:submissions',
           'stock:history',
-          'stock:reports'
-        );
+          'stock:reports',
+        ]);
       }
     }
   });

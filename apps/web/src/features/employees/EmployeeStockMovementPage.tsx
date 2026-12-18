@@ -13,6 +13,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { FloatingCombobox, FloatingComboboxOption } from '../../components/FloatingCombobox';
 import { StockMovementPageSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import {
   getStockOverview,
   getStockSubmission,
@@ -37,20 +38,31 @@ export const EmployeeStockMovementPage: React.FC = () => {
     () => searchParams.get('editSubmissionId')
   );
 
-  const loadOverview = useCallback(async () => {
-    setStockError(null);
+  const loadOverview = useCallback(async (silent = false) => {
+    if (!silent) {
+      setStockError(null);
+    }
     try {
       const data = await getStockOverview();
       setOverview(data);
+      setStockError(null);
     } catch (err) {
-      setStockError(err instanceof Error ? err.message : t.auth.genericError);
+      if (!silent) {
+        setStockError(err instanceof Error ? err.message : t.auth.genericError);
+      }
     }
   }, [t.auth.genericError]);
 
   useEffect(() => {
     if (!business) return;
-    void loadOverview();
+    void loadOverview(false);
   }, [business, loadOverview]);
+
+  useQueryTagSync(
+    ['stock:overview', 'warehouses', 'commodities'],
+    () => loadOverview(true),
+    { enabled: Boolean(business), pollIntervalMs: 25_000 }
+  );
 
   const warehouses = useMemo(
     () => overview?.warehouseSummary || [],

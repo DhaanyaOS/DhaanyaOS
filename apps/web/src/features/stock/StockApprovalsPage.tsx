@@ -18,6 +18,7 @@ import {
   SubmissionsMasterDetailSkeleton,
 } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
 import {
@@ -255,7 +256,7 @@ export const StockApprovalsPage: React.FC = () => {
     return () => { mounted = false; };
   }, [copy.workspaceLoadError, navigate]);
 
-  const loadSubmissions = useCallback(async (offset: number, append: boolean) => {
+  const loadSubmissions = useCallback(async (offset: number, append: boolean, silent = false) => {
     const queryFilters = {
       status: 'PENDING_APPROVAL' as const,
       warehouseId: warehouseFilter === 'ALL' ? undefined : warehouseFilter,
@@ -263,22 +264,27 @@ export const StockApprovalsPage: React.FC = () => {
       limit: PAGE_SIZE,
       offset,
     };
-    if (append || !peekCachedStockSubmissions(queryFilters)) {
+    if (!silent && (append || !peekCachedStockSubmissions(queryFilters))) {
       setListLoading(true);
     }
-    setListError(null);
+    if (!silent) {
+      setListError(null);
+    }
     try {
       const page = await getStockSubmissions(queryFilters);
       setSubmissions((current) => append ? [...current, ...page.submissions] : page.submissions);
       setTotal(page.pagination.total);
       setPageOffset(offset + page.submissions.length);
+      setListError(null);
       if (!append && selectedIdRef.current && !page.submissions.some((submission) => submission.id === selectedIdRef.current)) {
         setSelectedId(null);
         setDetail(null);
         setReviewHistory(null);
       }
     } catch (error) {
-      setListError(error instanceof Error ? error.message : copy.listLoadError);
+      if (!silent) {
+        setListError(error instanceof Error ? error.message : copy.listLoadError);
+      }
     } finally {
       setListLoading(false);
       setSubmissionsLoaded(true);
@@ -289,6 +295,33 @@ export const StockApprovalsPage: React.FC = () => {
     if (!business) return;
     void loadSubmissions(0, false);
   }, [business, loadSubmissions]);
+
+  const refreshApprovalLookups = useCallback(async () => {
+    try {
+      const [warehouseResult, employeeResult, commodityResult] = await Promise.all([
+        getWarehouses(),
+        getEmployees(),
+        getCommodities(),
+      ]);
+      setWarehouses(warehouseResult.warehouses);
+      setEmployees(employeeResult.employees);
+      setCommodities(commodityResult.commodities);
+    } catch {
+      // Keep existing lookup labels during background sync.
+    }
+  }, []);
+
+  useQueryTagSync(
+    ['stock:submissions'],
+    () => loadSubmissions(0, false, true),
+    { enabled: Boolean(business), pollIntervalMs: 20_000 }
+  );
+
+  useQueryTagSync(
+    ['warehouses', 'employees', 'commodities'],
+    refreshApprovalLookups,
+    { enabled: Boolean(business) }
+  );
 
   const employeeNames = useMemo(
     () => new Map(employees.map((employee) => [employee.userId, employee.fullName])),

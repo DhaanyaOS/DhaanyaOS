@@ -19,6 +19,7 @@ import {
   StockReportsPageSkeleton,
 } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
 import {
@@ -142,19 +143,22 @@ export const StockReportsPage: React.FC = () => {
     };
   }, [approvalsCopy.workspaceLoadError, navigate]);
 
-  const loadReportsList = useCallback(async () => {
+  const loadReportsList = useCallback(async (silent = false) => {
     if (!business) return;
     const requestId = ++listRequestIdRef.current;
-    if (!peekCachedStockReports(activeType, PAGE_SIZE, offset)) {
+    if (!silent && !peekCachedStockReports(activeType, PAGE_SIZE, offset)) {
       setListLoading(true);
     }
-    setListError(null);
+    if (!silent) {
+      setListError(null);
+    }
     try {
       const page = await getStockReports(activeType, PAGE_SIZE, offset);
       if (listRequestIdRef.current !== requestId) return;
       setReports(page.reports);
       setSchedules(page.schedules);
       setTotal(page.pagination.total);
+      setListError(null);
       if (
         selectedIdRef.current &&
         !page.reports.some((item) => item.id === selectedIdRef.current || item.slug === selectedIdRef.current)
@@ -162,10 +166,28 @@ export const StockReportsPage: React.FC = () => {
         setSelectedReportId(null);
         setReportDetail(null);
         setDetailError(null);
+      } else if (silent && selectedIdRef.current) {
+        const currentSelected = page.reports.find(
+          (item) => item.id === selectedIdRef.current || item.slug === selectedIdRef.current
+        );
+        if (currentSelected) {
+          const lookupId = currentSelected.slug || currentSelected.id;
+          void getStockReportDetail(lookupId)
+            .then((freshDetail) => {
+              if (selectedIdRef.current === (currentSelected.id || currentSelected.slug)) {
+                setReportDetail(freshDetail);
+              }
+            })
+            .catch(() => {
+              // Preserve existing open report detail on background sync error.
+            });
+        }
       }
     } catch (error) {
       if (listRequestIdRef.current !== requestId) return;
-      setListError(error instanceof Error ? error.message : copy.loadError);
+      if (!silent) {
+        setListError(error instanceof Error ? error.message : copy.loadError);
+      }
     } finally {
       if (listRequestIdRef.current === requestId) {
         setListLoading(false);
@@ -178,6 +200,12 @@ export const StockReportsPage: React.FC = () => {
     if (!business) return;
     void loadReportsList();
   }, [business, loadReportsList]);
+
+  useQueryTagSync(
+    ['stock:reports'],
+    () => loadReportsList(true),
+    { enabled: Boolean(business), pollIntervalMs: 30_000 }
+  );
 
   const handleSelectReport = useCallback(async (item: StockReportListItem) => {
     const requestId = ++detailRequestIdRef.current;

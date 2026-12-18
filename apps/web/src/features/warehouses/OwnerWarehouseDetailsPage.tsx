@@ -21,6 +21,7 @@ import { OwnerWarehouseDetailSkeleton } from '../../components/ShimmerSkeletons'
 import { ScopedStockHistorySection } from '../stock/ScopedStockHistorySection';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { getStockLevelColors } from '../../lib/colorPalette';
 import { ROUTES } from '../../lib/routes';
 import {
@@ -129,15 +130,25 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
 
   const refreshWarehouseAfterEdit = useCallback(async () => {
     if (!warehouseId) return;
-    const [warehouseResult, stockResult, commodityResult] = await Promise.all([
-      getWarehouseById(warehouseId),
-      getWarehouseStockDetail(warehouseId),
-      getWarehouseCommodities(warehouseId),
-    ]);
-    setWarehouse(warehouseResult.warehouse);
-    setStockDetail(stockResult);
-    setAssignedCommodities(commodityResult.commodities);
+    try {
+      const [warehouseResult, stockResult, commodityResult] = await Promise.all([
+        getWarehouseById(warehouseId),
+        getWarehouseStockDetail(warehouseId),
+        getWarehouseCommodities(warehouseId),
+      ]);
+      setWarehouse(warehouseResult.warehouse);
+      setStockDetail(stockResult);
+      setAssignedCommodities(commodityResult.commodities);
+    } catch {
+      // Preserve current view on transient background sync errors.
+    }
   }, [warehouseId]);
+
+  useQueryTagSync(
+    ['warehouses', 'commodities', 'stock:overview'],
+    refreshWarehouseAfterEdit,
+    { enabled: Boolean(warehouseId && business), pollIntervalMs: 20_000 }
+  );
 
   const assignedEmployees = warehouse?.assignedEmployees || [];
   const currentStockCommodities = (stockDetail?.commodities || []).filter(

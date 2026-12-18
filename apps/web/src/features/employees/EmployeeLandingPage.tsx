@@ -22,6 +22,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { EmployeeDashboardSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { getStockOverview, peekCachedStockOverview, StockOverviewResponse } from '../../lib/api';
 import { formatStockTonnes, useEmployeeAccess } from './useEmployeeWorkspace';
 
@@ -36,18 +37,25 @@ export const EmployeeLandingPage: React.FC = () => {
   const [stockError, setStockError] = useState<string | null>(null);
 
   const loadOverview = useCallback(
-    async (forceRefresh = false) => {
-      if (forceRefresh || !peekCachedStockOverview()) {
+    async (forceRefresh = false, silent = false) => {
+      if (!silent && (forceRefresh || !peekCachedStockOverview())) {
         setIsLoadingStock(true);
       }
-      setStockError(null);
+      if (!silent) {
+        setStockError(null);
+      }
       try {
         const data = await getStockOverview({ forceRefresh });
         setOverview(data);
+        setStockError(null);
       } catch (err) {
-        setStockError(err instanceof Error ? err.message : t.auth.genericError);
+        if (!silent) {
+          setStockError(err instanceof Error ? err.message : t.auth.genericError);
+        }
       } finally {
-        setIsLoadingStock(false);
+        if (!silent) {
+          setIsLoadingStock(false);
+        }
       }
     },
     [t.auth.genericError]
@@ -57,6 +65,12 @@ export const EmployeeLandingPage: React.FC = () => {
     if (!business) return;
     void loadOverview(false);
   }, [business, loadOverview]);
+
+  useQueryTagSync(
+    ['stock:overview'],
+    () => loadOverview(false, true),
+    { enabled: Boolean(business), pollIntervalMs: 20_000 }
+  );
 
   const fullName = user?.user_metadata?.full_name || user?.email || '';
   const isLoading = isAccessLoading || (!overview && !stockError && !accessError);

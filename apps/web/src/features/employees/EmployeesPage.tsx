@@ -20,6 +20,7 @@ import {
   Warehouse as WarehouseIcon,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
@@ -101,9 +102,11 @@ export const EmployeesPage: React.FC = () => {
   const [assignError, setAssignError] = useState<string | null>(null);
   const [assignSuccessMessage, setAssignSuccessMessage] = useState<string | null>(null);
 
-  const loadBusinessContext = useCallback(async () => {
+  const loadBusinessContext = useCallback(async (silent = false) => {
     try {
-      setLoadError(null);
+      if (!silent) {
+        setLoadError(null);
+      }
       const businessRes = await getCurrentBusiness();
       if (!businessRes?.hasBusiness || !businessRes.business) {
         navigate(ROUTES.ONBOARDING, { replace: true });
@@ -122,16 +125,25 @@ export const EmployeesPage: React.FC = () => {
       const empRes = await getEmployees();
       setEmployees(empRes.employees || []);
       setPendingInvitations(empRes.pendingInvitations || []);
+      setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : t.auth.genericError);
+      if (!silent) {
+        setLoadError(err instanceof Error ? err.message : t.auth.genericError);
+      }
     } finally {
       setIsLoading(false);
     }
   }, [navigate, t.auth.genericError]);
 
   useEffect(() => {
-    loadBusinessContext();
+    void loadBusinessContext(false);
   }, [loadBusinessContext]);
+
+  useQueryTagSync(
+    ['employees', 'warehouses'],
+    () => loadBusinessContext(true),
+    { enabled: Boolean(business) }
+  );
 
   const canInviteEmployees =
     userRole.toUpperCase() === 'OWNER' || userRole.toUpperCase() === 'ADMIN';

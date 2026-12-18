@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Building2,
@@ -10,6 +10,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { CommodityStockOverview } from './CommodityStockOverview';
 import {
   DashboardStockOverviewSkeleton,
@@ -55,24 +56,24 @@ export const AuthenticatedPlaceholder: React.FC = () => {
   const [warehouseSummaryError, setWarehouseSummaryError] = useState<string | null>(null);
   const [stockOverviewError, setStockOverviewError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
-    const hasInitialBusiness = Boolean(peekCachedCurrentBusiness()?.business);
-    if (!hasInitialBusiness) {
-      setIsLoading(true);
-    }
-    if (!peekCachedWarehouses() || !peekCachedStockOverview()) {
-      setIsSummaryLoading(true);
-    }
-    setError(null);
-    setWarehouseSummaryError(null);
-    setStockOverviewError(null);
-
-    async function loadBusinessData() {
+  const loadBusinessData = useCallback(
+    async (silent = false) => {
       if (!user?.id) return;
+      if (!silent) {
+        const hasInitialBusiness = Boolean(peekCachedCurrentBusiness()?.business);
+        if (!hasInitialBusiness) {
+          setIsLoading(true);
+        }
+        if (!peekCachedWarehouses() || !peekCachedStockOverview()) {
+          setIsSummaryLoading(true);
+        }
+        setError(null);
+        setWarehouseSummaryError(null);
+        setStockOverviewError(null);
+      }
+
       try {
         const result = await getCurrentBusiness();
-        if (!isMounted) return;
 
         if (!result?.hasBusiness || !result.business) {
           navigate(ROUTES.ONBOARDING, { replace: true });
@@ -86,13 +87,15 @@ export const AuthenticatedPlaceholder: React.FC = () => {
         }
 
         if (role !== 'OWNER' && role !== 'ADMIN') {
-          setError('Insufficient permissions for workspace overview.');
+          if (!silent) {
+            setError('Insufficient permissions for workspace overview.');
+          }
           setIsLoading(false);
           setIsSummaryLoading(false);
           return;
         }
 
-        if (role === 'OWNER') {
+        if (role === 'OWNER' && !silent) {
           setShowSetupNotice(consumeOwnerDashboardNotice(user.id));
         }
 
@@ -105,49 +108,55 @@ export const AuthenticatedPlaceholder: React.FC = () => {
           getWarehouses(),
           getStockOverview(),
         ]);
-        if (isMounted) {
-          if (warehouseResult.status === 'fulfilled') {
-            setWarehouses(warehouseResult.value.warehouses || []);
-          } else {
-            console.warn('[Workspace] Could not load warehouse summary:', warehouseResult.reason);
-            setWarehouseSummaryError(
-              warehouseResult.reason instanceof Error
-                ? warehouseResult.reason.message
-                : t.workspace.warehouseSummaryError
-            );
-          }
+        if (warehouseResult.status === 'fulfilled') {
+          setWarehouses(warehouseResult.value.warehouses || []);
+          setWarehouseSummaryError(null);
+        } else if (!silent) {
+          console.warn('[Workspace] Could not load warehouse summary:', warehouseResult.reason);
+          setWarehouseSummaryError(
+            warehouseResult.reason instanceof Error
+              ? warehouseResult.reason.message
+              : t.workspace.warehouseSummaryError
+          );
+        }
 
-          if (overviewResult.status === 'fulfilled') {
-            setStockOverview(overviewResult.value);
-          } else {
-            console.error('[Workspace] Could not load stock overview:', overviewResult.reason);
-            setStockOverviewError(
-              overviewResult.reason instanceof Error
-                ? overviewResult.reason.message
-                : t.workspace.stockOverviewError
-            );
-          }
+        if (overviewResult.status === 'fulfilled') {
+          setStockOverview(overviewResult.value);
+          setStockOverviewError(null);
+        } else if (!silent) {
+          console.error('[Workspace] Could not load stock overview:', overviewResult.reason);
+          setStockOverviewError(
+            overviewResult.reason instanceof Error
+              ? overviewResult.reason.message
+              : t.workspace.stockOverviewError
+          );
+        }
+        setIsSummaryLoading(false);
+      } catch (err) {
+        if (!silent) {
+          console.error('[Workspace] Error loading business info:', err);
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to load business identity from API.'
+          );
+          setIsLoading(false);
           setIsSummaryLoading(false);
         }
-      } catch (err) {
-        if (!isMounted) return;
-        console.error('[Workspace] Error loading business info:', err);
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Failed to load business identity from API.'
-        );
-        setIsLoading(false);
-        setIsSummaryLoading(false);
       }
-    }
+    },
+    [navigate, t.workspace.stockOverviewError, t.workspace.warehouseSummaryError, user?.id]
+  );
 
-    loadBusinessData();
+  useEffect(() => {
+    void loadBusinessData(false);
+  }, [loadBusinessData]);
 
-    return () => {
-      isMounted = false;
-    };
-  }, [navigate, user?.id]);
+  useQueryTagSync(
+    ['business', 'warehouses', 'stock:overview'],
+    () => loadBusinessData(true),
+    { enabled: Boolean(user?.id && business), pollIntervalMs: 20_000 }
+  );
 
   const totalWarehouses = warehouses.length;
   const activeWarehouses = warehouses.filter(

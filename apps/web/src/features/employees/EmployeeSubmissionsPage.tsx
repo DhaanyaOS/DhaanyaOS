@@ -22,6 +22,7 @@ import {
   SubmissionsMasterDetailSkeleton,
 } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import {
   BusinessCommodity,
   getCommodities,
@@ -171,16 +172,21 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   const [pendingWithdraw, setPendingWithdraw] = useState<StockTransactionSubmission | null>(null);
   const [actionMessage, setActionMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
-  const loadMetadata = useCallback(async () => {
-    setMetaError(null);
+  const loadMetadata = useCallback(async (silent = false) => {
+    if (!silent) {
+      setMetaError(null);
+    }
     try {
       const [whRes, commRes] = await Promise.all([getWarehouses(), getCommodities()]);
       setWarehouses(
         (whRes.warehouses || []).filter((w) => (w.status || '').toUpperCase() === 'ACTIVE')
       );
       setCommodities(commRes.commodities || []);
+      setMetaError(null);
     } catch (err) {
-      setMetaError(err instanceof Error ? err.message : copy.historyLoadError);
+      if (!silent) {
+        setMetaError(err instanceof Error ? err.message : copy.historyLoadError);
+      }
     }
   }, [copy.historyLoadError]);
 
@@ -190,7 +196,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   }, [business, loadMetadata]);
 
   const loadSubmissions = useCallback(
-    async (nextOffset: number, append: boolean, forceRefresh = false) => {
+    async (nextOffset: number, append: boolean, forceRefresh = false, silent = false) => {
       const queryFilters = {
         status: statusFilter,
         warehouseId: warehouseFilter === 'ALL' ? undefined : warehouseFilter,
@@ -198,10 +204,12 @@ export const EmployeeSubmissionsPage: React.FC = () => {
         limit: PAGE_SIZE,
         offset: nextOffset,
       };
-      if (append || forceRefresh || !peekCachedMyStockSubmissions(queryFilters)) {
+      if (!silent && (append || forceRefresh || !peekCachedMyStockSubmissions(queryFilters))) {
         setListLoading(true);
       }
-      setListError(null);
+      if (!silent) {
+        setListError(null);
+      }
       try {
         const page = await getMyStockSubmissions(queryFilters, { forceRefresh });
         setSubmissions((current) =>
@@ -209,6 +217,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
         );
         setTotal(page.pagination.total);
         setOffset(nextOffset + page.submissions.length);
+        setListError(null);
 
         if (
           !append &&
@@ -220,9 +229,13 @@ export const EmployeeSubmissionsPage: React.FC = () => {
           setReviewHistory(null);
         }
       } catch (err) {
-        setListError(err instanceof Error ? err.message : copy.historyLoadError);
+        if (!silent) {
+          setListError(err instanceof Error ? err.message : copy.historyLoadError);
+        }
       } finally {
-        setListLoading(false);
+        if (!silent) {
+          setListLoading(false);
+        }
         setSubmissionsLoaded(true);
       }
     },
@@ -233,6 +246,18 @@ export const EmployeeSubmissionsPage: React.FC = () => {
     if (!business) return;
     void loadSubmissions(0, false);
   }, [business, loadSubmissions]);
+
+  useQueryTagSync(
+    ['stock:submissions'],
+    () => loadSubmissions(0, false, false, true),
+    { enabled: Boolean(business), pollIntervalMs: 20_000 }
+  );
+
+  useQueryTagSync(
+    ['warehouses', 'commodities'],
+    () => loadMetadata(true),
+    { enabled: Boolean(business) }
+  );
 
   const warehouseMap = useMemo(
     () => new Map(warehouses.map((w) => [w.id, w])),

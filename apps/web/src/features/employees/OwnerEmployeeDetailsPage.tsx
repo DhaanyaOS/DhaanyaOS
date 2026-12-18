@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -18,6 +18,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { OwnerWarehouseDetailSkeleton } from '../../components/ShimmerSkeletons';
 import { ScopedStockHistorySection } from '../stock/ScopedStockHistorySection';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
   ActiveEmployee,
@@ -58,28 +59,30 @@ export const OwnerEmployeeDetailsPage: React.FC = () => {
   const [isLoadingDetails, setIsLoadingDetails] = useState(!(cachedBusiness && cachedEmployee));
   const [pageError, setPageError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    if (!employeeId) {
-      setPageError(t.employees.notFoundDesc);
-      setIsLoadingDetails(false);
-      return;
-    }
-
-    const loadDetails = async () => {
-      const hasCached = Boolean(
-        peekCachedCurrentBusiness()?.business &&
-          peekCachedEmployees()?.employees.some(
-            (item) => item.userId === employeeId || item.membershipId === employeeId
-          )
-      );
-      if (!hasCached) {
-        setIsLoadingDetails(true);
+  const loadDetails = useCallback(
+    async (silent = false) => {
+      if (!employeeId) {
+        if (!silent) {
+          setPageError(t.employees.notFoundDesc);
+          setIsLoadingDetails(false);
+        }
+        return;
       }
-      setPageError(null);
+
+      if (!silent) {
+        const hasCached = Boolean(
+          peekCachedCurrentBusiness()?.business &&
+            peekCachedEmployees()?.employees.some(
+              (item) => item.userId === employeeId || item.membershipId === employeeId
+            )
+        );
+        if (!hasCached) {
+          setIsLoadingDetails(true);
+        }
+        setPageError(null);
+      }
       try {
         const businessResult = await getCurrentBusiness();
-        if (!active) return;
         if (!businessResult.hasBusiness || !businessResult.business) {
           navigate(ROUTES.ONBOARDING, { replace: true });
           return;
@@ -96,33 +99,42 @@ export const OwnerEmployeeDetailsPage: React.FC = () => {
           getWarehouses(),
           getCommodities(''),
         ]);
-        if (!active) return;
 
         const foundEmployee = (employeesRes.employees || []).find(
           (item) => item.userId === employeeId || item.membershipId === employeeId
         );
         if (!foundEmployee) {
-          setEmployee(null);
-          setPageError(t.employees.notFoundDesc);
+          if (!silent) {
+            setEmployee(null);
+            setPageError(t.employees.notFoundDesc);
+          }
           return;
         }
 
         setEmployee(foundEmployee);
         setWarehouses(warehousesRes.warehouses || []);
         setCommodities(commoditiesRes.commodities || []);
+        setPageError(null);
       } catch (error) {
-        if (!active) return;
-        setPageError(error instanceof Error ? error.message : t.employees.notFoundDesc);
+        if (!silent) {
+          setPageError(error instanceof Error ? error.message : t.employees.notFoundDesc);
+        }
       } finally {
-        if (active) setIsLoadingDetails(false);
+        if (!silent) setIsLoadingDetails(false);
       }
-    };
+    },
+    [employeeId, navigate, t.employees.notFoundDesc]
+  );
 
-    void loadDetails();
-    return () => {
-      active = false;
-    };
-  }, [employeeId, navigate, t.employees.notFoundDesc]);
+  useEffect(() => {
+    void loadDetails(false);
+  }, [loadDetails]);
+
+  useQueryTagSync(
+    ['employees', 'warehouses', 'commodities'],
+    () => loadDetails(true),
+    { enabled: Boolean(employeeId && business) }
+  );
 
   useEffect(() => {
     if (!isPaycheckModalOpen) return;

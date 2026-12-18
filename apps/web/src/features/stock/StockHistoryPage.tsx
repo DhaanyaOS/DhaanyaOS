@@ -25,6 +25,7 @@ import {
   SubmissionListRowsSkeleton,
 } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
 import {
@@ -240,19 +241,22 @@ export const StockHistoryPage: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [filters]);
 
-  const loadHistory = useCallback(async () => {
+  const loadHistory = useCallback(async (silent = false) => {
     if (!business) return;
     const requestId = ++historyRequestIdRef.current;
-    if (!peekCachedUnifiedStockHistory(debouncedFilters, PAGE_SIZE, offset)) {
+    if (!silent && !peekCachedUnifiedStockHistory(debouncedFilters, PAGE_SIZE, offset)) {
       setListLoading(true);
     }
-    setListError(null);
+    if (!silent) {
+      setListError(null);
+    }
     try {
       const page = await getUnifiedStockHistory(debouncedFilters, PAGE_SIZE, offset);
       if (historyRequestIdRef.current !== requestId) return;
       setEntries(page.entries);
       setActors(page.actors);
       setTotal(page.pagination.total);
+      setListError(null);
       if (
         selectedIdRef.current &&
         !page.entries.some((entry) => entry.id === selectedIdRef.current)
@@ -263,7 +267,9 @@ export const StockHistoryPage: React.FC = () => {
       }
     } catch (error) {
       if (historyRequestIdRef.current !== requestId) return;
-      setListError(error instanceof Error ? error.message : approvalsCopy.stockHistoryError);
+      if (!silent) {
+        setListError(error instanceof Error ? error.message : approvalsCopy.stockHistoryError);
+      }
     } finally {
       if (historyRequestIdRef.current === requestId) {
         setListLoading(false);
@@ -276,6 +282,12 @@ export const StockHistoryPage: React.FC = () => {
     if (!business) return;
     void loadHistory();
   }, [business, loadHistory]);
+
+  useQueryTagSync(
+    ['stock:history'],
+    () => loadHistory(true),
+    { enabled: Boolean(business), pollIntervalMs: 20_000 }
+  );
 
   const selectedEntry = useMemo(
     () => entries.find((entry) => entry.id === selectedId) || null,

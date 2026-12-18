@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -13,6 +13,7 @@ import { OwnerWarehouseDetailSkeleton } from '../../components/ShimmerSkeletons'
 import { ScopedStockHistorySection } from '../stock/ScopedStockHistorySection';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { getStockLevelColors } from '../../lib/colorPalette';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
@@ -59,26 +60,28 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
   const [isLoadingDetails, setIsLoadingDetails] = useState(!(cachedBusiness && cachedCommodity));
   const [pageError, setPageError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    if (!commodityId) {
-      setPageError(t.commodities.notFoundDesc);
-      setIsLoadingDetails(false);
-      return;
-    }
-
-    const loadDetails = async () => {
-      const hasCached = Boolean(
-        peekCachedCurrentBusiness()?.business &&
-          peekCachedCommodities('')?.commodities.some((item) => item.id === commodityId)
-      );
-      if (!hasCached) {
-        setIsLoadingDetails(true);
+  const loadDetails = useCallback(
+    async (silent = false) => {
+      if (!commodityId) {
+        if (!silent) {
+          setPageError(t.commodities.notFoundDesc);
+          setIsLoadingDetails(false);
+        }
+        return;
       }
-      setPageError(null);
+
+      if (!silent) {
+        const hasCached = Boolean(
+          peekCachedCurrentBusiness()?.business &&
+            peekCachedCommodities('')?.commodities.some((item) => item.id === commodityId)
+        );
+        if (!hasCached) {
+          setIsLoadingDetails(true);
+        }
+        setPageError(null);
+      }
       try {
         const businessResult = await getCurrentBusiness();
-        if (!active) return;
         if (!businessResult.hasBusiness || !businessResult.business) {
           navigate(ROUTES.ONBOARDING, { replace: true });
           return;
@@ -95,14 +98,15 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
           getWarehouses(),
           getStockOverview().catch(() => null),
         ]);
-        if (!active) return;
 
         const foundCommodity = (commoditiesRes.commodities || []).find(
           (item) => item.id === commodityId
         );
         if (!foundCommodity) {
-          setCommodity(null);
-          setPageError(t.commodities.notFoundDesc);
+          if (!silent) {
+            setCommodity(null);
+            setPageError(t.commodities.notFoundDesc);
+          }
           return;
         }
 
@@ -113,19 +117,27 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
             stockOverviewRes.commoditySummary.find((c) => c.commodityId === commodityId) || null;
           setCommodityStock(matchingStock);
         }
+        setPageError(null);
       } catch (error) {
-        if (!active) return;
-        setPageError(error instanceof Error ? error.message : t.commodities.notFoundDesc);
+        if (!silent) {
+          setPageError(error instanceof Error ? error.message : t.commodities.notFoundDesc);
+        }
       } finally {
-        if (active) setIsLoadingDetails(false);
+        if (!silent) setIsLoadingDetails(false);
       }
-    };
+    },
+    [commodityId, navigate, t.commodities.notFoundDesc]
+  );
 
-    void loadDetails();
-    return () => {
-      active = false;
-    };
-  }, [commodityId, navigate, t.commodities.notFoundDesc]);
+  useEffect(() => {
+    void loadDetails(false);
+  }, [loadDetails]);
+
+  useQueryTagSync(
+    ['commodities', 'warehouses', 'stock:overview'],
+    () => loadDetails(true),
+    { enabled: Boolean(commodityId && business), pollIntervalMs: 25_000 }
+  );
 
   const formatDate = (isoString: string) => {
     try {

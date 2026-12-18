@@ -16,6 +16,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
 import { WarehouseCardsSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import {
   getStockOverview,
   peekCachedStockOverview,
@@ -37,18 +38,25 @@ export const EmployeeWarehousesPage: React.FC = () => {
   const [dataError, setDataError] = useState<string | null>(null);
 
   const loadWarehouses = useCallback(
-    async (forceRefresh = false) => {
-      if (forceRefresh || !peekCachedStockOverview()) {
+    async (forceRefresh = false, silent = false) => {
+      if (!silent && (forceRefresh || !peekCachedStockOverview())) {
         setIsLoadingData(true);
       }
-      setDataError(null);
+      if (!silent) {
+        setDataError(null);
+      }
       try {
         const overview = await getStockOverview({ forceRefresh });
         setWarehouses(overview.warehouseSummary || []);
+        setDataError(null);
       } catch (err) {
-        setDataError(err instanceof Error ? err.message : t.auth.genericError);
+        if (!silent) {
+          setDataError(err instanceof Error ? err.message : t.auth.genericError);
+        }
       } finally {
-        setIsLoadingData(false);
+        if (!silent) {
+          setIsLoadingData(false);
+        }
         setHasLoadedData(true);
       }
     },
@@ -59,6 +67,12 @@ export const EmployeeWarehousesPage: React.FC = () => {
     if (!business) return;
     void loadWarehouses(false);
   }, [business, loadWarehouses]);
+
+  useQueryTagSync(
+    ['stock:overview', 'warehouses'],
+    () => loadWarehouses(false, true),
+    { enabled: Boolean(business), pollIntervalMs: 20_000 }
+  );
 
   const isLoading = isAccessLoading || (!hasLoadedData && !dataError && !accessError);
   const combinedError = accessError || dataError;

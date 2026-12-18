@@ -21,6 +21,7 @@ import {
   SubmissionListRowsSkeleton,
 } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
 import {
   exportUnifiedStockHistory,
@@ -232,19 +233,22 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
     return () => window.clearTimeout(timer);
   }, [filters]);
 
-  const loadHistory = useCallback(async () => {
+  const loadHistory = useCallback(async (silent = false) => {
     const requestId = ++historyRequestIdRef.current;
     const effectiveFilters = mergeScopeFilters(debouncedFilters);
-    if (!peekCachedUnifiedStockHistory(effectiveFilters, PAGE_SIZE, offset)) {
+    if (!silent && !peekCachedUnifiedStockHistory(effectiveFilters, PAGE_SIZE, offset)) {
       setListLoading(true);
     }
-    setListError(null);
+    if (!silent) {
+      setListError(null);
+    }
     try {
       const page = await getUnifiedStockHistory(effectiveFilters, PAGE_SIZE, offset);
       if (historyRequestIdRef.current !== requestId) return;
       setEntries(page.entries);
       setActors(page.actors);
       setTotal(page.pagination.total);
+      setListError(null);
       if (
         selectedIdRef.current &&
         !page.entries.some((entry) => entry.id === selectedIdRef.current)
@@ -255,7 +259,9 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
       }
     } catch (error) {
       if (historyRequestIdRef.current !== requestId) return;
-      setListError(error instanceof Error ? error.message : approvalsCopy.stockHistoryError);
+      if (!silent) {
+        setListError(error instanceof Error ? error.message : approvalsCopy.stockHistoryError);
+      }
     } finally {
       if (historyRequestIdRef.current === requestId) {
         setListLoading(false);
@@ -267,6 +273,12 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
   useEffect(() => {
     void loadHistory();
   }, [loadHistory]);
+
+  useQueryTagSync(
+    ['stock:history'],
+    () => loadHistory(true),
+    { pollIntervalMs: 20_000 }
+  );
 
   const selectedEntry = useMemo(
     () => entries.find((entry) => entry.id === selectedId) || null,

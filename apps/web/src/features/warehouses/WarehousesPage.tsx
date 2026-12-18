@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { getStockLevelColors } from '../../lib/colorPalette';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
@@ -123,10 +124,12 @@ export const WarehousesPage: React.FC = () => {
   const [isLoadingCommodities, setIsLoadingCommodities] = useState(false);
   const [commoditiesLoadError, setCommoditiesLoadError] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (silent = false) => {
     const requestId = ++loadRequestIdRef.current;
     try {
-      setLoadError(null);
+      if (!silent) {
+        setLoadError(null);
+      }
       const businessRes = await getCurrentBusiness();
       if (loadRequestIdRef.current !== requestId) return;
       if (!businessRes?.hasBusiness || !businessRes.business) {
@@ -142,10 +145,12 @@ export const WarehousesPage: React.FC = () => {
       }
 
       setUserRole(role);
-      if (!peekCachedStockOverview({ includeInactive: true })) {
+      if (!silent && !peekCachedStockOverview({ includeInactive: true })) {
         setIsStockOverviewLoading(true);
       }
-      setStockOverviewError(null);
+      if (!silent) {
+        setStockOverviewError(null);
+      }
 
       // Priority Stage 1: render warehouse cards as soon as getWarehouses resolves
       const warehousesPromise = getWarehouses().then((warehouseRes) => {
@@ -167,10 +172,12 @@ export const WarehousesPage: React.FC = () => {
         })
         .catch((stockErr: unknown) => {
           if (loadRequestIdRef.current !== requestId) return;
-          setStockOverview(null);
-          setStockOverviewError(
-            stockErr instanceof Error ? stockErr.message : t.auth.genericError
-          );
+          if (!silent) {
+            setStockOverview(null);
+            setStockOverviewError(
+              stockErr instanceof Error ? stockErr.message : t.auth.genericError
+            );
+          }
         })
         .finally(() => {
           if (loadRequestIdRef.current === requestId) {
@@ -182,15 +189,23 @@ export const WarehousesPage: React.FC = () => {
       await stockPromise;
     } catch (err) {
       if (loadRequestIdRef.current !== requestId) return;
-      setLoadError(err instanceof Error ? err.message : t.auth.genericError);
+      if (!silent) {
+        setLoadError(err instanceof Error ? err.message : t.auth.genericError);
+      }
       setIsLoading(false);
       setIsStockOverviewLoading(false);
     }
   }, [navigate, t.auth.genericError]);
 
   useEffect(() => {
-    loadData();
+    void loadData(false);
   }, [loadData]);
+
+  useQueryTagSync(
+    ['warehouses', 'stock:overview'],
+    () => loadData(true),
+    { enabled: Boolean(business), pollIntervalMs: 25_000 }
+  );
 
   const canManageWarehouses =
     userRole.toUpperCase() === 'OWNER' || userRole.toUpperCase() === 'ADMIN';

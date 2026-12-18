@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
@@ -82,15 +83,17 @@ export const CommoditiesPage: React.FC = () => {
   }, [searchInput]);
 
   const fetchCatalogue = useCallback(
-    async (searchTerm: string, isInitialLoad = false) => {
+    async (searchTerm: string, isInitialLoad = false, silent = false) => {
       if (!user?.id) return;
 
-      if (isInitialLoad) {
-        setIsLoading(true);
-      } else if (searchTerm) {
-        setIsSearching(true);
+      if (!silent) {
+        if (isInitialLoad) {
+          setIsLoading(true);
+        } else if (searchTerm) {
+          setIsSearching(true);
+        }
+        setLoadError(null);
       }
-      setLoadError(null);
 
       try {
         const businessRes = await getCurrentBusiness();
@@ -110,6 +113,7 @@ export const CommoditiesPage: React.FC = () => {
         const res = await getCommodities(searchTerm);
         const list = res.commodities || [];
         setCommodities(list);
+        setLoadError(null);
 
         if (!searchTerm) {
           const active = list.filter((c) => c.isActive).length;
@@ -120,10 +124,14 @@ export const CommoditiesPage: React.FC = () => {
           });
         }
       } catch (err) {
-        setLoadError(err instanceof Error ? err.message : t.auth.genericError);
+        if (!silent) {
+          setLoadError(err instanceof Error ? err.message : t.auth.genericError);
+        }
       } finally {
-        setIsLoading(false);
-        setIsSearching(false);
+        if (!silent) {
+          setIsLoading(false);
+          setIsSearching(false);
+        }
       }
     },
     [navigate, t.auth.genericError, user?.id]
@@ -134,6 +142,12 @@ export const CommoditiesPage: React.FC = () => {
     fetchCatalogue(debouncedSearch, commodities.length === 0 && !debouncedSearch && isLoading);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch, user?.id]);
+
+  useQueryTagSync(
+    ['commodities'],
+    () => fetchCatalogue(debouncedSearch, false, true),
+    { enabled: Boolean(user?.id && business) }
+  );
 
   const refreshFullCountsAndList = async () => {
     await fetchCatalogue(debouncedSearch, false);

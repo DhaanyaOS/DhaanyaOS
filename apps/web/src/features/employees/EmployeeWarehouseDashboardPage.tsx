@@ -22,6 +22,7 @@ import {
 import { EmployeeWarehouseDetailSkeleton } from '../../components/ShimmerSkeletons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { getStockLevelColors } from '../../lib/colorPalette';
 import {
   getWarehouseStockDetail,
@@ -44,26 +45,33 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const loadWarehouseStock = useCallback(
-    async (forceRefresh = false) => {
+    async (forceRefresh = false, silent = false) => {
       if (!warehouseId) {
-        setError(t.employeeWarehouse.accessDeniedDesc);
+        if (!silent) {
+          setError(t.employeeWarehouse.accessDeniedDesc);
+        }
         return;
       }
 
-      if (forceRefresh || !peekCachedWarehouseStockDetail(warehouseId)) {
+      if (!silent && (forceRefresh || !peekCachedWarehouseStockDetail(warehouseId))) {
         setIsLoadingStock(true);
       }
-      setError(null);
+      if (!silent) {
+        setError(null);
+      }
       try {
         const data = await getWarehouseStockDetail(warehouseId, { forceRefresh });
         setDetail(data);
+        setError(null);
       } catch (err) {
-        if (forceRefresh || !peekCachedWarehouseStockDetail(warehouseId)) {
+        if (!silent && (forceRefresh || !peekCachedWarehouseStockDetail(warehouseId))) {
           setDetail(null);
           setError(err instanceof Error ? err.message : t.employeeWarehouse.accessDeniedDesc);
         }
       } finally {
-        setIsLoadingStock(false);
+        if (!silent) {
+          setIsLoadingStock(false);
+        }
       }
     },
     [t.employeeWarehouse.accessDeniedDesc, warehouseId]
@@ -73,6 +81,12 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
     if (!business) return;
     void loadWarehouseStock(false);
   }, [business, loadWarehouseStock]);
+
+  useQueryTagSync(
+    ['stock:overview', 'warehouses'],
+    () => loadWarehouseStock(false, true),
+    { enabled: Boolean(business && warehouseId), pollIntervalMs: 20_000 }
+  );
 
   const isLoading = isAccessLoading || (!detail && !error && !accessError);
   const combinedError = accessError || error;
