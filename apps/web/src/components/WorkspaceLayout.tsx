@@ -237,12 +237,18 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
 
   const isEmployee = resolvedRole === 'EMPLOYEE' || isEmployeeRoute || isEmployeeAuthType;
   const isOwnerOrAdmin = resolvedRole === 'OWNER' || resolvedRole === 'ADMIN';
-  const homePath = isEmployee ? ROUTES.EMPLOYEE.DASHBOARD : getRoleHomeRoute(resolvedRole);
+  const homePath = isEmployee ? ROUTES.EMPLOYEE.STOCK_MOVEMENT : getRoleHomeRoute(resolvedRole);
 
   const navItems = useMemo(
     () =>
       isEmployee
         ? [
+            {
+              to: ROUTES.EMPLOYEE.STOCK_MOVEMENT,
+              label: t.workspace.navEmployeeStockMovement,
+              icon: ArrowLeftRight,
+              isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.STOCK_MOVEMENT),
+            },
             {
               to: ROUTES.EMPLOYEE.DASHBOARD,
               label: t.workspace.navEmployeeDashboard,
@@ -254,12 +260,6 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
               label: t.workspace.navEmployeeWarehouses,
               icon: WarehouseIcon,
               isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.WAREHOUSES),
-            },
-            {
-              to: ROUTES.EMPLOYEE.STOCK_MOVEMENT,
-              label: t.workspace.navEmployeeStockMovement,
-              icon: ArrowLeftRight,
-              isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.STOCK_MOVEMENT),
             },
             {
               to: ROUTES.EMPLOYEE.SUBMISSIONS,

@@ -38,6 +38,7 @@ interface EmployeeStockEntryProps {
   businessId: string;
   warehouseId: string;
   warehouseName?: string;
+  warehouseSelector?: React.ReactNode;
   assignedCommodities: WarehouseCommodity[];
   initialEditSubmissionId?: string | null;
   onEditStarted?: () => void;
@@ -100,6 +101,17 @@ function formatMilliTonnes(value: number): string {
   return (value / 1_000_000).toFixed(3);
 }
 
+const typedNumberInputProps = {
+  onWheel: (event: React.WheelEvent<HTMLInputElement>) => {
+    event.currentTarget.blur();
+  },
+  onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+    }
+  },
+};
+
 function createLine(commodityId = ''): SubmissionLine {
   return {
     key: crypto.randomUUID(),
@@ -146,6 +158,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
   businessId,
   warehouseId,
   warehouseName,
+  warehouseSelector,
   assignedCommodities,
   initialEditSubmissionId,
   onEditStarted,
@@ -394,10 +407,17 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
   return (
     <div className="space-y-6">
       <section id="employee-stock-entry-form" className="scroll-mt-24 bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-5 sm:p-7 shadow-xs space-y-5">
-        <header className="space-y-1">
-          <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">{copy.entryTitle}</h2>
-          <p className="text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.entryDescription}</p>
-        </header>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <header className="space-y-1">
+            <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">{copy.entryTitle}</h2>
+            <p className="text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.entryDescription}</p>
+          </header>
+          {warehouseSelector && (
+            <div className="w-full sm:w-80 shrink-0">
+              {warehouseSelector}
+            </div>
+          )}
+        </div>
 
         {message && (
           <p role="status" className={`rounded-lg border px-3 py-2 text-sm ${message.kind === 'success'
@@ -576,25 +596,64 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           />
                         </div>
                         <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
-                          {copy.bagWeightLabel}
+                          {copy.quantityLabel}
                           <input
                             required
                             type="number"
                             min="0.001"
-                            max="10000"
+                            max="1000000"
                             step="0.001"
                             inputMode="decimal"
-                            value={line.bagWeightKg}
-                            onChange={(event) => updateLine(line.key, { bagWeightKg: event.target.value })}
-                            className="h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
+                            value={line.quantity}
+                            onChange={(event) => updateLine(line.key, { quantity: event.target.value })}
+                            {...typedNumberInputProps}
+                            className="no-number-spinner h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
                           />
                         </label>
-                      ) : (
                         <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
-                          <span>{copy.bagWeightLabel}</span>
-                          <span className="flex h-10 items-center text-xs font-normal text-[#64748B] dark:text-[#9CA3AF]">{copy.notApplicable}</span>
+                          <label htmlFor={`unit-${line.key}`}>{copy.unitLabel}</label>
+                          <FloatingSelect
+                            id={`unit-${line.key}`}
+                            ariaLabel={copy.unitLabel}
+                            value={line.unit}
+                            onChange={(nextValue) => {
+                              const nextUnit = nextValue as QuantityUnit;
+                              updateLine(line.key, {
+                                unit: nextUnit,
+                                ...(nextUnit === 'BAG' ? {} : { bagWeightKg: '' }),
+                              });
+                            }}
+                            options={[
+                              { value: 'BAG', label: 'BAG' },
+                              { value: 'METRIC_TONNE', label: 'TONNE' },
+                              { value: 'QUINTAL', label: 'QUINTAL' },
+                              { value: 'KG', label: 'KG' },
+                            ]}
+                            triggerClassName="h-10 rounded-md dark:bg-[#13161B]"
+                          />
                         </div>
-                      )
+                        {line.unit === 'BAG' ? (
+                          <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
+                            {copy.bagWeightLabel}
+                            <input
+                              required
+                              type="number"
+                              min="0.001"
+                              max="10000"
+                              step="0.001"
+                              inputMode="decimal"
+                              value={line.bagWeightKg}
+                              onChange={(event) => updateLine(line.key, { bagWeightKg: event.target.value })}
+                              {...typedNumberInputProps}
+                              className="no-number-spinner h-10 rounded-md border border-[#D7DEE7] bg-white px-3 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] focus:ring-2 focus:ring-[#258DB1]/20 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
+                            />
+                          </label>
+                        ) : (
+                          <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
+                            <span>{copy.bagWeightLabel}</span>
+                            <span className="flex h-10 items-center text-xs font-normal text-[#64748B] dark:text-[#9CA3AF]">{copy.notApplicable}</span>
+                          </div>
+                        )}
                       </div>
                       <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-8">
                         <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">
@@ -606,7 +665,8 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                             inputMode="decimal"
                             value={line.pricePerUnit}
                             onChange={(event) => updateLine(line.key, { pricePerUnit: event.target.value })}
-                            className="h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
+                            {...typedNumberInputProps}
+                            className="no-number-spinner h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
                           />
                         </label>
                         <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">

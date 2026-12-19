@@ -35,7 +35,7 @@ export const RoleHomeRedirect: React.FC = () => {
     // Fast path for phone-authenticated employees or cached role in this session
     if (user.user_metadata?.auth_type === 'EMPLOYEE_PHONE') {
       cachedRoleByUser.set(user.id, 'EMPLOYEE');
-      setTargetRoute(ROUTES.EMPLOYEE.DASHBOARD);
+      setTargetRoute(ROUTES.EMPLOYEE.STOCK_MOVEMENT);
       return;
     }
 

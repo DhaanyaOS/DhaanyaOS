@@ -175,12 +175,15 @@ export const EmployeeStockMovementPage: React.FC = () => {
     []
   );
 
-  const headerActions = useMemo(
+  const warehouseSelector = useMemo(
     () =>
       !isLoading && !combinedError && warehouses.length > 0 && selectedWarehouse ? (
-        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] min-w-60">
-          <label htmlFor="stock-movement-warehouse" className="flex items-center gap-1.5">
-            <WarehouseIcon className="w-3.5 h-3.5 text-[#15548A] dark:text-[#E5E7EB]" />
+        <div className="flex flex-col gap-1.5 rounded-xl border-2 border-[#15548A] p-3 text-xs font-semibold text-[#475569] dark:border-[#3D7AB3] dark:text-[#D1D5DB]">
+          <label
+            htmlFor="stock-movement-warehouse"
+            className="flex items-center gap-1.5 font-bold text-[#202B36] dark:text-[#ECEEF2]"
+          >
+            <WarehouseIcon className="w-4 h-4 text-[#15548A] dark:text-[#6BA3D6]" />
             <span>{portal.selectWarehouseLabel}</span>
           </label>
           <FloatingCombobox
@@ -194,7 +197,7 @@ export const EmployeeStockMovementPage: React.FC = () => {
               if (nextId) handleWarehouseChange(nextId);
             }}
             options={warehouseOptions}
-            triggerClassName="h-10"
+            triggerClassName="h-10 border-[#15548A]/40 dark:border-[#3D7AB3]/50"
             inputClassName="font-semibold"
           />
         </div>
@@ -217,7 +220,6 @@ export const EmployeeStockMovementPage: React.FC = () => {
           icon={headerIcon}
           title={portal.stockMovementTitle}
           subtitle={portal.stockMovementSubtitle}
-          actions={headerActions}
         />
 
         {isLoading ? (
@@ -305,6 +307,7 @@ export const EmployeeStockMovementPage: React.FC = () => {
                     businessId={business.id}
                     warehouseId={selectedWarehouse.id}
                     warehouseName={selectedWarehouse.name}
+                    warehouseSelector={warehouseSelector}
                     assignedCommodities={assignedCommoditiesForEntry}
                     initialEditSubmissionId={pendingEditId}
                     onEditStarted={handleEditStarted}

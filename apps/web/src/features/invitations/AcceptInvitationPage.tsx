@@ -171,7 +171,7 @@ export const AcceptInvitationPage: React.FC = () => {
         return;
       }
 
-      navigate(ROUTES.EMPLOYEE.DASHBOARD, { replace: true });
+      navigate(ROUTES.EMPLOYEE.STOCK_MOVEMENT, { replace: true });
     } catch (err) {
       setIsSubmitting(false);
       setSubmitError(err instanceof Error ? err.message : t.auth.genericError);

@@ -91,7 +91,7 @@ export const App: React.FC = () => {
               {/* Employee routes: /employee/{page-name} */}
               <Route
                 path={ROUTES.EMPLOYEE.ROOT}
-                element={<Navigate to={ROUTES.EMPLOYEE.DASHBOARD} replace />}
+                element={<Navigate to={ROUTES.EMPLOYEE.STOCK_MOVEMENT} replace />}
               />
               <Route path={ROUTES.EMPLOYEE.DASHBOARD} element={<EmployeeLandingPage />} />
               <Route path={ROUTES.EMPLOYEE.WAREHOUSES} element={<EmployeeWarehousesPage />} />
@@ -133,7 +133,7 @@ export const App: React.FC = () => {
             </Route>
 
             {/* Legacy redirects for backwards compatibility */}
-            <Route path="/employee-home" element={<Navigate to={ROUTES.EMPLOYEE.DASHBOARD} replace />} />
+            <Route path="/employee-home" element={<Navigate to={ROUTES.EMPLOYEE.STOCK_MOVEMENT} replace />} />
             <Route path="/dashboard" element={<Navigate to={ROUTES.OWNER.DASHBOARD} replace />} />
             <Route path="/warehouses" element={<Navigate to={ROUTES.OWNER.WAREHOUSES} replace />} />
             <Route path="/employees" element={<Navigate to={ROUTES.OWNER.EMPLOYEES} replace />} />

@@ -45,7 +45,7 @@ export function buildRoleRoute(role: string, pageName: string): string {
 export function getRoleHomeRoute(role?: string | null): string {
   const normalized = (role || '').trim().toUpperCase();
   if (normalized === 'EMPLOYEE') {
-    return ROUTES.EMPLOYEE.DASHBOARD;
+    return ROUTES.EMPLOYEE.STOCK_MOVEMENT;
   }
   if (normalized === 'OWNER' || normalized === 'ADMIN') {
     return ROUTES.OWNER.DASHBOARD;
