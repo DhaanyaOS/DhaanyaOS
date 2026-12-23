@@ -4,12 +4,14 @@ import { FloatingSelect } from '../../components/FloatingSelect';
 import { FloatingCombobox } from '../../components/FloatingCombobox';
 import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { ChipRowSkeleton } from '../../components/ShimmerSkeletons';
+import { SuccessDialog } from '../../components/SuccessDialog';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   BusinessCommodity,
   DirectStockTransactionPayload,
   getWarehouseCommodities,
   postDirectStockTransaction,
+  StockActualWeightUnit,
   StockPriceUnit,
   StockSubmissionItemInput,
   Warehouse,
@@ -19,6 +21,11 @@ import {
   calculateStockEntryLineTotalPrice,
   calculateStockEntryTotalPrice,
 } from './stock-entry-totals';
+import {
+  computeActualWeightKg,
+  computeEstimatedWeightKg,
+  isValidPositiveDecimal,
+} from './stock-weights';
 
 type DirectLine = {
   key: string;
@@ -26,6 +33,8 @@ type DirectLine = {
   quantity: string;
   unit: StockSubmissionItemInput['enteredUnit'];
   bagWeightKg: string;
+  actualWeight: string;
+  actualWeightUnit: StockActualWeightUnit | '';
   pricePerUnit: string;
   priceUnit: StockPriceUnit | '';
 };
@@ -48,6 +57,8 @@ function createLine(commodityId = ''): DirectLine {
     quantity: '',
     unit: 'BAG',
     bagWeightKg: '',
+    actualWeight: '',
+    actualWeightUnit: '',
     pricePerUnit: '',
     priceUnit: '',
   };
@@ -58,17 +69,15 @@ function localDateInputValue(): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function isPositiveDecimal(value: string, maxDecimals: number): boolean {
-  const match = new RegExp(`^\\d+(?:\\.\\d{1,${maxDecimals}})?$`).exec(value.trim());
-  return Boolean(match && Number.isFinite(Number(value)) && Number(value) > 0);
-}
-
 function toItemInput(line: DirectLine): StockSubmissionItemInput {
+  const actualWeight = line.actualWeight.trim();
   return {
     commodityId: line.commodityId,
     enteredQuantity: line.quantity.trim(),
     enteredUnit: line.unit,
     bagWeightKg: line.unit === 'BAG' ? line.bagWeightKg.trim() : null,
+    actualWeight: actualWeight || null,
+    actualWeightUnit: actualWeight ? line.actualWeightUnit || null : null,
     pricePerUnit: line.pricePerUnit.trim() || null,
     priceUnit: line.pricePerUnit.trim() ? line.priceUnit || null : null,
   };
@@ -103,7 +112,8 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<DirectLine[]>([createLine()]);
   const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successConfirmation, setSuccessConfirmation] = useState<{ message: string; documentNumber?: string } | null>(null);
   const pendingRequest = useRef<{ payload: string; key: string } | null>(null);
 
   useEffect(() => {
@@ -177,33 +187,32 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
   );
   const linesValid = lines.length > 0 && lines.every((line) => {
     if (!activeCommodities.has(line.commodityId) || !selectableCommodities.some((item) => item.commodityId === line.commodityId)) return false;
-    if (!isPositiveDecimal(line.quantity, 3) || Number(line.quantity) > 1_000_000) return false;
-    if (line.unit === 'BAG' && (!isPositiveDecimal(line.bagWeightKg, 3) || Number(line.bagWeightKg) > 10_000)) return false;
-    if (line.pricePerUnit.trim() && (!isPositiveDecimal(line.pricePerUnit, 4) || !line.priceUnit)) return false;
+    if (!isValidPositiveDecimal(line.quantity, 3, 1_000_000)) return false;
+    if (line.unit === 'BAG' && !isValidPositiveDecimal(line.bagWeightKg, 3, 10_000)) return false;
+    if (line.actualWeight.trim() && (!isValidPositiveDecimal(line.actualWeight, 3, 1_000_000) || !line.actualWeightUnit)) return false;
+    if (line.pricePerUnit.trim() && (!isValidPositiveDecimal(line.pricePerUnit, 4, Number.MAX_SAFE_INTEGER) || !line.priceUnit)) return false;
     return true;
   });
   const quantityLinesValid = lines.every((line) => (
-    isPositiveDecimal(line.quantity, 3)
-    && Number(line.quantity) <= 1_000_000
-    && (line.unit !== 'BAG' || (isPositiveDecimal(line.bagWeightKg, 3) && Number(line.bagWeightKg) <= 10_000))
+    isValidPositiveDecimal(line.quantity, 3, 1_000_000)
+    && (line.unit !== 'BAG' || isValidPositiveDecimal(line.bagWeightKg, 3, 10_000))
   ));
-  const totalQuantityKg = quantityLinesValid
+  const actualWeightLinesValid = lines.every((line) => (
+    !line.actualWeight.trim() || (isValidPositiveDecimal(line.actualWeight, 3, 1_000_000) && Boolean(line.actualWeightUnit))
+  ));
+  const totalEstimatedQuantityKg = quantityLinesValid
+    ? lines.reduce((total, line) => (
+      total + (computeEstimatedWeightKg(line.quantity, line.unit, line.unit === 'BAG' ? line.bagWeightKg : null) || 0)
+    ), 0)
+    : null;
+  const totalEffectiveQuantityKg = quantityLinesValid && actualWeightLinesValid
     ? lines.reduce((total, line) => {
-      const quantity = Number(line.quantity);
-      const quantityKg = line.unit === 'BAG'
-        ? quantity * Number(line.bagWeightKg)
-        : quantity * { KG: 1, QUINTAL: 100, METRIC_TONNE: 1000 }[line.unit];
-      return total + quantityKg;
+      const estKg = computeEstimatedWeightKg(line.quantity, line.unit, line.unit === 'BAG' ? line.bagWeightKg : null) || 0;
+      const actKg = line.actualWeight.trim() ? computeActualWeightKg(line.actualWeight, line.actualWeightUnit) : null;
+      return total + (actKg ?? estKg);
     }, 0)
     : null;
-  const totalPrice = calculateStockEntryTotalPrice(lines.map((line) => ({
-    enteredQuantity: line.quantity,
-    enteredUnit: line.unit,
-    bagWeightKg: line.unit === 'BAG' ? line.bagWeightKg : null,
-    pricePerUnit: line.pricePerUnit || null,
-    priceUnit: line.priceUnit || null,
-    commodityId: line.commodityId,
-  })));
+  const totalPrice = calculateStockEntryTotalPrice(lines.map(toItemInput));
 
   const updateLine = (key: string, patch: Partial<DirectLine>) => {
     setLines((current) => current.map((line) => line.key === key ? { ...line, ...patch } : line));
@@ -227,7 +236,8 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
     event.preventDefault();
     if (!warehouseId || !transactionDate || !linesValid || submitting) return;
     setSubmitting(true);
-    setMessage(null);
+    setErrorMessage(null);
+    setSuccessConfirmation(null);
 
     const payload: DirectStockTransactionPayload = {
       warehouseId,
@@ -251,11 +261,14 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
 
     try {
       const result = await postDirectStockTransaction({ ...payload, idempotencyKey: key });
-      setMessage({ kind: 'success', text: `${copy.directEntrySuccess} ${result.transaction.document_number}` });
+      setSuccessConfirmation({
+        message: copy.directEntrySuccess,
+        documentNumber: result.transaction.document_number,
+      });
       reset();
       onSubmitted?.();
     } catch (error) {
-      setMessage({ kind: 'error', text: error instanceof Error ? error.message : copy.directEntryError });
+      setErrorMessage(error instanceof Error ? error.message : copy.directEntryError);
     } finally {
       setSubmitting(false);
     }
@@ -267,11 +280,18 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
         <h2 className="text-base font-bold text-[#202B36] dark:text-[#ECEEF2]">{copy.directEntryTitle}</h2>
         <p className="mt-1 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.directEntryDescription}</p>
       </header>
-      {message && (
-        <p role={message.kind === 'error' ? 'alert' : 'status'} className={`rounded-md px-3 py-2 text-sm ${message.kind === 'success' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200' : 'bg-red-50 text-red-800 dark:bg-red-950/30 dark:text-red-200'}`}>
-          {message.text}
+      {errorMessage && (
+        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-200">
+          {errorMessage}
         </p>
       )}
+      <SuccessDialog
+        isOpen={Boolean(successConfirmation)}
+        title={copy.directEntryTitle}
+        message={successConfirmation?.message || null}
+        detail={successConfirmation?.documentNumber || null}
+        onClose={() => setSuccessConfirmation(null)}
+      />
       <form onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
@@ -356,19 +376,22 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
         </div>
         <div className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
           {lines.map((line, index) => {
-            const quantityIsValid = isPositiveDecimal(line.quantity, 3)
-              && Number(line.quantity) <= 1_000_000
-              && (line.unit !== 'BAG'
-                || (isPositiveDecimal(line.bagWeightKg, 3) && Number(line.bagWeightKg) <= 10_000));
-            const quantity = Number(line.quantity);
-            const lineTotalQuantityKg = quantityIsValid
-              ? line.unit === 'BAG'
-                ? quantity * Number(line.bagWeightKg)
-                : quantity * { KG: 1, QUINTAL: 100, METRIC_TONNE: 1000 }[line.unit]
+            const quantityIsValid = isValidPositiveDecimal(line.quantity, 3, 1_000_000)
+              && (line.unit !== 'BAG' || isValidPositiveDecimal(line.bagWeightKg, 3, 10_000));
+            const lineEstimatedQuantityKg = quantityIsValid
+              ? computeEstimatedWeightKg(line.quantity, line.unit, line.unit === 'BAG' ? line.bagWeightKg : null)
+              : null;
+            const rawActual = line.actualWeight.trim();
+            const actualWeightValid = !rawActual || (isValidPositiveDecimal(rawActual, 3, 1_000_000) && Boolean(line.actualWeightUnit));
+            const lineActualWeightKg = rawActual && actualWeightValid
+              ? computeActualWeightKg(rawActual, line.actualWeightUnit)
+              : null;
+            const lineEffectiveQuantityKg = lineEstimatedQuantityKg !== null && actualWeightValid
+              ? (lineActualWeightKg ?? lineEstimatedQuantityKg)
               : null;
             const lineTotalPrice = calculateStockEntryLineTotalPrice(toItemInput(line));
             return (
-              <div key={line.key} className="space-y-2 py-3">
+              <div key={line.key} className="space-y-3 py-3">
                 <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-12">
                   <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-3">
                     <span>{copy.commodity}</span>
@@ -388,39 +411,82 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
                       triggerClassName="h-10 rounded-md dark:bg-[#13161B]"
                     />
                   </div>
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-1">{copy.quantityLabel}<input type="number" min="0.001" max="1000000" step="0.001" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} {...typedNumberInputProps} className="no-number-spinner h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-1">{copy.quantityLabel}<input type="number" min="0.001" max="1000000" step="0.001" inputMode="decimal" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} {...typedNumberInputProps} className="no-number-spinner h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
                   <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">{copy.unit}<FloatingSelect ariaLabel={copy.unit} value={line.unit} onChange={(value) => updateLine(line.key, { unit: value as DirectLine['unit'] })} options={[{ value: 'BAG', label: 'BAG' }, { value: 'METRIC_TONNE', label: 'TONNE' }, { value: 'QUINTAL', label: 'QUINTAL' }, { value: 'KG', label: 'KG' }]} triggerClassName="h-10 rounded-md dark:bg-[#13161B]" /></label>
                   {line.unit === 'BAG' ? (
-                    <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">{copy.bagWeightLabel}<input type="number" min="0.001" max="10000" step="0.001" value={line.bagWeightKg} onChange={(event) => updateLine(line.key, { bagWeightKg: event.target.value })} {...typedNumberInputProps} className="no-number-spinner h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
+                    <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">{copy.bagWeightLabel}<input type="number" min="0.001" max="10000" step="0.001" inputMode="decimal" value={line.bagWeightKg} onChange={(event) => updateLine(line.key, { bagWeightKg: event.target.value })} {...typedNumberInputProps} className="no-number-spinner h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
                   ) : <div className="hidden lg:block lg:col-span-2" />}
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-1">{copy.pricePerUnit}<input type="number" min="0.0001" step="0.0001" value={line.pricePerUnit} onChange={(event) => updateLine(line.key, { pricePerUnit: event.target.value })} {...typedNumberInputProps} className="no-number-spinner h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-1">{copy.pricePerUnit}<input type="number" min="0.0001" step="0.0001" inputMode="decimal" value={line.pricePerUnit} onChange={(event) => updateLine(line.key, { pricePerUnit: event.target.value })} {...typedNumberInputProps} className="no-number-spinner h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
                   <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">{copy.priceUnit}<FloatingSelect ariaLabel={copy.priceUnit} value={line.priceUnit} placeholder={copy.selectPriceUnit} onChange={(value) => updateLine(line.key, { priceUnit: value as StockPriceUnit | '' })} options={['KG', 'QUINTAL', 'METRIC_TONNE', 'BAG'].map((value) => ({ value, label: value }))} triggerClassName="h-10 rounded-md dark:bg-[#13161B]" /></label>
                   <button type="button" disabled={lines.length === 1} onClick={() => setLines((current) => current.filter((candidate) => candidate.key !== line.key))} aria-label={`${copy.removeLine} ${index + 1}`} className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#64748B] hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-950/40 lg:col-span-1"><Trash2 className="h-4 w-4" /></button>
-                  {line.pricePerUnit.trim() && (!isPositiveDecimal(line.pricePerUnit, 4) || !line.priceUnit) ? <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.priceError}</p> : null}
+                  {line.pricePerUnit.trim() && (!isValidPositiveDecimal(line.pricePerUnit, 4, Number.MAX_SAFE_INTEGER) || !line.priceUnit) ? <p className="text-xs text-red-700 dark:text-red-300 sm:col-span-2 lg:col-span-12">{copy.priceError}</p> : null}
                 </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
+                <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-12">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">
+                    {t.employeeWarehouse.actualWeightLabel}
+                    <input
+                      type="number"
+                      min="0.001"
+                      max="1000000"
+                      step="0.001"
+                      inputMode="decimal"
+                      value={line.actualWeight}
+                      onChange={(event) => updateLine(line.key, { actualWeight: event.target.value })}
+                      {...typedNumberInputProps}
+                      className="no-number-spinner h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
+                    />
+                  </label>
+                  <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">
+                    <span>{copy.actualWeightUnit}</span>
+                    <FloatingSelect
+                      ariaLabel={copy.actualWeightUnit}
+                      value={line.actualWeightUnit}
+                      placeholder={copy.selectActualWeightUnit}
+                      onChange={(value) => updateLine(line.key, { actualWeightUnit: value as StockActualWeightUnit | '' })}
+                      options={[
+                        { value: 'METRIC_TONNE', label: 'Tonne' },
+                        { value: 'QUINTAL', label: 'Quintal' },
+                        { value: 'KG', label: 'KG' },
+                      ]}
+                      triggerClassName="h-10 rounded-md dark:bg-[#13161B]"
+                    />
+                  </div>
+                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B] lg:col-span-3">
                     <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.lineTotalQuantity}</p>
                     <p className="mt-1 text-sm font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
-                      {lineTotalQuantityKg === null ? '—' : `${(lineTotalQuantityKg / 1000).toFixed(3)} T`}
+                      {lineEstimatedQuantityKg === null ? '—' : `${(lineEstimatedQuantityKg / 1000).toFixed(3)} T`}
                     </p>
                   </div>
-                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
+                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B] lg:col-span-3">
+                    <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{t.employeeWarehouse.lineEffectiveWeight}</p>
+                    <p className="mt-1 text-sm font-bold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
+                      {lineEffectiveQuantityKg === null ? '—' : `${(lineEffectiveQuantityKg / 1000).toFixed(3)} T`}
+                    </p>
+                  </div>
+                  <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B] lg:col-span-2">
                     <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.lineTotalPrice}</p>
                     <p className="mt-1 text-sm font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                       {lineTotalPrice === null ? '—' : `₹${lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                     </p>
                   </div>
                 </div>
+                {rawActual && !actualWeightValid ? <p className="text-xs text-red-700 dark:text-red-300">{copy.actualWeightError}</p> : null}
+                {lineEstimatedQuantityKg !== null && !rawActual ? <p className="text-[11px] text-[#64748B] dark:text-[#9CA3AF]">{t.employeeWarehouse.estimatedWeightUsedHint}</p> : null}
               </div>
             );
           })}
         </div>
-        <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#2A2F38] sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#2A2F38] sm:grid-cols-3">
           <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
-            <p className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.totalQuantity}</p>
+            <p className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">{t.employeeWarehouse.totalEstimatedWeight}</p>
             <p className="mt-1 text-base font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
-              {totalQuantityKg === null ? '—' : `${(totalQuantityKg / 1000).toFixed(3)} T`}
+              {totalEstimatedQuantityKg === null ? '—' : `${(totalEstimatedQuantityKg / 1000).toFixed(3)} T`}
+            </p>
+          </div>
+          <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
+            <p className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">{t.employeeWarehouse.totalEffectiveWeight}</p>
+            <p className="mt-1 text-base font-bold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
+              {totalEffectiveQuantityKg === null ? '—' : `${(totalEffectiveQuantityKg / 1000).toFixed(3)} T`}
             </p>
           </div>
           <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">

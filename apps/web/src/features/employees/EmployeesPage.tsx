@@ -24,6 +24,7 @@ import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
+import { SuccessDialog } from '../../components/SuccessDialog';
 import {
   EmployeesPageSkeleton,
   WarehouseAssignmentModalSkeleton,
@@ -358,26 +359,12 @@ export const EmployeesPage: React.FC = () => {
           actions={headerActions}
         />
 
-        {/* Assignment Success Alert */}
-        {assignSuccessMessage && (
-          <div
-            className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-3"
-            role="status"
-          >
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="font-semibold">{assignSuccessMessage}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setAssignSuccessMessage(null)}
-              className="text-emerald-700 dark:text-emerald-300 hover:opacity-75"
-              aria-label="Dismiss"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+        <SuccessDialog
+          isOpen={Boolean(assignSuccessMessage)}
+          title={t.employees.pageTitle}
+          message={assignSuccessMessage}
+          onClose={() => setAssignSuccessMessage(null)}
+        />
 
         {/* Load Error Alert */}
         {loadError && (

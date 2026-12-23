@@ -30,6 +30,7 @@ import {
   WarehouseStockDetailResponse,
 } from '../../lib/api';
 import { formatStockTonnes, useEmployeeAccess } from './useEmployeeWorkspace';
+import { resolveItemWeights } from '../stock/stock-weights';
 
 export const EmployeeWarehouseDashboardPage: React.FC = () => {
   const { warehouseId } = useParams<{ warehouseId: string }>();
@@ -436,31 +437,39 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
 
                       {tx.entries.length > 0 && (
                         <div className="flex flex-wrap gap-2">
-                          {tx.entries.map((entry) => (
-                            <span
-                              key={entry.id}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] text-xs"
-                            >
-                              <span className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
-                                {entry.commodityName}:
-                              </span>
-                              <span className="tabular-nums text-[#64748B] dark:text-[#9CA3AF]">
-                                {entry.enteredQuantity} {entry.enteredUnit}
-                                {entry.enteredUnit === 'BAG' && entry.bagWeightKg
-                                  ? ` (${entry.bagWeightKg} kg)`
-                                  : ''}
-                              </span>
-                              <span className="font-bold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
-                                ({entry.signedQuantityKg >= 0 ? '+' : ''}
-                                {formatStockTonnes(entry.signedQuantityKg)})
-                              </span>
-                              {entry.pricePerUnit !== null && entry.priceUnit && (
-                                <span className="font-semibold tabular-nums text-[#475569] dark:text-[#D1D5DB]">
-                                  ₹{entry.pricePerUnit.toFixed(4)} / {entry.priceUnit}
+                          {tx.entries.map((entry) => {
+                            const weights = resolveItemWeights(entry);
+                            return (
+                              <span
+                                key={entry.id}
+                                className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] text-xs"
+                              >
+                                <span className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
+                                  {entry.commodityName}:
                                 </span>
-                              )}
-                            </span>
-                          ))}
+                                <span className="tabular-nums text-[#64748B] dark:text-[#9CA3AF]">
+                                  {entry.enteredQuantity} {entry.enteredUnit}
+                                  {entry.enteredUnit === 'BAG' && entry.bagWeightKg
+                                    ? ` (${entry.bagWeightKg} kg)`
+                                    : ''}
+                                  {' · '}
+                                  {t.stockApprovals.normalizedKg}: {formatStockTonnes(weights.estimatedWeightKg)}
+                                  {weights.actualWeight !== null && weights.actualWeightUnit
+                                    ? ` · ${t.stockApprovals.actualWeight}: ${weights.actualWeight} ${weights.actualWeightUnit}`
+                                    : ''}
+                                </span>
+                                <span className="font-bold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
+                                  ({entry.signedQuantityKg >= 0 ? '+' : ''}
+                                  {formatStockTonnes(entry.signedQuantityKg)})
+                                </span>
+                                {entry.pricePerUnit !== null && entry.priceUnit && (
+                                  <span className="font-semibold tabular-nums text-[#475569] dark:text-[#D1D5DB]">
+                                    ₹{entry.pricePerUnit.toFixed(4)} / {entry.priceUnit}
+                                  </span>
+                                )}
+                              </span>
+                            );
+                          })}
                         </div>
                       )}
                     </article>

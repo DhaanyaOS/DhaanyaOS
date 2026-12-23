@@ -1,6 +1,12 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from './supabase.js';
 import {
+  type ActualWeightUnit,
+  computeEffectiveWeightKg,
+  normalizeActualWeightUnit,
+  roundWeightKg,
+} from './stock-weights.js';
+import {
   buildLiveCurrentPeriodWindow,
   buildReportSlug,
   enumerateDueScheduledPeriods,
@@ -26,6 +32,11 @@ export interface StockReportMovementItem {
   enteredQuantity: number;
   enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bagWeightKg: number | null;
+  estimatedWeightKg: number;
+  actualWeight: number | null;
+  actualWeightUnit: ActualWeightUnit | null;
+  actualWeightKg: number | null;
+  effectiveWeightKg: number;
   quantityKg: number;
   signedQuantityKg: number;
   pricePerUnit: number | null;
@@ -168,6 +179,11 @@ interface LedgerRow {
   entered_quantity: number | string;
   entered_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bag_weight_kg: number | string | null;
+  estimated_weight_kg?: number | string | null;
+  actual_weight?: number | string | null;
+  actual_weight_unit?: string | null;
+  actual_weight_kg?: number | string | null;
+  effective_weight_kg?: number | string | null;
   price_per_unit: number | string | null;
   price_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG' | null;
   quantity_kg: number | string;
@@ -194,7 +210,7 @@ interface BusinessLedgerContext {
   actorsById: Map<string, { role: 'EMPLOYEE' | 'OWNER_ADMIN'; name: string; employeeCode: string | null }>;
 }
 
-const CURRENT_REPORT_SCHEMA_VERSION = 2;
+const CURRENT_REPORT_SCHEMA_VERSION = 3;
 
 export interface CallerIdentity {
   userId: string;
@@ -239,7 +255,7 @@ function isMissingRelationError(error: { code?: string; message?: string } | nul
 }
 
 function roundKg(value: number): number {
-  return Math.round(value * 1000) / 1000;
+  return roundWeightKg(value);
 }
 
 function computeLineTotalPrice(
@@ -433,7 +449,7 @@ export async function loadBusinessLedgerContext(
         dbClient
           .from('stock_ledger_entries')
           .select(
-            'id, transaction_id, warehouse_id, commodity_id, entry_type, direction, entered_quantity, entered_unit, bag_weight_kg, price_per_unit, price_unit, quantity_kg, signed_quantity_kg'
+            'id, transaction_id, warehouse_id, commodity_id, entry_type, direction, entered_quantity, entered_unit, bag_weight_kg, estimated_weight_kg, actual_weight, actual_weight_unit, actual_weight_kg, effective_weight_kg, price_per_unit, price_unit, quantity_kg, signed_quantity_kg'
           )
           .eq('business_id', businessId)
           .order('created_at', { ascending: true })
@@ -650,6 +666,17 @@ export function buildReportSnapshotFromContext(
       }
 
       const enteredQuantity = Number(entry.entered_quantity);
+      const bagWeightKg = entry.bag_weight_kg === null ? null : Number(entry.bag_weight_kg);
+      const weights = computeEffectiveWeightKg({
+        enteredQuantity,
+        enteredUnit: entry.entered_unit,
+        bagWeightKg,
+        actualWeight: entry.actual_weight === undefined || entry.actual_weight === null ? null : Number(entry.actual_weight),
+        actualWeightUnit: normalizeActualWeightUnit(entry.actual_weight_unit),
+        estimatedWeightKg: entry.estimated_weight_kg === undefined || entry.estimated_weight_kg === null ? null : Number(entry.estimated_weight_kg),
+        actualWeightKg: entry.actual_weight_kg === undefined || entry.actual_weight_kg === null ? null : Number(entry.actual_weight_kg),
+        effectiveWeightKg: entry.effective_weight_kg === undefined || entry.effective_weight_kg === null ? qtyKg : Number(entry.effective_weight_kg),
+      });
       const pricePerUnit = entry.price_per_unit === null ? null : Number(entry.price_per_unit);
       return {
         id: entry.id,
@@ -659,15 +686,20 @@ export function buildReportSnapshotFromContext(
         direction: entry.direction,
         enteredQuantity,
         enteredUnit: entry.entered_unit,
-        bagWeightKg: entry.bag_weight_kg === null ? null : Number(entry.bag_weight_kg),
-        quantityKg: qtyKg,
+        bagWeightKg,
+        estimatedWeightKg: weights.estimatedWeightKg,
+        actualWeight: weights.actualWeight,
+        actualWeightUnit: weights.actualWeightUnit,
+        actualWeightKg: weights.actualWeightKg,
+        effectiveWeightKg: weights.effectiveWeightKg,
+        quantityKg: weights.effectiveWeightKg,
         signedQuantityKg: signedKg,
         pricePerUnit,
         priceUnit: entry.price_unit,
         lineTotalPrice: computeLineTotalPrice(
           enteredQuantity,
           entry.entered_unit,
-          qtyKg,
+          weights.effectiveWeightKg,
           pricePerUnit,
           entry.price_unit
         ),

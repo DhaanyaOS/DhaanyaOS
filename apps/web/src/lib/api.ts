@@ -865,6 +865,7 @@ export type StockSubmissionStatus =
 
 export type StockSubmissionStatusFilter = StockSubmissionStatus | 'ALL';
 export type StockPriceUnit = 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
+export type StockActualWeightUnit = 'KG' | 'QUINTAL' | 'METRIC_TONNE';
 
 export interface StockTransactionMetadata {
   vehicle_number: string | null;
@@ -903,6 +904,11 @@ export interface StockTransactionSubmissionItem {
   entered_quantity: number;
   entered_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bag_weight_kg: number | null;
+  estimated_weight_kg?: number | null;
+  actual_weight?: number | string | null;
+  actual_weight_unit?: StockActualWeightUnit | null;
+  actual_weight_kg?: number | null;
+  effective_weight_kg?: number | null;
   price_per_unit: number | string | null;
   price_unit: StockPriceUnit | null;
   source_unregistered_submission_id: string | null;
@@ -975,6 +981,8 @@ export interface StockSubmissionItemInput {
   enteredQuantity: string;
   enteredUnit: StockTransactionSubmissionItem['entered_unit'];
   bagWeightKg?: string | null;
+  actualWeight?: string | null;
+  actualWeightUnit?: StockActualWeightUnit | null;
   pricePerUnit?: string | null;
   priceUnit?: StockPriceUnit | null;
   sourceUnregisteredSubmissionId?: string | null;
@@ -1170,6 +1178,8 @@ export async function approveStockSubmission(
     submissionItemId: string;
     pricePerUnit: string | null;
     priceUnit: StockPriceUnit | null;
+    actualWeight?: string | null;
+    actualWeightUnit?: StockActualWeightUnit | null;
   }>
 ): Promise<StockSubmissionReviewResult> {
   const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}/approve`, {
@@ -1273,6 +1283,8 @@ export async function submitStockTransactionSubmission(
         entered_quantity: item.enteredQuantity,
         entered_unit: item.enteredUnit,
         bag_weight_kg: item.enteredUnit === 'BAG' ? item.bagWeightKg : null,
+        actual_weight: item.actualWeight || null,
+        actual_weight_unit: item.actualWeight ? item.actualWeightUnit || null : null,
         price_per_unit: item.pricePerUnit || null,
         price_unit: item.priceUnit || null,
         source_unregistered_submission_id: item.sourceUnregisteredSubmissionId || null,
@@ -1306,6 +1318,8 @@ export async function editStockTransactionSubmission(
         entered_quantity: item.enteredQuantity,
         entered_unit: item.enteredUnit,
         bag_weight_kg: item.enteredUnit === 'BAG' ? item.bagWeightKg : null,
+        actual_weight: item.actualWeight || null,
+        actual_weight_unit: item.actualWeight ? item.actualWeightUnit || null : null,
         price_per_unit: item.pricePerUnit || null,
         price_unit: item.priceUnit || null,
         source_unregistered_submission_id: item.sourceUnregisteredSubmissionId || null,
@@ -1401,6 +1415,11 @@ export interface StockLedgerEntrySummary {
   enteredQuantity: number;
   enteredUnit: string;
   bagWeightKg: number | null;
+  estimatedWeightKg?: number;
+  actualWeight?: number | null;
+  actualWeightUnit?: StockActualWeightUnit | null;
+  actualWeightKg?: number | null;
+  effectiveWeightKg?: number;
   pricePerUnit: number | null;
   priceUnit: StockPriceUnit | null;
   quantityKg: number;
@@ -1478,6 +1497,11 @@ export interface WarehouseHistoryEntry {
   enteredQuantity: number;
   enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bagWeightKg: number | null;
+  estimatedWeightKg?: number;
+  actualWeight?: number | null;
+  actualWeightUnit?: StockActualWeightUnit | null;
+  actualWeightKg?: number | null;
+  effectiveWeightKg?: number;
   quantityKg: number;
 }
 
@@ -1716,6 +1740,11 @@ export interface UnifiedStockHistoryItem {
   enteredQuantity: number;
   enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bagWeightKg: number | null;
+  estimatedWeightKg?: number;
+  actualWeight?: number | null;
+  actualWeightUnit?: StockActualWeightUnit | null;
+  actualWeightKg?: number | null;
+  effectiveWeightKg?: number;
   quantityKg: number;
   pricePerUnit: number | null;
   priceUnit: StockPriceUnit | null;
@@ -1889,6 +1918,11 @@ export interface StockReportMovementItem {
   enteredQuantity: number;
   enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bagWeightKg: number | null;
+  estimatedWeightKg?: number;
+  actualWeight?: number | null;
+  actualWeightUnit?: StockActualWeightUnit | null;
+  actualWeightKg?: number | null;
+  effectiveWeightKg?: number;
   quantityKg: number;
   signedQuantityKg: number;
   pricePerUnit: number | null;

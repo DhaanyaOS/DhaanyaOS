@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Boxes,
-  CheckCircle2,
   MapPin,
   Package,
   Pencil,
@@ -13,6 +12,7 @@ import {
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
+import { SuccessDialog } from '../../components/SuccessDialog';
 import {
   resolveEffectiveWarehouseCapacity,
   WarehouseStockDonut,
@@ -202,15 +202,12 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
           </div>
         ) : (
           <>
-            {editSuccessMessage && (
-              <div
-                role="status"
-                className="flex items-center gap-2 rounded-xl border border-[#2F9E44]/30 bg-[#EBFBEE] px-4 py-3 text-sm font-medium text-[#2F9E44] dark:border-[#34D399]/35 dark:bg-[#064E3B]/40 dark:text-[#6EE7B7]"
-              >
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>{editSuccessMessage}</span>
-              </div>
-            )}
+            <SuccessDialog
+              isOpen={Boolean(editSuccessMessage)}
+              title={warehouse.name}
+              message={editSuccessMessage}
+              onClose={() => setEditSuccessMessage(null)}
+            />
 
             <section className="rounded-2xl border border-[#D7DEE7] bg-white p-5 shadow-xs dark:border-[#323843] dark:bg-[#181B20] sm:p-6">
               <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">

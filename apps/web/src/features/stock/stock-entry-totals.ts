@@ -1,46 +1,46 @@
 import { StockSubmissionItemInput, StockPriceUnit } from '../../lib/api';
+import { computeActualWeightKg, computeEstimatedWeightKg, isValidPositiveDecimal } from './stock-weights';
 
 type StockEntryLineForTotals = Pick<
   StockSubmissionItemInput,
-  'enteredQuantity' | 'enteredUnit' | 'bagWeightKg' | 'pricePerUnit' | 'priceUnit'
+  'enteredQuantity' | 'enteredUnit' | 'bagWeightKg' | 'actualWeight' | 'actualWeightUnit' | 'pricePerUnit' | 'priceUnit'
 >;
 
-function isPositiveDecimal(value: string, maxDecimals: number): boolean {
-  const match = new RegExp(`^\\d+(?:\\.\\d{1,${maxDecimals}})?$`).exec(value.trim());
-  return Boolean(match && Number.isFinite(Number(value)) && Number(value) > 0);
-}
-
 function getQuantityInPriceUnit(line: StockEntryLineForTotals, priceUnit: StockPriceUnit): number | null {
-  if (!isPositiveDecimal(line.enteredQuantity, 3) || Number(line.enteredQuantity) > 1_000_000) return null;
+  if (!isValidPositiveDecimal(line.enteredQuantity, 3, 1_000_000)) return null;
   const quantity = Number(line.enteredQuantity);
-  let quantityKg: number;
+  if (line.enteredUnit === 'BAG' && !isValidPositiveDecimal(line.bagWeightKg || '', 3, 10_000)) {
+    return null;
+  }
 
-  if (line.enteredUnit === 'BAG') {
-    if (!isPositiveDecimal(line.bagWeightKg || '', 3) || Number(line.bagWeightKg) > 10_000) return null;
-    quantityKg = quantity * Number(line.bagWeightKg);
-  } else {
-    const kgPerUnit = {
-      KG: 1,
-      QUINTAL: 100,
-      METRIC_TONNE: 1000,
-    }[line.enteredUnit];
-    quantityKg = quantity * kgPerUnit;
+  const estimatedKg = computeEstimatedWeightKg(line.enteredQuantity, line.enteredUnit, line.bagWeightKg);
+  if (estimatedKg === null || estimatedKg <= 0) return null;
+
+  const hasActualText = Boolean(line.actualWeight && line.actualWeight.trim());
+  let effectiveWeightKg = estimatedKg;
+  if (hasActualText) {
+    if (!isValidPositiveDecimal(line.actualWeight!, 3, 1_000_000) || !line.actualWeightUnit) {
+      return null;
+    }
+    const actualKg = computeActualWeightKg(line.actualWeight, line.actualWeightUnit);
+    if (actualKg === null || actualKg <= 0) return null;
+    effectiveWeightKg = actualKg;
   }
 
   switch (priceUnit) {
     case 'KG':
-      return quantityKg;
+      return effectiveWeightKg;
     case 'QUINTAL':
-      return quantityKg / 100;
+      return effectiveWeightKg / 100;
     case 'METRIC_TONNE':
-      return quantityKg / 1000;
+      return effectiveWeightKg / 1000;
     case 'BAG':
       return line.enteredUnit === 'BAG' ? quantity : null;
   }
 }
 
 export function calculateStockEntryLineTotalPrice(line: StockEntryLineForTotals): number | null {
-  if (!line.pricePerUnit || !line.priceUnit || !isPositiveDecimal(line.pricePerUnit, 4)) {
+  if (!line.pricePerUnit || !line.priceUnit || !isValidPositiveDecimal(line.pricePerUnit, 4, Number.MAX_SAFE_INTEGER)) {
     return null;
   }
 

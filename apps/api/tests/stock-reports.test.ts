@@ -371,13 +371,187 @@ test('buildReportSnapshotFromContext separates approved movements from direct en
   const secondMvRow = movementsSheet.getRow(11);
   assert.equal(firstMvRow.getCell(1).value, 1);
   assert.match(String(firstMvRow.getCell(6).value), /Ramesh \(Employee · EMP-001\)/);
-  assert.equal(firstMvRow.getCell(19).value, 'MH12XY9999');
+  assert.equal(firstMvRow.getCell(13).value, 2000);
+  assert.equal(firstMvRow.getCell(14).value, 'Not provided');
+  assert.equal(firstMvRow.getCell(16).value, 2000);
+  assert.equal(firstMvRow.getCell(22).value, 'MH12XY9999');
   assert.equal(secondMvRow.getCell(1).value, 2);
   assert.match(String(secondMvRow.getCell(6).value), /Harshwardhan \(Owner\)/);
   assert.equal(/Admin/i.test(String(secondMvRow.getCell(6).value)), false);
 
   const mvTotalRow = movementsSheet.getRow(12);
   assert.equal(mvTotalRow.getCell(1).value, 'Total');
-  assert.equal(mvTotalRow.getCell(15).value, 1700);
-  assert.equal(mvTotalRow.getCell(18).value, 104000);
+  assert.equal(mvTotalRow.getCell(18).value, 1700);
+  assert.equal(mvTotalRow.getCell(21).value, 104000);
+});
+
+test('buildReportSnapshotFromContext preserves Estimated Weight and Actual Weight independently while driving totals via Effective Weight', () => {
+  const whId = '11111111-1111-4111-8111-111111111111';
+  const commId = '22222222-2222-4222-8222-222222222222';
+  const ownerId = '44444444-4444-4444-8444-444444444444';
+
+  const context = {
+    businessId: 'biz-1',
+    businessName: 'Kishor_Agro',
+    businessCreatedAt: istDateTimeToUtc(2026, 12, 15, 9, 0),
+    warehouses: new Map([[whId, { id: whId, name: 'Main WH', code: 'WH-001', status: 'ACTIVE' }]]),
+    commodities: new Map([[commId, { id: commId, name: 'Soyabean', isActive: true }]]),
+    assignedPairs: [{ warehouseId: whId, commodityId: commId }],
+    transactions: [
+      {
+        id: 'tx-in-tonne',
+        warehouse_id: whId,
+        document_number: 'STK-000010',
+        transaction_type: 'INWARD' as const,
+        status: 'POSTED' as const,
+        transaction_date: '2026-12-16',
+        reference_number: null,
+        notes: null,
+        vehicle_number: null,
+        sender_name: 'Farm A',
+        sender_city: 'Pune',
+        receiver_name: null,
+        receiver_city: null,
+        reverses_transaction_id: null,
+        created_by: ownerId,
+        created_at: istDateTimeToUtc(2026, 12, 16, 10, 0).toISOString(),
+      },
+      {
+        id: 'tx-in-est-only',
+        warehouse_id: whId,
+        document_number: 'STK-000011',
+        transaction_type: 'INWARD' as const,
+        status: 'POSTED' as const,
+        transaction_date: '2026-12-16',
+        reference_number: null,
+        notes: null,
+        vehicle_number: null,
+        sender_name: 'Farm B',
+        sender_city: 'Pune',
+        receiver_name: null,
+        receiver_city: null,
+        reverses_transaction_id: null,
+        created_by: ownerId,
+        created_at: istDateTimeToUtc(2026, 12, 16, 12, 0).toISOString(),
+      },
+      {
+        id: 'tx-out-quintal',
+        warehouse_id: whId,
+        document_number: 'STK-000012',
+        transaction_type: 'OUTWARD' as const,
+        status: 'POSTED' as const,
+        transaction_date: '2026-12-16',
+        reference_number: null,
+        notes: null,
+        vehicle_number: null,
+        sender_name: null,
+        sender_city: null,
+        receiver_name: 'Mill B',
+        receiver_city: 'Nashik',
+        reverses_transaction_id: null,
+        created_by: ownerId,
+        created_at: istDateTimeToUtc(2026, 12, 16, 15, 0).toISOString(),
+      },
+    ],
+    entriesByTx: new Map([
+      [
+        'tx-in-tonne',
+        [
+          {
+            id: 'e10',
+            transaction_id: 'tx-in-tonne',
+            warehouse_id: whId,
+            commodity_id: commId,
+            entry_type: 'INWARD' as const,
+            direction: 1 as const,
+            entered_quantity: 40,
+            entered_unit: 'BAG' as const,
+            bag_weight_kg: 50,
+            estimated_weight_kg: 2000,
+            actual_weight: 1.945,
+            actual_weight_unit: 'METRIC_TONNE' as const,
+            actual_weight_kg: 1945,
+            effective_weight_kg: 1945,
+            price_per_unit: null,
+            price_unit: null,
+            quantity_kg: 1945,
+            signed_quantity_kg: 1945,
+          },
+        ],
+      ],
+      [
+        'tx-in-est-only',
+        [
+          {
+            id: 'e11',
+            transaction_id: 'tx-in-est-only',
+            warehouse_id: whId,
+            commodity_id: commId,
+            entry_type: 'INWARD' as const,
+            direction: 1 as const,
+            entered_quantity: 10,
+            entered_unit: 'BAG' as const,
+            bag_weight_kg: 50,
+            estimated_weight_kg: 500,
+            actual_weight: null,
+            actual_weight_unit: null,
+            actual_weight_kg: null,
+            effective_weight_kg: 500,
+            price_per_unit: null,
+            price_unit: null,
+            quantity_kg: 500,
+            signed_quantity_kg: 500,
+          },
+        ],
+      ],
+      [
+        'tx-out-quintal',
+        [
+          {
+            id: 'e12',
+            transaction_id: 'tx-out-quintal',
+            warehouse_id: whId,
+            commodity_id: commId,
+            entry_type: 'OUTWARD' as const,
+            direction: -1 as const,
+            entered_quantity: 10,
+            entered_unit: 'BAG' as const,
+            bag_weight_kg: 50,
+            estimated_weight_kg: 500,
+            actual_weight: 4.9,
+            actual_weight_unit: 'QUINTAL' as const,
+            actual_weight_kg: 490,
+            effective_weight_kg: 490,
+            price_per_unit: null,
+            price_unit: null,
+            quantity_kg: 490,
+            signed_quantity_kg: -490,
+          },
+        ],
+      ],
+    ]),
+    approvedSubmissionsByTx: new Map(),
+    actorsById: new Map([[ownerId, { role: 'OWNER_ADMIN' as const, name: 'Owner', employeeCode: null }]]),
+  };
+
+  const dailyWin = buildCompletedPeriodWindowForTriggerDate('DAILY', '2026-12-17');
+  const report = buildReportSnapshotFromContext(context, dailyWin, 'MANUAL', dailyWin.scheduledForUtc);
+
+  assert.equal(report.summary.totalInwardKg, 2445);
+  assert.equal(report.summary.totalOutwardKg, 490);
+  assert.equal(report.summary.closingTotalStockKg, 1955);
+
+  const firstPosted = report.movements.find((m) => m.transactionId === 'tx-in-tonne')!;
+  assert.equal(firstPosted.items[0].estimatedWeightKg, 2000);
+  assert.equal(firstPosted.items[0].actualWeight, 1.945);
+  assert.equal(firstPosted.items[0].actualWeightUnit, 'METRIC_TONNE');
+  assert.equal(firstPosted.items[0].actualWeightKg, 1945);
+  assert.equal(firstPosted.items[0].effectiveWeightKg, 1945);
+
+  const fallbackPosted = report.movements.find((m) => m.transactionId === 'tx-in-est-only')!;
+  assert.equal(fallbackPosted.items[0].estimatedWeightKg, 500);
+  assert.equal(fallbackPosted.items[0].actualWeight, null);
+  assert.equal(fallbackPosted.items[0].actualWeightUnit, null);
+  assert.equal(fallbackPosted.items[0].actualWeightKg, null);
+  assert.equal(fallbackPosted.items[0].effectiveWeightKg, 500);
 });

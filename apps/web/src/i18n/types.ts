@@ -128,6 +128,8 @@ export interface TranslationSchema {
     systemOffline: string;
     systemOnlineHint: string;
     systemOfflineHint: string;
+    confirmationTitle: string;
+    okButton: string;
   };
   warehouses: {
     pageTitle: string;
@@ -369,6 +371,15 @@ export interface TranslationSchema {
     quantityLabel: string;
     unitLabel: string;
     bagWeightLabel: string;
+    actualWeightLabel: string;
+    actualWeightUnitLabel: string;
+    selectActualWeightUnit: string;
+    actualWeightError: string;
+    lineEstimatedWeight: string;
+    lineEffectiveWeight: string;
+    totalEstimatedWeight: string;
+    totalEffectiveWeight: string;
+    estimatedWeightUsedHint: string;
     lineTotalQuantity: string;
     lineTotalPrice: string;
     notesLabel: string;
@@ -539,6 +550,14 @@ export interface TranslationSchema {
     quantity: string;
     unit: string;
     normalizedKg: string;
+    estimatedWeight: string;
+    actualWeight: string;
+    actualWeightUnit: string;
+    selectActualWeightUnit: string;
+    actualWeightError: string;
+    effectiveWeight: string;
+    estimatedFallbackBadge: string;
+    actualWeightChanges: string;
     pricePerUnit: string;
     priceUnit: string;
     selectPriceUnit: string;

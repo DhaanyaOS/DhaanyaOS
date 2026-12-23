@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const stockPriceUnitSchema = z.enum(['KG', 'QUINTAL', 'METRIC_TONNE', 'BAG']);
+export const stockActualWeightUnitSchema = z.enum(['KG', 'QUINTAL', 'METRIC_TONNE']);
 
 const optionalMetadata = z.string().trim().max(200).nullable().optional();
 
@@ -29,6 +30,8 @@ export const stockItemInputSchema = z.object({
   ),
   enteredUnit: z.enum(['KG', 'QUINTAL', 'METRIC_TONNE', 'BAG']),
   bagWeightKg: z.string().nullable().optional(),
+  actualWeight: z.string().nullable().optional(),
+  actualWeightUnit: stockActualWeightUnitSchema.nullable().optional(),
   pricePerUnit: z.string().nullable().optional(),
   priceUnit: stockPriceUnitSchema.nullable().optional(),
   sourceUnregisteredSubmissionId: z.string().uuid().nullable().optional(),
@@ -40,6 +43,23 @@ export const stockItemInputSchema = z.object({
     }
   } else if (item.bagWeightKg !== undefined && item.bagWeightKg !== null) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['bagWeightKg'], message: 'Bag weight is only valid for BAG units.' });
+  }
+
+  const hasActualWeight = item.actualWeight !== undefined && item.actualWeight !== null;
+  const hasActualUnit = item.actualWeightUnit !== undefined && item.actualWeightUnit !== null;
+  if (hasActualWeight !== hasActualUnit) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['actualWeightUnit'],
+      message: 'Actual weight and actual weight unit must both be provided or both be NULL.',
+    });
+  }
+  if (hasActualWeight && !positiveDecimalWithin(item.actualWeight!, 3, 1_000_000_000n)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['actualWeight'],
+      message: 'Actual weight must be a positive number up to 1,000,000 with at most 3 decimal places.',
+    });
   }
 
   const hasPrice = item.pricePerUnit !== undefined && item.pricePerUnit !== null;
@@ -56,6 +76,8 @@ export const approvePriceOverrideSchema = z.object({
   submissionItemId: z.string().uuid(),
   pricePerUnit: z.string().nullable(),
   priceUnit: stockPriceUnitSchema.nullable(),
+  actualWeight: z.string().nullable().optional(),
+  actualWeightUnit: stockActualWeightUnitSchema.nullable().optional(),
 }).strict().superRefine((override, ctx) => {
   const hasPrice = override.pricePerUnit !== null;
   const hasUnit = override.priceUnit !== null;
@@ -64,6 +86,26 @@ export const approvePriceOverrideSchema = z.object({
   }
   if (hasPrice && !positiveDecimalWithin(override.pricePerUnit!, 4, 999_999_999_999_999_999n)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['pricePerUnit'], message: 'Price must be positive with at most 4 decimal places.' });
+  }
+
+  const weightProvidedInOverride = override.actualWeight !== undefined || override.actualWeightUnit !== undefined;
+  if (weightProvidedInOverride) {
+    const hasActualWeight = override.actualWeight !== undefined && override.actualWeight !== null;
+    const hasActualUnit = override.actualWeightUnit !== undefined && override.actualWeightUnit !== null;
+    if (hasActualWeight !== hasActualUnit) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['actualWeightUnit'],
+        message: 'Actual weight and actual weight unit must both be provided or both be NULL.',
+      });
+    }
+    if (hasActualWeight && !positiveDecimalWithin(override.actualWeight!, 3, 1_000_000_000n)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['actualWeight'],
+        message: 'Actual weight must be a positive number up to 1,000,000 with at most 3 decimal places.',
+      });
+    }
   }
 });
 

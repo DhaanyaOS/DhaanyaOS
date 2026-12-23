@@ -19,6 +19,7 @@ import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingS
 import { FloatingCombobox, FloatingComboboxOption } from '../../components/FloatingCombobox';
 import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
+import { SuccessDialog } from '../../components/SuccessDialog';
 import {
   ReviewHistoryRowsSkeleton,
   StockHistoryPageSkeleton,
@@ -27,7 +28,8 @@ import {
 import { useTranslation } from '../../i18n/LanguageContext';
 import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
-import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
+import { CommodityLinesDetailList } from './CommodityLinesDetailList';
+import { getApprovedActualWeightChanges, resolveItemWeights } from './stock-weights';
 import {
   BusinessCommodity,
   BusinessData,
@@ -768,61 +770,42 @@ export const StockHistoryPage: React.FC = () => {
       </div>
 
       <div className="p-4">
-        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#9CA3AF]">
+        <h3 className="mb-2.5 text-xs font-bold uppercase text-[#64748B] dark:text-[#9CA3AF]">
           {approvalsCopy.commodityLines}
         </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#9CA3AF]">
-              <tr>
-                <th className="py-2 pr-2">{approvalsCopy.commodity}</th>
-                <th className="py-2 pr-2">{approvalsCopy.quantity}</th>
-                <th className="py-2 pr-2">{approvalsCopy.unit}</th>
-                <th className="py-2 pr-2 text-right">{approvalsCopy.normalizedKg}</th>
-                <th className="py-2 pl-2">{approvalsCopy.pricePerUnit}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
-              {selectedEntry.items.map((item) => (
-                <tr key={item.id}>
-                  <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#ECEEF2]">
-                    {item.commodityName}
-                  </td>
-                  <td className="py-2 pr-2 tabular-nums">{item.enteredQuantity}</td>
-                  <td className="py-2 pr-2">
-                    {item.enteredUnit}
-                    {item.enteredUnit === 'BAG' && item.bagWeightKg !== null
-                      ? ` (${item.bagWeightKg} kg)`
-                      : ''}
-                  </td>
-                  <td className="py-2 pr-2 text-right tabular-nums">
-                    {formatStockTonnes(item.quantityKg)}
-                  </td>
-                  <td className="py-2 pl-2">
-                    {item.pricePerUnit !== null && item.priceUnit ? (
-                      <span className="whitespace-nowrap tabular-nums">
-                        ₹{Number(item.pricePerUnit).toFixed(4)} / {item.priceUnit}
-                      </span>
-                    ) : (
-                      <span className="text-[#64748B] dark:text-[#9CA3AF]">
-                        {approvalsCopy.notProvided}
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <CommodityLinesDetailList
+          items={selectedEntry.items.map((item) => {
+            const weights = resolveItemWeights(item);
+            return {
+              id: item.id,
+              commodityName: item.commodityName,
+              enteredQuantity: item.enteredQuantity,
+              enteredUnit: item.enteredUnit,
+              bagWeightKg: item.bagWeightKg,
+              estimatedWeightKg: weights.estimatedWeightKg,
+              actualWeight: weights.actualWeight,
+              actualWeightUnit: weights.actualWeightUnit,
+              actualWeightKg: weights.actualWeightKg,
+              effectiveWeightKg: weights.effectiveWeightKg,
+              pricePerUnit: item.pricePerUnit,
+              priceUnit: item.priceUnit,
+            };
+          })}
+          labels={{
+            quantity: approvalsCopy.quantity,
+            unit: approvalsCopy.unit,
+            estimatedWeight: approvalsCopy.normalizedKg,
+            actualWeight: approvalsCopy.actualWeight,
+            effectiveWeight: approvalsCopy.effectiveWeight,
+            pricePerUnit: approvalsCopy.pricePerUnit,
+            notProvided: approvalsCopy.notProvided,
+            estimatedFallbackBadge: approvalsCopy.estimatedFallbackBadge,
+          }}
+        />
       </div>
 
       {selectedEntry.entrySource === 'SUBMISSION' && selectedEntry.status === 'REJECTED' && (
         <div className="space-y-2 p-4">
-          {actionSuccess && (
-            <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">
-              {actionSuccess}
-            </p>
-          )}
           {actionError && (
             <p role="alert" className="text-xs text-red-700 dark:text-red-300">
               {actionError}
@@ -876,6 +859,18 @@ export const StockHistoryPage: React.FC = () => {
                       className="w-full text-[#475569] dark:text-[#D1D5DB]"
                     >
                       {approvalsCopy.priceChanges}:{' '}
+                      {commodities.find((commodity) => commodity.id === change.commodityId)?.name ||
+                        change.commodityId.slice(0, 8)}{' '}
+                      — {change.before || approvalsCopy.notProvided} →{' '}
+                      {change.after || approvalsCopy.notProvided}
+                    </p>
+                  ))}
+                  {getApprovedActualWeightChanges(review).map((change) => (
+                    <p
+                      key={`${review.id}-wt-${change.commodityId}`}
+                      className="w-full text-[#475569] dark:text-[#D1D5DB]"
+                    >
+                      {approvalsCopy.actualWeightChanges}:{' '}
                       {commodities.find((commodity) => commodity.id === change.commodityId)?.name ||
                         change.commodityId.slice(0, 8)}{' '}
                       — {change.before || approvalsCopy.notProvided} →{' '}
@@ -1231,11 +1226,13 @@ export const StockHistoryPage: React.FC = () => {
                 {listError}
               </p>
             )}
-            {actionSuccess && (
-              <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">
-                {actionSuccess}
-              </p>
-            )}
+
+            <SuccessDialog
+              isOpen={Boolean(actionSuccess)}
+              title={copy.title}
+              message={actionSuccess}
+              onClose={() => setActionSuccess(null)}
+            />
 
             {/* Master-Detail Split Layout: Desktop Split Grid + Mobile FloatingDetailModal */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)] lg:items-start">

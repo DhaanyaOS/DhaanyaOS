@@ -61,3 +61,62 @@ test('rejects invalid and duplicate approval price overrides', () => {
     ],
   }).success, false);
 });
+
+test('accepts optional actual weight in KG, QUINTAL, and METRIC_TONNE and rejects BAG or unpaired units', () => {
+  for (const unit of ['KG', 'QUINTAL', 'METRIC_TONNE'] as const) {
+    assert.equal(
+      directStockTransactionBodySchema.safeParse({
+        ...directPayload,
+        items: [{ ...directPayload.items[0], actualWeight: '94.5', actualWeightUnit: unit }],
+      }).success,
+      true
+    );
+  }
+
+  for (const invalid of [
+    { actualWeight: '0', actualWeightUnit: 'KG' },
+    { actualWeight: '-5', actualWeightUnit: 'KG' },
+    { actualWeight: '1.2345', actualWeightUnit: 'KG' },
+    { actualWeight: '10', actualWeightUnit: null },
+    { actualWeight: null, actualWeightUnit: 'QUINTAL' },
+    { actualWeight: '10', actualWeightUnit: 'BAG' },
+  ]) {
+    assert.equal(
+      directStockTransactionBodySchema.safeParse({
+        ...directPayload,
+        items: [{ ...directPayload.items[0], ...invalid }],
+      }).success,
+      false
+    );
+  }
+
+  const id = '00000000-0000-4000-8000-000000000003';
+  assert.equal(
+    approveStockSubmissionBodySchema.safeParse({
+      priceOverrides: [
+        {
+          submissionItemId: id,
+          pricePerUnit: '50',
+          priceUnit: 'KG',
+          actualWeight: '12.5',
+          actualWeightUnit: 'QUINTAL',
+        },
+      ],
+    }).success,
+    true
+  );
+  assert.equal(
+    approveStockSubmissionBodySchema.safeParse({
+      priceOverrides: [
+        {
+          submissionItemId: id,
+          pricePerUnit: null,
+          priceUnit: null,
+          actualWeight: '12.5',
+          actualWeightUnit: null,
+        },
+      ],
+    }).success,
+    false
+  );
+});

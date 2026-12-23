@@ -441,7 +441,10 @@ test('unified & warehouse Excel workbooks follow branded style, scope, commodity
   assert.equal(unifiedSheet.getRow(9).getCell(1).value, 'Sr. No.');
   assert.equal(unifiedSheet.getRow(10).getCell(1).value, 1);
   assert.match(String(unifiedSheet.getRow(10).getCell(5).value), /harsh \(Employee · EMP-0001\)/);
-  assert.equal(unifiedSheet.getRow(10).getCell(18).value, 'MH12AB1234');
+  assert.equal(unifiedSheet.getRow(10).getCell(12).value, 2000);
+  assert.equal(unifiedSheet.getRow(10).getCell(13).value, 'Not provided');
+  assert.equal(unifiedSheet.getRow(10).getCell(15).value, 2000);
+  assert.equal(unifiedSheet.getRow(10).getCell(21).value, 'MH12AB1234');
 
   assert.equal(unifiedSheet.getRow(11).getCell(1).value, 2);
   assert.match(String(unifiedSheet.getRow(11).getCell(5).value), /Harshwardhan \(Owner\)/);
@@ -449,8 +452,8 @@ test('unified & warehouse Excel workbooks follow branded style, scope, commodity
   assert.equal(unifiedSheet.getRow(11).getCell(7).value, 'Soyabean');
 
   assert.equal(unifiedSheet.getRow(12).getCell(1).value, 'Total');
-  assert.equal(unifiedSheet.getRow(12).getCell(14).value, 1700);
-  assert.equal(unifiedSheet.getRow(12).getCell(17).value, 118000);
+  assert.equal(unifiedSheet.getRow(12).getCell(17).value, 1700);
+  assert.equal(unifiedSheet.getRow(12).getCell(20).value, 118000);
 
   const whWorkbook = buildWarehouseStockHistoryExcelWorkbook({
     businessName: 'Kishor_Agro',
@@ -484,7 +487,12 @@ test('unified & warehouse Excel workbooks follow branded style, scope, commodity
             enteredQuantity: 10,
             enteredUnit: 'QUINTAL',
             bagWeightKg: null,
-            quantityKg: 1000,
+            estimatedWeightKg: 1000,
+            actualWeight: 9.85,
+            actualWeightUnit: 'QUINTAL',
+            actualWeightKg: 985,
+            effectiveWeightKg: 985,
+            quantityKg: 985,
           },
         ],
       },
@@ -497,7 +505,11 @@ test('unified & warehouse Excel workbooks follow branded style, scope, commodity
   assert.equal(whSheet.getRow(9).getCell(1).value, 'Sr. No.');
   assert.equal(whSheet.getRow(10).getCell(1).value, 1);
   assert.match(String(whSheet.getRow(10).getCell(5).value), /Harshwardhan \(Owner\)/);
-  assert.equal(whSheet.getRow(10).getCell(15).value, 'MH14AA1111');
+  assert.equal(whSheet.getRow(10).getCell(12).value, 1000);
+  assert.equal(whSheet.getRow(10).getCell(13).value, 9.85);
+  assert.equal(whSheet.getRow(10).getCell(14).value, 'QUINTAL');
+  assert.equal(whSheet.getRow(10).getCell(15).value, 985);
+  assert.equal(whSheet.getRow(10).getCell(18).value, 'MH14AA1111');
   assert.equal(whSheet.getRow(11).getCell(1).value, 'Total');
-  assert.equal(whSheet.getRow(11).getCell(14).value, 1000);
+  assert.equal(whSheet.getRow(11).getCell(17).value, 985);
 });

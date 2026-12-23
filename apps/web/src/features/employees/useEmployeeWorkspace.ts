@@ -9,6 +9,7 @@ import {
   StockTransactionSubmissionItem,
 } from '../../lib/api';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
+import { resolveItemWeights } from '../stock/stock-weights';
 
 /**
  * Formats a kilogram quantity as tonnes to 3 decimal places with locale grouping.
@@ -22,19 +23,11 @@ export function formatStockTonnes(value: number): string {
 }
 
 /**
- * Computes normalized kilograms for a submission line item.
+ * Returns the effective weight in kilograms (Actual Weight when provided, otherwise Estimated Weight)
+ * for a submission line item.
  */
 export function computeSubmissionItemKg(item: StockTransactionSubmissionItem): number {
-  const quantity = Number(item.entered_quantity || 0);
-  const factor =
-    item.entered_unit === 'KG'
-      ? 1
-      : item.entered_unit === 'QUINTAL'
-        ? 100
-        : item.entered_unit === 'METRIC_TONNE'
-          ? 1000
-          : Number(item.bag_weight_kg || 0);
-  return Math.round(quantity * factor * 1000) / 1000;
+  return resolveItemWeights(item).effectiveWeightKg;
 }
 
 /**

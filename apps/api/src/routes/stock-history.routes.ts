@@ -11,6 +11,12 @@ import {
   streamUnifiedStockHistoryExcel,
   streamUnifiedStockHistoryPdf,
 } from '../lib/stock-history-export.js';
+import {
+  type ActualWeightUnit,
+  computeEffectiveWeightKg,
+  normalizeActualWeightUnit,
+  roundWeightKg,
+} from '../lib/stock-weights.js';
 
 export const stockHistoryRouter = Router();
 
@@ -93,6 +99,11 @@ interface StockHistoryItemDto {
   enteredQuantity: number;
   enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bagWeightKg: number | null;
+  estimatedWeightKg: number;
+  actualWeight: number | null;
+  actualWeightUnit: ActualWeightUnit | null;
+  actualWeightKg: number | null;
+  effectiveWeightKg: number;
   quantityKg: number;
   signedQuantityKg?: number;
   pricePerUnit: number | null;
@@ -166,6 +177,11 @@ interface StockLedgerEntryRow {
   entered_quantity: number | string;
   entered_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bag_weight_kg: number | string | null;
+  estimated_weight_kg: number | string | null;
+  actual_weight: number | string | null;
+  actual_weight_unit: string | null;
+  actual_weight_kg: number | string | null;
+  effective_weight_kg: number | string | null;
   price_per_unit: number | string | null;
   price_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG' | null;
   quantity_kg: number | string;
@@ -199,6 +215,11 @@ interface StockSubmissionItemRow {
   entered_quantity: number | string;
   entered_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bag_weight_kg: number | string | null;
+  estimated_weight_kg?: number | string | null;
+  actual_weight?: number | string | null;
+  actual_weight_unit?: string | null;
+  actual_weight_kg?: number | string | null;
+  effective_weight_kg?: number | string | null;
   price_per_unit: number | string | null;
   price_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG' | null;
 }
@@ -208,23 +229,7 @@ function sendRouteError(res: Response, status: number, message: string, code: st
 }
 
 function roundKg(value: number): number {
-  return Math.round(value * 1000) / 1000;
-}
-
-function computeNormalizedKg(
-  enteredQuantity: number,
-  enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG',
-  bagWeightKg: number | null
-): number {
-  const factor =
-    enteredUnit === 'KG'
-      ? 1
-      : enteredUnit === 'QUINTAL'
-        ? 100
-        : enteredUnit === 'METRIC_TONNE'
-          ? 1000
-          : bagWeightKg || 0;
-  return roundKg(enteredQuantity * factor);
+  return roundWeightKg(value);
 }
 
 async function fetchAllRows<T>(
@@ -420,7 +425,7 @@ async function loadUnifiedStockHistory(
         let q = userClient
           .from('stock_ledger_entries')
           .select(
-            'id, transaction_id, warehouse_id, commodity_id, entry_type, direction, entered_quantity, entered_unit, bag_weight_kg, price_per_unit, price_unit, quantity_kg, signed_quantity_kg'
+            'id, transaction_id, warehouse_id, commodity_id, entry_type, direction, entered_quantity, entered_unit, bag_weight_kg, estimated_weight_kg, actual_weight, actual_weight_unit, actual_weight_kg, effective_weight_kg, price_per_unit, price_unit, quantity_kg, signed_quantity_kg'
           )
           .eq('business_id', businessId)
           .order('created_at', { ascending: true })
@@ -432,7 +437,7 @@ async function loadUnifiedStockHistory(
         let q = userClient
           .from('stock_transaction_submission_items')
           .select(
-            'id, submission_id, commodity_id, line_order, entered_quantity, entered_unit, bag_weight_kg, price_per_unit, price_unit'
+            'id, submission_id, commodity_id, line_order, entered_quantity, entered_unit, bag_weight_kg, estimated_weight_kg, actual_weight, actual_weight_unit, actual_weight_kg, effective_weight_kg, price_per_unit, price_unit'
           )
           .eq('business_id', businessId)
           .order('line_order', { ascending: true })
@@ -489,20 +494,37 @@ async function loadUnifiedStockHistory(
   const ledgerEntriesByTx = new Map<string, StockHistoryItemDto[]>();
   for (const entry of ledgerEntries) {
     const list = ledgerEntriesByTx.get(entry.transaction_id) || [];
+    const enteredQuantity = Number(entry.entered_quantity);
+    const bagWeightKg = entry.bag_weight_kg === null ? null : Number(entry.bag_weight_kg);
+    const weights = computeEffectiveWeightKg({
+      enteredQuantity,
+      enteredUnit: entry.entered_unit,
+      bagWeightKg,
+      actualWeight: entry.actual_weight === null ? null : Number(entry.actual_weight),
+      actualWeightUnit: normalizeActualWeightUnit(entry.actual_weight_unit),
+      estimatedWeightKg: entry.estimated_weight_kg === null ? null : Number(entry.estimated_weight_kg),
+      actualWeightKg: entry.actual_weight_kg === null ? null : Number(entry.actual_weight_kg),
+      effectiveWeightKg: roundKg(Number(entry.effective_weight_kg ?? entry.quantity_kg)),
+    });
     list.push({
       id: entry.id,
       commodityId: entry.commodity_id,
       commodityName: commodityMap.get(entry.commodity_id) || 'Commodity',
       entryType: entry.entry_type,
       direction: entry.direction === -1 ? -1 : 1,
-      enteredQuantity: Number(entry.entered_quantity),
+      enteredQuantity,
       enteredUnit: entry.entered_unit,
-      bagWeightKg: entry.bag_weight_kg === null ? null : Number(entry.bag_weight_kg),
-      quantityKg: roundKg(Number(entry.quantity_kg)),
+      bagWeightKg,
+      estimatedWeightKg: weights.estimatedWeightKg,
+      actualWeight: weights.actualWeight,
+      actualWeightUnit: weights.actualWeightUnit,
+      actualWeightKg: weights.actualWeightKg,
+      effectiveWeightKg: weights.effectiveWeightKg,
+      quantityKg: weights.effectiveWeightKg,
       signedQuantityKg:
         entry.signed_quantity_kg !== undefined
           ? roundKg(Number(entry.signed_quantity_kg))
-          : (entry.direction === -1 ? -1 : 1) * roundKg(Number(entry.quantity_kg)),
+          : (entry.direction === -1 ? -1 : 1) * weights.effectiveWeightKg,
       pricePerUnit: entry.price_per_unit === null ? null : Number(entry.price_per_unit),
       priceUnit: entry.price_unit,
     });
@@ -514,6 +536,16 @@ async function loadUnifiedStockHistory(
     const list = submissionItemsBySub.get(item.submission_id) || [];
     const enteredQuantity = Number(item.entered_quantity);
     const bagWeightKg = item.bag_weight_kg === null ? null : Number(item.bag_weight_kg);
+    const weights = computeEffectiveWeightKg({
+      enteredQuantity,
+      enteredUnit: item.entered_unit,
+      bagWeightKg,
+      actualWeight: item.actual_weight === undefined || item.actual_weight === null ? null : Number(item.actual_weight),
+      actualWeightUnit: normalizeActualWeightUnit(item.actual_weight_unit),
+      estimatedWeightKg: item.estimated_weight_kg === undefined || item.estimated_weight_kg === null ? null : Number(item.estimated_weight_kg),
+      actualWeightKg: item.actual_weight_kg === undefined || item.actual_weight_kg === null ? null : Number(item.actual_weight_kg),
+      effectiveWeightKg: item.effective_weight_kg === undefined || item.effective_weight_kg === null ? null : Number(item.effective_weight_kg),
+    });
     list.push({
       id: item.id,
       commodityId: item.commodity_id,
@@ -522,7 +554,12 @@ async function loadUnifiedStockHistory(
       enteredQuantity,
       enteredUnit: item.entered_unit,
       bagWeightKg,
-      quantityKg: computeNormalizedKg(enteredQuantity, item.entered_unit, bagWeightKg),
+      estimatedWeightKg: weights.estimatedWeightKg,
+      actualWeight: weights.actualWeight,
+      actualWeightUnit: weights.actualWeightUnit,
+      actualWeightKg: weights.actualWeightKg,
+      effectiveWeightKg: weights.effectiveWeightKg,
+      quantityKg: weights.effectiveWeightKg,
       pricePerUnit: item.price_per_unit === null ? null : Number(item.price_per_unit),
       priceUnit: item.price_unit,
     });

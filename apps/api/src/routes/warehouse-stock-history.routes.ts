@@ -12,6 +12,11 @@ import {
   streamWarehouseStockHistoryExcel,
   streamWarehouseStockHistoryPdf,
 } from '../lib/stock-history-export.js';
+import {
+  type ActualWeightUnit,
+  computeEffectiveWeightKg,
+  normalizeActualWeightUnit,
+} from '../lib/stock-weights.js';
 
 export const warehouseStockHistoryRouter = Router();
 
@@ -29,6 +34,11 @@ interface WarehouseHistoryEntry {
   enteredQuantity: number;
   enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bagWeightKg: number | null;
+  estimatedWeightKg?: number;
+  actualWeight?: number | null;
+  actualWeightUnit?: ActualWeightUnit | null;
+  actualWeightKg?: number | null;
+  effectiveWeightKg?: number;
   quantityKg: number;
 }
 
@@ -254,6 +264,27 @@ async function fetchHistoryPage(
       actorName:
         actorNames.get(transaction.actorUserId) ||
         (transaction.actorRole === 'EMPLOYEE' ? 'Employee' : 'Owner'),
+      entries: (transaction.entries || []).map((entry) => {
+        const weights = computeEffectiveWeightKg({
+          enteredQuantity: entry.enteredQuantity,
+          enteredUnit: entry.enteredUnit,
+          bagWeightKg: entry.bagWeightKg,
+          actualWeight: entry.actualWeight ?? null,
+          actualWeightUnit: normalizeActualWeightUnit(entry.actualWeightUnit),
+          estimatedWeightKg: entry.estimatedWeightKg ?? null,
+          actualWeightKg: entry.actualWeightKg ?? null,
+          effectiveWeightKg: entry.effectiveWeightKg ?? entry.quantityKg,
+        });
+        return {
+          ...entry,
+          estimatedWeightKg: weights.estimatedWeightKg,
+          actualWeight: weights.actualWeight,
+          actualWeightUnit: weights.actualWeightUnit,
+          actualWeightKg: weights.actualWeightKg,
+          effectiveWeightKg: weights.effectiveWeightKg,
+          quantityKg: weights.effectiveWeightKg,
+        };
+      }),
     })),
     pagination: { limit, offset, total },
   };

@@ -420,6 +420,12 @@ stockSubmissionRouter.post('/:id/approve', requireAuth, async (req: Request, res
           submission_item_id: override.submissionItemId,
           price_per_unit: override.pricePerUnit,
           price_unit: override.priceUnit,
+          ...(override.actualWeight !== undefined || override.actualWeightUnit !== undefined
+            ? {
+                actual_weight: override.actualWeight ?? null,
+                actual_weight_unit: override.actualWeightUnit ?? null,
+              }
+            : {}),
         }))
         : null,
     }

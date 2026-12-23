@@ -25,6 +25,11 @@ import {
   pdfPrinter,
   SHARED_PDF_STYLES,
 } from './pdf-brand.js';
+import {
+  type ActualWeightUnit,
+  computeEffectiveWeightKg,
+  normalizeActualWeightUnit,
+} from './stock-weights.js';
 
 export type StockHistoryExportScope =
   | 'STOCK_HISTORY'
@@ -49,6 +54,11 @@ export interface UnifiedPdfHistoryItem {
   enteredQuantity: number;
   enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bagWeightKg: number | null;
+  estimatedWeightKg?: number;
+  actualWeight?: number | null;
+  actualWeightUnit?: ActualWeightUnit | null;
+  actualWeightKg?: number | null;
+  effectiveWeightKg?: number;
   quantityKg: number;
   signedQuantityKg?: number;
   pricePerUnit: number | null;
@@ -340,14 +350,29 @@ export function buildUnifiedStockHistoryPdfDefinition(
 
           const formatItemCells = (item: (typeof items)[number]): [string, string] => {
             if (!item) return ['—', 'Not provided'];
+            const weights = computeEffectiveWeightKg({
+              enteredQuantity: item.enteredQuantity,
+              enteredUnit: item.enteredUnit,
+              bagWeightKg: item.bagWeightKg,
+              actualWeight: item.actualWeight ?? null,
+              actualWeightUnit: normalizeActualWeightUnit(item.actualWeightUnit),
+              estimatedWeightKg: item.estimatedWeightKg ?? null,
+              actualWeightKg: item.actualWeightKg ?? null,
+              effectiveWeightKg: item.effectiveWeightKg ?? item.quantityKg,
+            });
             const signedKg = resolveSignedItemKg(entry.transactionType, item);
             const signedRounded = Math.round(signedKg * 1000) / 1000;
+            const actualText =
+              weights.actualWeight !== null && weights.actualWeightUnit
+                ? `${weights.actualWeight} ${weights.actualWeightUnit} (${formatKgTonnes(weights.actualWeightKg ?? 0)})`
+                : 'Not provided';
             const qtyDisplay = [
               `${item.commodityName} (${entry.transactionType})`,
               `${item.enteredQuantity} ${item.enteredUnit}${
                 item.bagWeightKg !== null ? ` (${item.bagWeightKg} kg/bag)` : ''
               }`,
-              `Norm: ${formatKgTonnes(item.quantityKg)} | Signed: ${
+              `Est: ${formatKgTonnes(weights.estimatedWeightKg)} | Actual: ${actualText}`,
+              `Eff: ${formatKgTonnes(weights.effectiveWeightKg)} | Signed: ${
                 signedRounded >= 0 ? '+' : ''
               }${signedRounded} kg`,
             ].join('\n');
@@ -355,7 +380,7 @@ export function buildUnifiedStockHistoryPdfDefinition(
             const lineTotal = computePdfLineTotalPrice(
               item.enteredQuantity,
               item.enteredUnit,
-              item.quantityKg,
+              weights.effectiveWeightKg,
               item.pricePerUnit,
               item.priceUnit
             );
@@ -612,9 +637,12 @@ export function buildUnifiedStockHistoryExcelWorkbook(
     'Quantity',
     'Unit',
     'Bag Wt (kg)',
-    'Norm Qty (kg)',
-    'Norm (T)',
-    'Signed Qty (kg)',
+    'Est Wt (kg)',
+    'Actual Wt',
+    'Actual Unit',
+    'Effective Wt (kg)',
+    'Effective (T)',
+    'Signed Effective (kg)',
     'Unit Price (INR)',
     'Price Unit',
     'Line Value (INR)',
@@ -635,9 +663,12 @@ export function buildUnifiedStockHistoryExcelWorkbook(
     { key: 'qty', width: 12 },
     { key: 'unit', width: 14 },
     { key: 'bagWeight', width: 12 },
-    { key: 'normKg', width: 14 },
-    { key: 'normT', width: 12 },
-    { key: 'signedKg', width: 15 },
+    { key: 'estKg', width: 14 },
+    { key: 'actualWt', width: 14 },
+    { key: 'actualUnit', width: 14 },
+    { key: 'effKg', width: 16 },
+    { key: 'effT', width: 13 },
+    { key: 'signedKg', width: 18 },
     { key: 'pricePerUnit', width: 16 },
     { key: 'priceUnit', width: 13 },
     { key: 'lineValue', width: 17 },
@@ -695,7 +726,7 @@ export function buildUnifiedStockHistoryExcelWorkbook(
   );
 
   const headerRowNum = nextRow;
-  addStyledTableHeaderRow(sheet, headerRowNum, headers, [9, 11, 12, 13, 14, 15, 17]);
+  addStyledTableHeaderRow(sheet, headerRowNum, headers, [9, 11, 12, 13, 15, 16, 17, 18, 20]);
   nextRow += 1;
 
   if (sortedEntries.length === 0) {
@@ -739,13 +770,25 @@ export function buildUnifiedStockHistoryExcelWorkbook(
 
       items.forEach((item, itemIdx) => {
         const isLastItem = itemIdx === items.length - 1;
+        const weights = item
+          ? computeEffectiveWeightKg({
+              enteredQuantity: item.enteredQuantity,
+              enteredUnit: item.enteredUnit,
+              bagWeightKg: item.bagWeightKg,
+              actualWeight: item.actualWeight ?? null,
+              actualWeightUnit: normalizeActualWeightUnit(item.actualWeightUnit),
+              estimatedWeightKg: item.estimatedWeightKg ?? null,
+              actualWeightKg: item.actualWeightKg ?? null,
+              effectiveWeightKg: item.effectiveWeightKg ?? item.quantityKg,
+            })
+          : null;
         const signedKg = item ? resolveSignedItemKg(entry.transactionType, item) : 0;
-        const normKg = item ? item.quantityKg : 0;
-        const lineTotal = item
+        const effKg = weights ? weights.effectiveWeightKg : 0;
+        const lineTotal = item && weights
           ? computePdfLineTotalPrice(
               item.enteredQuantity,
               item.enteredUnit,
-              item.quantityKg,
+              weights.effectiveWeightKg,
               item.pricePerUnit,
               item.priceUnit
             )
@@ -765,8 +808,11 @@ export function buildUnifiedStockHistoryExcelWorkbook(
           item?.enteredQuantity ?? '',
           item?.enteredUnit || '',
           item?.bagWeightKg ?? '',
-          item ? normKg : '',
-          item ? Math.round((normKg / 1000) * 1000) / 1000 : '',
+          weights ? weights.estimatedWeightKg : '',
+          weights?.actualWeight ?? 'Not provided',
+          weights?.actualWeightUnit ?? '',
+          weights ? effKg : '',
+          weights ? Math.round((effKg / 1000) * 1000) / 1000 : '',
           item ? signedKg : '',
           item?.pricePerUnit ?? '',
           item?.priceUnit || '',
@@ -780,7 +826,7 @@ export function buildUnifiedStockHistoryExcelWorkbook(
           zebra: entryIndex % 2 === 1,
           isInternalItemBreak: !isLastItem,
           isEntryEnd: isLastItem,
-          rightAlignedCols: [9, 11, 12, 13, 14, 15, 17],
+          rightAlignedCols: [9, 11, 12, 13, 15, 16, 17, 18, 20],
           centerAlignedCols: [1],
         });
 
@@ -788,10 +834,14 @@ export function buildUnifiedStockHistoryExcelWorkbook(
         row.getCell(9).numFmt = EXCEL_NUM_FMTS.qty;
         row.getCell(11).numFmt = EXCEL_NUM_FMTS.qty;
         row.getCell(12).numFmt = EXCEL_NUM_FMTS.qty;
-        row.getCell(13).numFmt = EXCEL_NUM_FMTS.tonnes;
-        row.getCell(14).numFmt = EXCEL_NUM_FMTS.signedQty;
-        row.getCell(15).numFmt = EXCEL_NUM_FMTS.unitPrice;
-        row.getCell(17).numFmt = EXCEL_NUM_FMTS.inr;
+        if (weights?.actualWeight !== null && weights?.actualWeight !== undefined) {
+          row.getCell(13).numFmt = EXCEL_NUM_FMTS.qty;
+        }
+        row.getCell(15).numFmt = EXCEL_NUM_FMTS.qty;
+        row.getCell(16).numFmt = EXCEL_NUM_FMTS.tonnes;
+        row.getCell(17).numFmt = EXCEL_NUM_FMTS.signedQty;
+        row.getCell(18).numFmt = EXCEL_NUM_FMTS.unitPrice;
+        row.getCell(20).numFmt = EXCEL_NUM_FMTS.inr;
 
         row.getCell(4).font = {
           bold: true,
@@ -812,7 +862,7 @@ export function buildUnifiedStockHistoryExcelWorkbook(
             argb: signedKg >= 0 ? EXCEL_COLORS.inwardGreen : EXCEL_COLORS.outwardRed,
           },
         };
-        row.getCell(14).font = {
+        row.getCell(17).font = {
           bold: true,
           size: 10,
           color: {
@@ -838,6 +888,9 @@ export function buildUnifiedStockHistoryExcelWorkbook(
       '',
       '',
       '',
+      '',
+      '',
+      '',
       aggInwardKg + aggOutwardKg,
       Math.round(((aggInwardKg + aggOutwardKg) / 1000) * 1000) / 1000,
       aggNetKg,
@@ -850,12 +903,12 @@ export function buildUnifiedStockHistoryExcelWorkbook(
       '',
       '',
     ];
-    styleTotalFooterRow(totalRow, totalCols, [9, 11, 12, 13, 14, 15, 17]);
-    totalRow.getCell(12).numFmt = EXCEL_NUM_FMTS.qty;
-    totalRow.getCell(13).numFmt = EXCEL_NUM_FMTS.tonnes;
-    totalRow.getCell(14).numFmt = EXCEL_NUM_FMTS.signedQty;
+    styleTotalFooterRow(totalRow, totalCols, [9, 11, 12, 13, 15, 16, 17, 18, 20]);
+    totalRow.getCell(15).numFmt = EXCEL_NUM_FMTS.qty;
+    totalRow.getCell(16).numFmt = EXCEL_NUM_FMTS.tonnes;
+    totalRow.getCell(17).numFmt = EXCEL_NUM_FMTS.signedQty;
     if (hasAnyPrice) {
-      totalRow.getCell(17).numFmt = EXCEL_NUM_FMTS.inr;
+      totalRow.getCell(20).numFmt = EXCEL_NUM_FMTS.inr;
     }
   }
 
@@ -883,6 +936,11 @@ export interface LegacyWarehouseHistoryItem {
   enteredQuantity: number;
   enteredUnit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bagWeightKg: number | null;
+  estimatedWeightKg?: number;
+  actualWeight?: number | null;
+  actualWeightUnit?: ActualWeightUnit | null;
+  actualWeightKg?: number | null;
+  effectiveWeightKg?: number;
   quantityKg: number;
 }
 
@@ -1004,8 +1062,18 @@ export function buildWarehouseStockHistoryPdfDefinition(
 
           const formatItemLine = (item: (typeof items)[number]): string => {
             if (!item) return '—';
+            const weights = computeEffectiveWeightKg({
+              enteredQuantity: item.enteredQuantity,
+              enteredUnit: item.enteredUnit,
+              bagWeightKg: item.bagWeightKg,
+              actualWeight: item.actualWeight ?? null,
+              actualWeightUnit: normalizeActualWeightUnit(item.actualWeightUnit),
+              estimatedWeightKg: item.estimatedWeightKg ?? null,
+              actualWeightKg: item.actualWeightKg ?? null,
+              effectiveWeightKg: item.effectiveWeightKg ?? item.quantityKg,
+            });
             const signedKg =
-              item.direction === -1 ? -Math.abs(item.quantityKg) : Math.abs(item.quantityKg);
+              item.direction === -1 ? -Math.abs(weights.effectiveWeightKg) : Math.abs(weights.effectiveWeightKg);
             const signedRounded = Math.round(signedKg * 1000) / 1000;
             const directionText =
               tx.transactionType === 'OPENING'
@@ -1013,12 +1081,17 @@ export function buildWarehouseStockHistoryPdfDefinition(
                 : item.direction === 1
                   ? 'INWARD'
                   : 'OUTWARD';
+            const actualText =
+              weights.actualWeight !== null && weights.actualWeightUnit
+                ? `${weights.actualWeight} ${weights.actualWeightUnit} (${formatKgTonnes(weights.actualWeightKg ?? 0)})`
+                : 'Not provided';
             return [
               `${item.commodityName} (${directionText})`,
               `${item.enteredQuantity} ${item.enteredUnit}${
                 item.bagWeightKg !== null ? ` (${item.bagWeightKg} kg/bag)` : ''
               }`,
-              `Norm: ${formatKgTonnes(item.quantityKg)} | Signed: ${
+              `Est: ${formatKgTonnes(weights.estimatedWeightKg)} | Actual: ${actualText}`,
+              `Eff: ${formatKgTonnes(weights.effectiveWeightKg)} | Signed: ${
                 signedRounded >= 0 ? '+' : ''
               }${signedRounded} kg`,
             ].join('\n');
@@ -1247,9 +1320,12 @@ export function buildWarehouseStockHistoryExcelWorkbook(
     'Quantity',
     'Unit',
     'Bag Wt (kg)',
-    'Norm Qty (kg)',
-    'Norm (T)',
-    'Signed Qty (kg)',
+    'Est Wt (kg)',
+    'Actual Wt',
+    'Actual Unit',
+    'Effective Wt (kg)',
+    'Effective (T)',
+    'Signed Effective (kg)',
     'Vehicle Number',
     'Party (Supplier / Customer)',
     'Reference #',
@@ -1267,9 +1343,12 @@ export function buildWarehouseStockHistoryExcelWorkbook(
     { key: 'qty', width: 12 },
     { key: 'unit', width: 14 },
     { key: 'bagWeight', width: 12 },
-    { key: 'normKg', width: 14 },
-    { key: 'normT', width: 12 },
-    { key: 'signedKg', width: 15 },
+    { key: 'estKg', width: 14 },
+    { key: 'actualWt', width: 14 },
+    { key: 'actualUnit', width: 14 },
+    { key: 'effKg', width: 16 },
+    { key: 'effT', width: 13 },
+    { key: 'signedKg', width: 18 },
     { key: 'vehicle', width: 16 },
     { key: 'party', width: 26 },
     { key: 'reference', width: 18 },
@@ -1322,7 +1401,7 @@ export function buildWarehouseStockHistoryExcelWorkbook(
   );
 
   const headerRowNum = nextRow;
-  addStyledTableHeaderRow(sheet, headerRowNum, headers, [9, 11, 12, 13, 14]);
+  addStyledTableHeaderRow(sheet, headerRowNum, headers, [9, 11, 12, 13, 15, 16, 17]);
   nextRow += 1;
 
   if (sortedTxs.length === 0) {
@@ -1346,12 +1425,24 @@ export function buildWarehouseStockHistoryExcelWorkbook(
 
       items.forEach((item, itemIdx) => {
         const isLastItem = itemIdx === items.length - 1;
+        const weights = item
+          ? computeEffectiveWeightKg({
+              enteredQuantity: item.enteredQuantity,
+              enteredUnit: item.enteredUnit,
+              bagWeightKg: item.bagWeightKg,
+              actualWeight: item.actualWeight ?? null,
+              actualWeightUnit: normalizeActualWeightUnit(item.actualWeightUnit),
+              estimatedWeightKg: item.estimatedWeightKg ?? null,
+              actualWeightKg: item.actualWeightKg ?? null,
+              effectiveWeightKg: item.effectiveWeightKg ?? item.quantityKg,
+            })
+          : null;
+        const effKg = weights ? weights.effectiveWeightKg : 0;
         const signedKg = item
           ? item.direction === -1
-            ? -Math.abs(item.quantityKg)
-            : Math.abs(item.quantityKg)
+            ? -Math.abs(effKg)
+            : Math.abs(effKg)
           : 0;
-        const normKg = item ? item.quantityKg : 0;
         const directionLabel =
           item && item.entryType === 'OPENING'
             ? 'OPENING'
@@ -1372,8 +1463,11 @@ export function buildWarehouseStockHistoryExcelWorkbook(
           item?.enteredQuantity ?? '',
           item?.enteredUnit || '',
           item?.bagWeightKg ?? '',
-          item ? normKg : '',
-          item ? Math.round((normKg / 1000) * 1000) / 1000 : '',
+          weights ? weights.estimatedWeightKg : '',
+          weights?.actualWeight ?? 'Not provided',
+          weights?.actualWeightUnit ?? '',
+          weights ? effKg : '',
+          weights ? Math.round((effKg / 1000) * 1000) / 1000 : '',
           item ? signedKg : '',
           tx.vehicleNumber || '—',
           partyDisplay,
@@ -1384,7 +1478,7 @@ export function buildWarehouseStockHistoryExcelWorkbook(
           zebra: txIndex % 2 === 1,
           isInternalItemBreak: !isLastItem,
           isEntryEnd: isLastItem,
-          rightAlignedCols: [9, 11, 12, 13, 14],
+          rightAlignedCols: [9, 11, 12, 13, 15, 16, 17],
           centerAlignedCols: [1],
         });
 
@@ -1392,15 +1486,19 @@ export function buildWarehouseStockHistoryExcelWorkbook(
         row.getCell(9).numFmt = EXCEL_NUM_FMTS.qty;
         row.getCell(11).numFmt = EXCEL_NUM_FMTS.qty;
         row.getCell(12).numFmt = EXCEL_NUM_FMTS.qty;
-        row.getCell(13).numFmt = EXCEL_NUM_FMTS.tonnes;
-        row.getCell(14).numFmt = EXCEL_NUM_FMTS.signedQty;
+        if (weights?.actualWeight !== null && weights?.actualWeight !== undefined) {
+          row.getCell(13).numFmt = EXCEL_NUM_FMTS.qty;
+        }
+        row.getCell(15).numFmt = EXCEL_NUM_FMTS.qty;
+        row.getCell(16).numFmt = EXCEL_NUM_FMTS.tonnes;
+        row.getCell(17).numFmt = EXCEL_NUM_FMTS.signedQty;
 
         row.getCell(8).font = {
           bold: true,
           size: 10,
           color: { argb: signedKg >= 0 ? EXCEL_COLORS.inwardGreen : EXCEL_COLORS.outwardRed },
         };
-        row.getCell(14).font = {
+        row.getCell(17).font = {
           bold: true,
           size: 10,
           color: { argb: signedKg >= 0 ? EXCEL_COLORS.inwardGreen : EXCEL_COLORS.outwardRed },
@@ -1424,6 +1522,9 @@ export function buildWarehouseStockHistoryExcelWorkbook(
       '',
       '',
       '',
+      '',
+      '',
+      '',
       aggInwardKg + aggOutwardKg,
       Math.round(((aggInwardKg + aggOutwardKg) / 1000) * 1000) / 1000,
       aggNetKg,
@@ -1433,10 +1534,10 @@ export function buildWarehouseStockHistoryExcelWorkbook(
       '',
       '',
     ];
-    styleTotalFooterRow(totalRow, totalCols, [9, 11, 12, 13, 14]);
-    totalRow.getCell(12).numFmt = EXCEL_NUM_FMTS.qty;
-    totalRow.getCell(13).numFmt = EXCEL_NUM_FMTS.tonnes;
-    totalRow.getCell(14).numFmt = EXCEL_NUM_FMTS.signedQty;
+    styleTotalFooterRow(totalRow, totalCols, [9, 11, 12, 13, 15, 16, 17]);
+    totalRow.getCell(15).numFmt = EXCEL_NUM_FMTS.qty;
+    totalRow.getCell(16).numFmt = EXCEL_NUM_FMTS.tonnes;
+    totalRow.getCell(17).numFmt = EXCEL_NUM_FMTS.signedQty;
   }
 
   configureLandscapeSheet(sheet, headerRowNum);

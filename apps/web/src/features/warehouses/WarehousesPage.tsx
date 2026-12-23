@@ -6,7 +6,6 @@ import {
   Plus,
   MapPin,
   Hash,
-  CheckCircle2,
   Loader2,
   AlertTriangle,
   Building2,
@@ -25,6 +24,7 @@ import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
 import { FloatingSelect } from '../../components/FloatingSelect';
+import { SuccessDialog } from '../../components/SuccessDialog';
 import {
   CurrentStockBarsSkeleton,
   OwnerWarehouseCardsSkeleton,
@@ -686,26 +686,12 @@ export const WarehousesPage: React.FC = () => {
           actions={headerActions}
         />
 
-        {/* Success Alert */}
-        {successMessage && (
-          <div
-            className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-3"
-            role="status"
-          >
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="font-semibold">{successMessage}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSuccessMessage(null)}
-              className="text-emerald-700 dark:text-emerald-300 hover:opacity-75"
-              aria-label="Dismiss"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+        <SuccessDialog
+          isOpen={Boolean(successMessage)}
+          title={t.warehouses.pageTitle}
+          message={successMessage}
+          onClose={() => setSuccessMessage(null)}
+        />
 
         {/* Partial Assignment Warning Alert */}
         {partialWarning && (

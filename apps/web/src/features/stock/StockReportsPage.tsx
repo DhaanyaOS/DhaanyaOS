@@ -14,6 +14,7 @@ import {
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
+import { SuccessDialog } from '../../components/SuccessDialog';
 import {
   StockReportDetailSkeleton,
   StockReportsPageSkeleton,
@@ -22,6 +23,7 @@ import { useTranslation } from '../../i18n/LanguageContext';
 import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
+import { resolveItemWeights } from './stock-weights';
 import {
   BusinessData,
   exportStockReport,
@@ -708,38 +710,51 @@ export const StockReportsPage: React.FC = () => {
                               <th className="px-2.5 py-1.5">{approvalsCopy.commodity}</th>
                               <th className="px-2.5 py-1.5">{approvalsCopy.quantity}</th>
                               <th className="px-2.5 py-1.5 text-right">{approvalsCopy.normalizedKg}</th>
+                              <th className="px-2.5 py-1.5">{approvalsCopy.actualWeight}</th>
+                              <th className="px-2.5 py-1.5 text-right">{approvalsCopy.effectiveWeight}</th>
                               <th className="px-2.5 py-1.5 text-right">{approvalsCopy.pricePerUnit}</th>
                               <th className="px-2.5 py-1.5 text-right">{approvalsCopy.totalPrice}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
-                            {mv.items.map((item) => (
-                              <tr key={item.id}>
-                                <td className="px-2.5 py-1.5 font-semibold text-[#202B36] dark:text-[#ECEEF2]">
-                                  {item.commodityName}
-                                </td>
-                                <td className="px-2.5 py-1.5 tabular-nums text-[#334155] dark:text-[#D1D5DB]">
-                                  {item.enteredQuantity} {item.enteredUnit}
-                                  {item.enteredUnit === 'BAG' && item.bagWeightKg !== null
-                                    ? ` (${item.bagWeightKg} kg/bag)`
-                                    : ''}
-                                </td>
-                                <td className="px-2.5 py-1.5 text-right tabular-nums font-medium text-[#202B36] dark:text-[#ECEEF2]">
-                                  {item.signedQuantityKg >= 0 ? '+' : ''}
-                                  {formatStockTonnes(item.signedQuantityKg)}
-                                </td>
-                                <td className="px-2.5 py-1.5 text-right tabular-nums text-[#475569] dark:text-[#D1D5DB]">
-                                  {item.pricePerUnit !== null && item.priceUnit
-                                    ? `₹${item.pricePerUnit.toLocaleString('en-IN', { maximumFractionDigits: 4 })} / ${item.priceUnit}`
-                                    : approvalsCopy.notProvided}
-                                </td>
-                                <td className="px-2.5 py-1.5 text-right tabular-nums font-semibold text-[#15548A] dark:text-[#E5E7EB]">
-                                  {item.lineTotalPrice !== null
-                                    ? `₹${item.lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                                    : approvalsCopy.notProvided}
-                                </td>
-                              </tr>
-                            ))}
+                            {mv.items.map((item) => {
+                              const weights = resolveItemWeights(item);
+                              return (
+                                <tr key={item.id}>
+                                  <td className="px-2.5 py-1.5 font-semibold text-[#202B36] dark:text-[#ECEEF2]">
+                                    {item.commodityName}
+                                  </td>
+                                  <td className="px-2.5 py-1.5 tabular-nums text-[#334155] dark:text-[#D1D5DB]">
+                                    {item.enteredQuantity} {item.enteredUnit}
+                                    {item.enteredUnit === 'BAG' && item.bagWeightKg !== null
+                                      ? ` (${item.bagWeightKg} kg/bag)`
+                                      : ''}
+                                  </td>
+                                  <td className="px-2.5 py-1.5 text-right tabular-nums text-[#475569] dark:text-[#D1D5DB]">
+                                    {formatStockTonnes(weights.estimatedWeightKg)}
+                                  </td>
+                                  <td className="px-2.5 py-1.5 text-[#334155] dark:text-[#D1D5DB]">
+                                    {weights.actualWeight !== null && weights.actualWeightUnit
+                                      ? `${weights.actualWeight} ${weights.actualWeightUnit} (${formatStockTonnes(weights.actualWeightKg ?? 0)})`
+                                      : approvalsCopy.notProvided}
+                                  </td>
+                                  <td className="px-2.5 py-1.5 text-right tabular-nums font-medium text-[#202B36] dark:text-[#ECEEF2]">
+                                    {item.signedQuantityKg >= 0 ? '+' : ''}
+                                    {formatStockTonnes(item.signedQuantityKg)}
+                                  </td>
+                                  <td className="px-2.5 py-1.5 text-right tabular-nums text-[#475569] dark:text-[#D1D5DB]">
+                                    {item.pricePerUnit !== null && item.priceUnit
+                                      ? `₹${item.pricePerUnit.toLocaleString('en-IN', { maximumFractionDigits: 4 })} / ${item.priceUnit}`
+                                      : approvalsCopy.notProvided}
+                                  </td>
+                                  <td className="px-2.5 py-1.5 text-right tabular-nums font-semibold text-[#15548A] dark:text-[#E5E7EB]">
+                                    {item.lineTotalPrice !== null
+                                      ? `₹${item.lineTotalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                      : approvalsCopy.notProvided}
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -830,14 +845,12 @@ export const StockReportsPage: React.FC = () => {
               </div>
             </div>
 
-            {liveSuccessMessage && (
-              <p
-                role="status"
-                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"
-              >
-                {liveSuccessMessage}
-              </p>
-            )}
+            <SuccessDialog
+              isOpen={Boolean(liveSuccessMessage)}
+              title={copy.title}
+              message={liveSuccessMessage}
+              onClose={() => setLiveSuccessMessage(null)}
+            />
 
             {exportError && (
               <p

@@ -7,7 +7,6 @@ import {
   X,
   Loader2,
   AlertTriangle,
-  CheckCircle2,
   Pencil,
   Power,
   Calendar,
@@ -20,6 +19,7 @@ import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { SuccessDialog } from '../../components/SuccessDialog';
 import { CommoditiesPageSkeleton } from '../../components/ShimmerSkeletons';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import {
@@ -358,26 +358,12 @@ export const CommoditiesPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Success Alert */}
-        {successMessage && (
-          <div
-            className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-3"
-            role="status"
-          >
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="font-semibold">{successMessage}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSuccessMessage(null)}
-              className="text-emerald-700 dark:text-emerald-300 hover:opacity-75"
-              aria-label="Dismiss"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+        <SuccessDialog
+          isOpen={Boolean(successMessage)}
+          title={t.commodities.pageTitle}
+          message={successMessage}
+          onClose={() => setSuccessMessage(null)}
+        />
 
         {/* Error Alert */}
         {loadError && (

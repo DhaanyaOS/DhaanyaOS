@@ -14,6 +14,7 @@ import { FloatingSelect } from '../../components/FloatingSelect';
 import { FloatingCombobox } from '../../components/FloatingCombobox';
 import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { SuccessDialog } from '../../components/SuccessDialog';
 import { SubmissionListRowsSkeleton } from '../../components/ShimmerSkeletons';
 import { useAutoLoadMore } from '../../hooks/useAutoLoadMore';
 import { WithdrawSubmissionSummary } from './WithdrawSubmissionSummary';
@@ -21,6 +22,7 @@ import {
   editStockTransactionSubmission,
   getMyStockSubmissions,
   getStockSubmission,
+  StockActualWeightUnit,
   StockSubmissionItemInput,
   StockTransactionSubmission,
   StockTransactionSubmissionItem,
@@ -33,6 +35,11 @@ import {
   calculateStockEntryLineTotalPrice,
   calculateStockEntryTotalPrice,
 } from '../stock/stock-entry-totals';
+import {
+  computeActualWeightKg,
+  computeEstimatedWeightKg,
+  isValidPositiveDecimal,
+} from '../stock/stock-weights';
 
 interface EmployeeStockEntryProps {
   businessId: string;
@@ -53,6 +60,8 @@ type SubmissionLine = {
   quantity: string;
   unit: QuantityUnit;
   bagWeightKg: string;
+  actualWeight: string;
+  actualWeightUnit: StockActualWeightUnit | '';
   pricePerUnit: string;
   priceUnit: StockPriceUnit | '';
   sourceUnregisteredSubmissionId: string | null;
@@ -119,6 +128,8 @@ function createLine(commodityId = ''): SubmissionLine {
     quantity: '',
     unit: 'BAG',
     bagWeightKg: '',
+    actualWeight: '',
+    actualWeightUnit: '',
     pricePerUnit: '',
     priceUnit: '',
     sourceUnregisteredSubmissionId: null,
@@ -126,11 +137,14 @@ function createLine(commodityId = ''): SubmissionLine {
 }
 
 function mapLineToInput(line: SubmissionLine): StockSubmissionItemInput {
+  const actualWeight = line.actualWeight.trim();
   return {
     commodityId: line.commodityId,
     enteredQuantity: line.quantity.trim(),
     enteredUnit: line.unit,
     bagWeightKg: line.unit === 'BAG' ? line.bagWeightKg.trim() : null,
+    actualWeight: actualWeight || null,
+    actualWeightUnit: actualWeight ? line.actualWeightUnit || null : null,
     pricePerUnit: line.pricePerUnit.trim() || null,
     priceUnit: line.pricePerUnit.trim() ? line.priceUnit || null : null,
     sourceUnregisteredSubmissionId: line.sourceUnregisteredSubmissionId,
@@ -188,7 +202,8 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
   const [editing, setEditing] = useState<EditingSubmission | null>(null);
   const [operation, setOperation] = useState<Operation>(null);
   const [pendingWithdraw, setPendingWithdraw] = useState<StockTransactionSubmission | null>(null);
-  const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [pendingIdempotency, setPendingIdempotency] = useState<{ payload: string; key: string } | null>(null);
   const [submissions, setSubmissions] = useState<StockTransactionSubmission[]>([]);
   const [historyTotal, setHistoryTotal] = useState(0);
@@ -234,7 +249,19 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
     rootMargin: '180px',
   });
 
-  const totalMilliKg = lines.reduce((total, line) => total + (normalizeLineToMilliKg(line) || 0), 0);
+  const totalEstimatedMilliKg = lines.reduce((total, line) => total + (normalizeLineToMilliKg(line) || 0), 0);
+  const actualLinesValid = lines.every((line) => {
+    const rawActual = line.actualWeight.trim();
+    if (!rawActual) return true;
+    return isValidPositiveDecimal(rawActual, 3, 1_000_000) && Boolean(line.actualWeightUnit);
+  });
+  const totalEffectiveKg = lines.every((line) => normalizeLineToMilliKg(line) && normalizeLineToMilliKg(line)! > 0) && actualLinesValid
+    ? lines.reduce((total, line) => {
+      const estKg = computeEstimatedWeightKg(line.quantity, line.unit, line.unit === 'BAG' ? line.bagWeightKg : null) || 0;
+      const actKg = line.actualWeight.trim() ? computeActualWeightKg(line.actualWeight, line.actualWeightUnit) : null;
+      return total + (actKg ?? estKg);
+    }, 0)
+    : null;
   const totalPrice = calculateStockEntryTotalPrice(mapLinesToInput(lines));
   const quantitiesAreValid = lines.every((line) => {
     const normalized = normalizeLineToMilliKg(line);
@@ -247,6 +274,9 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
     if (line.unit === 'BAG') {
       const bagWeight = decimalToMilli(line.bagWeightKg);
       if (bagWeight === null || bagWeight <= 0 || bagWeight > 10_000_000) return false;
+    }
+    if (line.actualWeight.trim()) {
+      if (!isValidPositiveDecimal(line.actualWeight, 3, 1_000_000) || !line.actualWeightUnit) return false;
     }
     if (line.pricePerUnit.trim()) {
       if (!/^[0-9]+(?:\.[0-9]{1,4})?$/.test(line.pricePerUnit.trim())
@@ -281,7 +311,8 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
 
   const startEditing = useCallback(async (submissionId: string) => {
     setOperation('edit');
-    setMessage(null);
+    setErrorMessage(null);
+    setSuccessMessage(null);
     try {
       const detail = await getStockSubmission(submissionId);
       setTransactionType(detail.submission.transaction_type);
@@ -299,6 +330,8 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
         quantity: String(item.entered_quantity),
         unit: item.entered_unit,
         bagWeightKg: item.bag_weight_kg === null ? '' : String(item.bag_weight_kg),
+        actualWeight: item.actual_weight === null || item.actual_weight === undefined ? '' : String(item.actual_weight),
+        actualWeightUnit: item.actual_weight_unit || '',
         pricePerUnit: item.price_per_unit === null ? '' : String(item.price_per_unit),
         priceUnit: item.price_unit || '',
         sourceUnregisteredSubmissionId: item.source_unregistered_submission_id,
@@ -306,7 +339,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
       setEditing({ id: detail.submission.id, updatedAt: detail.submission.updated_at });
       document.getElementById('employee-stock-entry-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (error) {
-      setMessage({ kind: 'error', text: error instanceof Error ? error.message : copy.historyLoadError });
+      setErrorMessage(error instanceof Error ? error.message : copy.historyLoadError);
     } finally {
       setOperation(null);
     }
@@ -322,7 +355,8 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
     event.preventDefault();
     if (!canSubmit) return;
     setOperation(editing ? 'edit' : 'submit');
-    setMessage(null);
+    setErrorMessage(null);
+    setSuccessMessage(null);
 
     const payloadKey = JSON.stringify({
       businessId,
@@ -357,7 +391,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
           notes: notes.trim() || null,
           items: mapLinesToInput(lines),
         });
-        setMessage({ kind: 'success', text: copy.editSuccess });
+        setSuccessMessage(copy.editSuccess);
       } else {
         await submitStockTransactionSubmission({
           businessId,
@@ -374,13 +408,13 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
           notes: notes.trim() || null,
           items: mapLinesToInput(lines),
         });
-        setMessage({ kind: 'success', text: copy.submitSuccess });
+        setSuccessMessage(copy.submitSuccess);
       }
       resetForm();
       await loadHistory(0, false);
       onSubmissionMutated?.();
     } catch (error) {
-      setMessage({ kind: 'error', text: error instanceof Error ? error.message : copy.submitError });
+      setErrorMessage(error instanceof Error ? error.message : copy.submitError);
     } finally {
       setOperation(null);
     }
@@ -390,14 +424,15 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
     if (!pendingWithdraw) return;
     const targetSubmission = pendingWithdraw;
     setOperation('withdraw');
-    setMessage(null);
+    setErrorMessage(null);
+    setSuccessMessage(null);
     try {
       await withdrawStockTransactionSubmission(targetSubmission.id);
-      setMessage({ kind: 'success', text: copy.withdrawSuccess });
+      setSuccessMessage(copy.withdrawSuccess);
       await loadHistory(0, false);
       onSubmissionMutated?.();
     } catch (error) {
-      setMessage({ kind: 'error', text: error instanceof Error ? error.message : copy.submitError });
+      setErrorMessage(error instanceof Error ? error.message : copy.submitError);
     } finally {
       setOperation(null);
       setPendingWithdraw(null);
@@ -419,14 +454,18 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
           )}
         </div>
 
-        {message && (
-          <p role="status" className={`rounded-lg border px-3 py-2 text-sm ${message.kind === 'success'
-            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200'
-            : 'border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200'
-            }`}>
-            {message.text}
+        {errorMessage && (
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
+            {errorMessage}
           </p>
         )}
+
+        <SuccessDialog
+          isOpen={Boolean(successMessage)}
+          title={copy.entryTitle}
+          message={successMessage}
+          onClose={() => setSuccessMessage(null)}
+        />
 
         {activeCommodities.length === 0 ? (
           <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
@@ -554,6 +593,14 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                   const normalized = normalizeLineToMilliKg(line);
                   const quantityMilli = decimalToMilli(line.quantity);
                   const bagWeightMilli = decimalToMilli(line.bagWeightKg);
+                  const rawActual = line.actualWeight.trim();
+                  const actualWeightValid = !rawActual || (isValidPositiveDecimal(rawActual, 3, 1_000_000) && Boolean(line.actualWeightUnit));
+                  const actualWeightKg = rawActual && actualWeightValid
+                    ? computeActualWeightKg(rawActual, line.actualWeightUnit)
+                    : null;
+                  const effectiveKg = normalized !== null && actualWeightValid
+                    ? (actualWeightKg ?? normalized / 1000)
+                    : null;
                   const lineTotalPrice = calculateStockEntryLineTotalPrice(mapLineToInput(line));
                   return (
                     <article key={line.key} className="space-y-3 rounded-xl border border-[#E5E9EF] p-3 dark:border-[#2A2F38] sm:p-4">
@@ -655,7 +702,37 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           </div>
                         )}
                       </div>
-                      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-8">
+                      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-12">
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">
+                          {copy.actualWeightLabel}
+                          <input
+                            type="number"
+                            min="0.001"
+                            max="1000000"
+                            step="0.001"
+                            inputMode="decimal"
+                            value={line.actualWeight}
+                            onChange={(event) => updateLine(line.key, { actualWeight: event.target.value })}
+                            {...typedNumberInputProps}
+                            className="no-number-spinner h-10 min-w-0 rounded-md border border-[#D7DEE7] bg-white px-2 text-sm font-normal text-[#202B36] outline-none focus:border-[#258DB1] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
+                          />
+                        </label>
+                        <div className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">
+                          <label htmlFor={`actual-weight-unit-${line.key}`}>{copy.actualWeightUnitLabel}</label>
+                          <FloatingSelect
+                            id={`actual-weight-unit-${line.key}`}
+                            ariaLabel={copy.actualWeightUnitLabel}
+                            value={line.actualWeightUnit}
+                            placeholder={copy.selectActualWeightUnit}
+                            onChange={(nextValue) => updateLine(line.key, { actualWeightUnit: nextValue as StockActualWeightUnit | '' })}
+                            options={[
+                              { value: 'METRIC_TONNE', label: 'Tonne' },
+                              { value: 'QUINTAL', label: 'Quintal' },
+                              { value: 'KG', label: 'KG' },
+                            ]}
+                            triggerClassName="h-10 min-w-0 rounded-md dark:bg-[#13161B]"
+                          />
+                        </div>
                         <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] lg:col-span-2">
                           {copy.pricePerUnitLabel}
                           <input
@@ -686,10 +763,16 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                             triggerClassName="h-10 min-w-0 rounded-md dark:bg-[#13161B]"
                           />
                         </div>
-                        <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B] lg:col-span-2">
-                          <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.lineTotalQuantity}</span>
+                        <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B] lg:col-span-1">
+                          <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.lineEstimatedWeight}</span>
                           <span className="text-sm font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
                             {normalized === null ? '—' : `${formatMilliTonnes(normalized)} T`}
+                          </span>
+                        </div>
+                        <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B] lg:col-span-1">
+                          <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.lineEffectiveWeight}</span>
+                          <span className="text-sm font-bold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
+                            {effectiveKg === null ? '—' : `${(effectiveKg / 1000).toFixed(3)} T`}
                           </span>
                         </div>
                         <div className="flex min-h-10 flex-col justify-center rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B] lg:col-span-2">
@@ -701,6 +784,12 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                           </span>
                         </div>
                       </div>
+                      {rawActual && !actualWeightValid ? (
+                        <p className="text-xs text-red-700 dark:text-red-300">{copy.actualWeightError}</p>
+                      ) : null}
+                      {normalized !== null && !rawActual ? (
+                        <p className="text-[11px] text-[#64748B] dark:text-[#9CA3AF]">{copy.estimatedWeightUsedHint}</p>
+                      ) : null}
                       {line.quantity && (quantityMilli === null || quantityMilli <= 0 || quantityMilli > 1_000_000_000) ? (
                         <p className="text-xs text-red-700 dark:text-red-300">{copy.quantityError}</p>
                       ) : null}
@@ -718,7 +807,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                 })}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-3 dark:border-[#2A2F38] sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-3 dark:border-[#2A2F38] sm:grid-cols-2 lg:grid-cols-5">
                 <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB] sm:col-span-2 lg:col-span-2">
                   {copy.notesLabel}
                   <textarea
@@ -730,9 +819,15 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                   />
                 </label>
                 <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
-                  <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.totalNormalizedKg}</p>
+                  <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.totalEstimatedWeight}</p>
                   <p className="text-base font-bold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
-                    {quantitiesAreValid ? `${formatMilliTonnes(totalMilliKg)} T` : '—'}
+                    {quantitiesAreValid ? `${formatMilliTonnes(totalEstimatedMilliKg)} T` : '—'}
+                  </p>
+                </div>
+                <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
+                  <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">{copy.totalEffectiveWeight}</p>
+                  <p className="text-base font-bold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">
+                    {totalEffectiveKg === null ? '—' : `${(totalEffectiveKg / 1000).toFixed(3)} T`}
                   </p>
                 </div>
                 <div className="rounded-md bg-[#F7F8F7] px-3 py-2 dark:bg-[#13161B]">
@@ -748,7 +843,7 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
                   <button
                     type="button"
                     disabled={Boolean(operation)}
-                    onClick={() => { resetForm(); setMessage(null); }}
+                    onClick={() => { resetForm(); setErrorMessage(null); }}
                     className="min-h-10 rounded-md border border-[#D7DEE7] px-4 text-sm font-semibold text-[#475569] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#2A2F38] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229]"
                   >
                     {copy.cancelEditButton}

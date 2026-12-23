@@ -25,6 +25,7 @@ import {
   SHARED_PDF_STYLES,
   stripIstSuffix,
 } from './pdf-brand.js';
+import { computeEffectiveWeightKg, normalizeActualWeightUnit } from './stock-weights.js';
 
 function sanitizeFilenameSegment(value: string): string {
   return (
@@ -364,9 +365,12 @@ export function buildStockReportExcelWorkbook(report: StockReportDetail): ExcelJ
     'Quantity',
     'Unit',
     'Bag Wt (kg)',
-    'Norm Qty (kg)',
-    'Norm (T)',
-    'Signed Qty (kg)',
+    'Est Wt (kg)',
+    'Actual Wt',
+    'Actual Unit',
+    'Effective Wt (kg)',
+    'Effective (T)',
+    'Signed Effective (kg)',
     'Unit Price (INR)',
     'Price Unit',
     'Line Value (INR)',
@@ -388,9 +392,12 @@ export function buildStockReportExcelWorkbook(report: StockReportDetail): ExcelJ
     { key: 'qty', width: 12 },
     { key: 'unit', width: 14 },
     { key: 'bagWeight', width: 12 },
-    { key: 'normKg', width: 14 },
-    { key: 'normT', width: 12 },
-    { key: 'signedKg', width: 15 },
+    { key: 'estKg', width: 14 },
+    { key: 'actualWt', width: 14 },
+    { key: 'actualUnit', width: 14 },
+    { key: 'effKg', width: 16 },
+    { key: 'effT', width: 13 },
+    { key: 'signedKg', width: 18 },
     { key: 'pricePerUnit', width: 16 },
     { key: 'priceUnit', width: 13 },
     { key: 'lineValue', width: 17 },
@@ -486,7 +493,7 @@ export function buildStockReportExcelWorkbook(report: StockReportDetail): ExcelJ
     movementsSheet,
     mvHeaderRowNumber,
     movementHeaders,
-    [10, 12, 13, 14, 15, 16, 18]
+    [10, 12, 13, 14, 16, 17, 18, 19, 21]
   );
   mvNextRow += 1;
 
@@ -521,8 +528,20 @@ export function buildStockReportExcelWorkbook(report: StockReportDetail): ExcelJ
 
       items.forEach((item, itemIdx) => {
         const isLastItem = itemIdx === items.length - 1;
+        const weights = item
+          ? computeEffectiveWeightKg({
+              enteredQuantity: item.enteredQuantity,
+              enteredUnit: item.enteredUnit,
+              bagWeightKg: item.bagWeightKg,
+              actualWeight: item.actualWeight ?? null,
+              actualWeightUnit: normalizeActualWeightUnit(item.actualWeightUnit),
+              estimatedWeightKg: item.estimatedWeightKg ?? null,
+              actualWeightKg: item.actualWeightKg ?? null,
+              effectiveWeightKg: item.effectiveWeightKg ?? item.quantityKg,
+            })
+          : null;
         const signedKg = item?.signedQuantityKg ?? mv.netQuantityKg;
-        const normKg = item?.quantityKg ?? Math.abs(signedKg);
+        const effKg = weights?.effectiveWeightKg ?? Math.abs(signedKg);
 
         const row = movementsSheet.getRow(mvNextRow);
         row.values = [
@@ -538,8 +557,11 @@ export function buildStockReportExcelWorkbook(report: StockReportDetail): ExcelJ
           item?.enteredQuantity ?? '',
           item?.enteredUnit || '',
           item?.bagWeightKg ?? '',
-          normKg,
-          Math.round((normKg / 1000) * 1000) / 1000,
+          weights ? weights.estimatedWeightKg : '',
+          weights?.actualWeight ?? 'Not provided',
+          weights?.actualWeightUnit ?? '',
+          effKg,
+          Math.round((effKg / 1000) * 1000) / 1000,
           signedKg,
           item?.pricePerUnit ?? '',
           item?.priceUnit || '',
@@ -553,7 +575,7 @@ export function buildStockReportExcelWorkbook(report: StockReportDetail): ExcelJ
           zebra: entryIndex % 2 === 1,
           isInternalItemBreak: !isLastItem,
           isEntryEnd: isLastItem,
-          rightAlignedCols: [10, 12, 13, 14, 15, 16, 18],
+          rightAlignedCols: [10, 12, 13, 14, 16, 17, 18, 19, 21],
           centerAlignedCols: [1],
         });
 
@@ -561,10 +583,14 @@ export function buildStockReportExcelWorkbook(report: StockReportDetail): ExcelJ
         row.getCell(10).numFmt = EXCEL_NUM_FMTS.qty;
         row.getCell(12).numFmt = EXCEL_NUM_FMTS.qty;
         row.getCell(13).numFmt = EXCEL_NUM_FMTS.qty;
-        row.getCell(14).numFmt = EXCEL_NUM_FMTS.tonnes;
-        row.getCell(15).numFmt = EXCEL_NUM_FMTS.signedQty;
-        row.getCell(16).numFmt = EXCEL_NUM_FMTS.unitPrice;
-        row.getCell(18).numFmt = EXCEL_NUM_FMTS.inr;
+        if (weights?.actualWeight !== null && weights?.actualWeight !== undefined) {
+          row.getCell(14).numFmt = EXCEL_NUM_FMTS.qty;
+        }
+        row.getCell(16).numFmt = EXCEL_NUM_FMTS.qty;
+        row.getCell(17).numFmt = EXCEL_NUM_FMTS.tonnes;
+        row.getCell(18).numFmt = EXCEL_NUM_FMTS.signedQty;
+        row.getCell(19).numFmt = EXCEL_NUM_FMTS.unitPrice;
+        row.getCell(21).numFmt = EXCEL_NUM_FMTS.inr;
 
         row.getCell(9).font = {
           bold: true,
@@ -573,7 +599,7 @@ export function buildStockReportExcelWorkbook(report: StockReportDetail): ExcelJ
             argb: signedKg >= 0 ? EXCEL_COLORS.inwardGreen : EXCEL_COLORS.outwardRed,
           },
         };
-        row.getCell(15).font = {
+        row.getCell(18).font = {
           bold: true,
           size: 10,
           color: {
@@ -600,6 +626,9 @@ export function buildStockReportExcelWorkbook(report: StockReportDetail): ExcelJ
       '',
       '',
       '',
+      '',
+      '',
+      '',
       aggInwardKg + aggOutwardKg,
       Math.round(((aggInwardKg + aggOutwardKg) / 1000) * 1000) / 1000,
       aggNetKg,
@@ -612,12 +641,12 @@ export function buildStockReportExcelWorkbook(report: StockReportDetail): ExcelJ
       '',
       '',
     ];
-    styleTotalFooterRow(totalRow, mvTotalCols, [10, 12, 13, 14, 15, 16, 18]);
-    totalRow.getCell(13).numFmt = EXCEL_NUM_FMTS.qty;
-    totalRow.getCell(14).numFmt = EXCEL_NUM_FMTS.tonnes;
-    totalRow.getCell(15).numFmt = EXCEL_NUM_FMTS.signedQty;
+    styleTotalFooterRow(totalRow, mvTotalCols, [10, 12, 13, 14, 16, 17, 18, 19, 21]);
+    totalRow.getCell(16).numFmt = EXCEL_NUM_FMTS.qty;
+    totalRow.getCell(17).numFmt = EXCEL_NUM_FMTS.tonnes;
+    totalRow.getCell(18).numFmt = EXCEL_NUM_FMTS.signedQty;
     if (hasAnyPrice) {
-      totalRow.getCell(18).numFmt = EXCEL_NUM_FMTS.inr;
+      totalRow.getCell(21).numFmt = EXCEL_NUM_FMTS.inr;
     }
   }
 
@@ -776,11 +805,28 @@ export function buildStockReportPdfDefinition(
         const vehicleColumn = mv.vehicleNumber || '—';
 
         const formatItemCells = (item: (typeof items)[number]): [string, string] => {
-          const qtyDisplay = item
+          const weights = item
+            ? computeEffectiveWeightKg({
+                enteredQuantity: item.enteredQuantity,
+                enteredUnit: item.enteredUnit,
+                bagWeightKg: item.bagWeightKg,
+                actualWeight: item.actualWeight ?? null,
+                actualWeightUnit: normalizeActualWeightUnit(item.actualWeightUnit),
+                estimatedWeightKg: item.estimatedWeightKg ?? null,
+                actualWeightKg: item.actualWeightKg ?? null,
+                effectiveWeightKg: item.effectiveWeightKg ?? item.quantityKg,
+              })
+            : null;
+          const actualText =
+            weights && weights.actualWeight !== null && weights.actualWeightUnit
+              ? `${weights.actualWeight} ${weights.actualWeightUnit} (${formatKgTonnes(weights.actualWeightKg ?? 0)})`
+              : 'Not provided';
+          const qtyDisplay = item && weights
             ? [
               `${item.commodityName} (${mv.transactionType})`,
               `${item.enteredQuantity} ${item.enteredUnit}${item.bagWeightKg !== null ? ` (${item.bagWeightKg} kg/bag)` : ''}`,
-              `Norm: ${formatKgTonnes(item.quantityKg)} | Signed: ${item.signedQuantityKg >= 0 ? '+' : ''}${item.signedQuantityKg} kg`,
+              `Est: ${formatKgTonnes(weights.estimatedWeightKg)} | Actual: ${actualText}`,
+              `Eff: ${formatKgTonnes(weights.effectiveWeightKg)} | Signed: ${item.signedQuantityKg >= 0 ? '+' : ''}${item.signedQuantityKg} kg`,
             ].join('\n')
             : '—';
 

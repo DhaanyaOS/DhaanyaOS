@@ -5,6 +5,7 @@ import {
 } from '../../lib/api';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { computeSubmissionItemKg, formatStockTonnes } from './useEmployeeWorkspace';
+import { resolveItemWeights } from '../stock/stock-weights';
 
 interface WithdrawSubmissionSummaryProps {
   submission: StockTransactionSubmission;
@@ -62,11 +63,14 @@ export const WithdrawSubmissionSummary: React.FC<WithdrawSubmissionSummaryProps>
           {resolvedItems.map((item) => {
             const name =
               commodityNames.get(item.commodity_id) || item.commodity_id.slice(0, 8);
-            const normalizedKg = formatStockTonnes(computeSubmissionItemKg(item));
+            const weights = resolveItemWeights(item);
+            const effectiveLabel = formatStockTonnes(weights.effectiveWeightKg);
             const qtyLabel =
-              item.entered_unit === 'KG'
-                ? normalizedKg
-                : `${Number(item.entered_quantity)} ${item.entered_unit} (${normalizedKg})`;
+              weights.actualWeight !== null && weights.actualWeightUnit
+                ? `${Number(item.entered_quantity)} ${item.entered_unit} · ${copy.actualWeightLabel}: ${weights.actualWeight} ${weights.actualWeightUnit} (${effectiveLabel})`
+                : item.entered_unit === 'KG'
+                  ? effectiveLabel
+                  : `${Number(item.entered_quantity)} ${item.entered_unit} (${effectiveLabel})`;
 
             return (
               <li

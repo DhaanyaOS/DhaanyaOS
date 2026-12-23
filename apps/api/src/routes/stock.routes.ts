@@ -10,6 +10,7 @@ import {
   resolveCallerActiveMembership,
 } from '../lib/membership.js';
 import { directStockTransactionBodySchema } from '../lib/stock-validation.js';
+import { ActualWeightUnit, computeEffectiveWeightKg, EnteredStockUnit, normalizeActualWeightUnit } from '../lib/stock-weights.js';
 
 export const stockRouter = Router();
 
@@ -42,6 +43,9 @@ stockRouter.post('/transactions', requireAuth, async (req: Request, res: Respons
       entered_quantity: item.enteredQuantity,
       entered_unit: item.enteredUnit,
       bag_weight_kg: item.enteredUnit === 'BAG' ? item.bagWeightKg : null,
+      ...(item.actualWeight != null && item.actualWeightUnit != null
+        ? { actual_weight: item.actualWeight, actual_weight_unit: item.actualWeightUnit }
+        : {}),
       price_per_unit: item.pricePerUnit ?? null,
       price_unit: item.priceUnit ?? null,
       source_unregistered_submission_id: item.sourceUnregisteredSubmissionId ?? null,
@@ -156,7 +160,7 @@ stockRouter.get('/transactions', requireAuth, async (req: Request, res: Response
           .in('id', warehouseIds),
         userClient
           .from('stock_ledger_entries')
-          .select('id, transaction_id, commodity_id, entry_type, entered_quantity, entered_unit, bag_weight_kg, price_per_unit, price_unit, quantity_kg, signed_quantity_kg')
+          .select('id, transaction_id, commodity_id, entry_type, entered_quantity, entered_unit, bag_weight_kg, estimated_weight_kg, actual_weight, actual_weight_unit, actual_weight_kg, effective_weight_kg, price_per_unit, price_unit, quantity_kg, signed_quantity_kg')
           .eq('business_id', context.membership.businessId)
           .in('transaction_id', transactionIds)
           .order('created_at', { ascending: true }),
@@ -178,8 +182,13 @@ stockRouter.get('/transactions', requireAuth, async (req: Request, res: Response
       commodity_id: string;
       entry_type: string;
       entered_quantity: number | string;
-      entered_unit: string;
+      entered_unit: EnteredStockUnit;
       bag_weight_kg: number | string | null;
+      estimated_weight_kg: number | string | null;
+      actual_weight: number | string | null;
+      actual_weight_unit: string | null;
+      actual_weight_kg: number | string | null;
+      effective_weight_kg: number | string | null;
       price_per_unit: number | string | null;
       price_unit: string | null;
       quantity_kg: number | string;
@@ -230,19 +239,38 @@ stockRouter.get('/transactions', requireAuth, async (req: Request, res: Response
           receiverName: transaction.receiver_name,
           receiverCity: transaction.receiver_city,
           createdAt: transaction.created_at,
-          entries: (entriesByTransaction.get(transaction.id) || []).map((entry) => ({
-            id: entry.id,
-            commodityId: entry.commodity_id,
-            commodityName: commodityNames.get(entry.commodity_id) || 'Commodity',
-            entryType: entry.entry_type,
-            enteredQuantity: Number(entry.entered_quantity),
-            enteredUnit: entry.entered_unit,
-            bagWeightKg: entry.bag_weight_kg === null ? null : Number(entry.bag_weight_kg),
-            pricePerUnit: entry.price_per_unit === null ? null : Number(entry.price_per_unit),
-            priceUnit: entry.price_unit,
-            quantityKg: toKgNumber(entry.quantity_kg),
-            signedQuantityKg: toKgNumber(entry.signed_quantity_kg),
-          })),
+          entries: (entriesByTransaction.get(transaction.id) || []).map((entry) => {
+            const enteredQuantity = Number(entry.entered_quantity);
+            const bagWeightKg = entry.bag_weight_kg === null ? null : Number(entry.bag_weight_kg);
+            const weights = computeEffectiveWeightKg({
+              enteredQuantity,
+              enteredUnit: entry.entered_unit,
+              bagWeightKg,
+              actualWeight: entry.actual_weight === null ? null : Number(entry.actual_weight),
+              actualWeightUnit: normalizeActualWeightUnit(entry.actual_weight_unit),
+              estimatedWeightKg: entry.estimated_weight_kg === null ? null : Number(entry.estimated_weight_kg),
+              actualWeightKg: entry.actual_weight_kg === null ? null : Number(entry.actual_weight_kg),
+              effectiveWeightKg: toKgNumber(entry.effective_weight_kg ?? entry.quantity_kg),
+            });
+            return {
+              id: entry.id,
+              commodityId: entry.commodity_id,
+              commodityName: commodityNames.get(entry.commodity_id) || 'Commodity',
+              entryType: entry.entry_type,
+              enteredQuantity,
+              enteredUnit: entry.entered_unit,
+              bagWeightKg,
+              estimatedWeightKg: weights.estimatedWeightKg,
+              actualWeight: weights.actualWeight,
+              actualWeightUnit: weights.actualWeightUnit,
+              actualWeightKg: weights.actualWeightKg,
+              effectiveWeightKg: weights.effectiveWeightKg,
+              pricePerUnit: entry.price_per_unit === null ? null : Number(entry.price_per_unit),
+              priceUnit: entry.price_unit,
+              quantityKg: weights.effectiveWeightKg,
+              signedQuantityKg: toKgNumber(entry.signed_quantity_kg),
+            };
+          }),
         })),
         pagination: { limit, offset, total: count || 0 },
       },
@@ -314,6 +342,11 @@ interface StockLedgerEntryDbRow {
   entered_quantity: number | string;
   entered_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG';
   bag_weight_kg: number | string | null;
+  estimated_weight_kg?: number | string | null;
+  actual_weight?: number | string | null;
+  actual_weight_unit?: string | null;
+  actual_weight_kg?: number | string | null;
+  effective_weight_kg?: number | string | null;
   price_per_unit: number | string | null;
   price_unit: 'KG' | 'QUINTAL' | 'METRIC_TONNE' | 'BAG' | null;
   quantity_kg: number | string;
@@ -819,7 +852,7 @@ stockRouter.get(
           .limit(20),
         userClient
           .from('stock_ledger_entries')
-          .select('id, transaction_id, warehouse_id, commodity_id, entry_type, direction, entered_quantity, entered_unit, bag_weight_kg, price_per_unit, price_unit, quantity_kg, signed_quantity_kg, created_at')
+          .select('id, transaction_id, warehouse_id, commodity_id, entry_type, direction, entered_quantity, entered_unit, bag_weight_kg, estimated_weight_kg, actual_weight, actual_weight_unit, actual_weight_kg, effective_weight_kg, price_per_unit, price_unit, quantity_kg, signed_quantity_kg, created_at')
           .eq('business_id', membership.businessId)
           .eq('warehouse_id', warehouseId)
           .order('created_at', { ascending: false }),
@@ -901,6 +934,11 @@ stockRouter.get(
           enteredQuantity: number;
           enteredUnit: string;
           bagWeightKg: number | null;
+          estimatedWeightKg: number;
+          actualWeight: number | null;
+          actualWeightUnit: ActualWeightUnit | null;
+          actualWeightKg: number | null;
+          effectiveWeightKg: number;
           pricePerUnit: number | null;
           priceUnit: string | null;
           quantityKg: number;
@@ -909,7 +947,19 @@ stockRouter.get(
       >();
 
       for (const entry of (allEntryRes.data || []) as StockLedgerEntryDbRow[]) {
-        const qtyKg = toKgNumber(entry.quantity_kg);
+        const enteredQuantity = toKgNumber(entry.entered_quantity);
+        const bagWeightKg = entry.bag_weight_kg !== null ? toKgNumber(entry.bag_weight_kg) : null;
+        const weights = computeEffectiveWeightKg({
+          enteredQuantity,
+          enteredUnit: entry.entered_unit,
+          bagWeightKg,
+          actualWeight: entry.actual_weight === undefined || entry.actual_weight === null ? null : Number(entry.actual_weight),
+          actualWeightUnit: normalizeActualWeightUnit(entry.actual_weight_unit),
+          estimatedWeightKg: entry.estimated_weight_kg === undefined || entry.estimated_weight_kg === null ? null : Number(entry.estimated_weight_kg),
+          actualWeightKg: entry.actual_weight_kg === undefined || entry.actual_weight_kg === null ? null : Number(entry.actual_weight_kg),
+          effectiveWeightKg: toKgNumber(entry.effective_weight_kg ?? entry.quantity_kg),
+        });
+        const qtyKg = weights.effectiveWeightKg;
         if (postedTxIdSet.has(entry.transaction_id)) {
           if (entry.entry_type === 'OPENING' || entry.entry_type === 'INWARD') {
             inwardTotalKg = roundKg(inwardTotalKg + qtyKg);
@@ -924,9 +974,14 @@ stockRouter.get(
           commodityId: entry.commodity_id,
           commodityName: commodityMetaMap.get(entry.commodity_id)?.name || 'Commodity',
           entryType: entry.entry_type,
-          enteredQuantity: toKgNumber(entry.entered_quantity),
+          enteredQuantity,
           enteredUnit: entry.entered_unit,
-          bagWeightKg: entry.bag_weight_kg !== null ? toKgNumber(entry.bag_weight_kg) : null,
+          bagWeightKg,
+          estimatedWeightKg: weights.estimatedWeightKg,
+          actualWeight: weights.actualWeight,
+          actualWeightUnit: weights.actualWeightUnit,
+          actualWeightKg: weights.actualWeightKg,
+          effectiveWeightKg: weights.effectiveWeightKg,
           pricePerUnit: entry.price_per_unit !== null ? Number(entry.price_per_unit) : null,
           priceUnit: entry.price_unit,
           quantityKg: qtyKg,

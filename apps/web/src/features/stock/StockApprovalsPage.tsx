@@ -11,6 +11,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
 import { FloatingCombobox, FloatingComboboxOption } from '../../components/FloatingCombobox';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
+import { SuccessDialog } from '../../components/SuccessDialog';
 import { useAutoLoadMore } from '../../hooks/useAutoLoadMore';
 import {
   SubmissionDetailSkeleton,
@@ -21,6 +22,13 @@ import { useTranslation } from '../../i18n/LanguageContext';
 import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
+import { CommodityLineDetailCard } from './CommodityLinesDetailList';
+import {
+  computeActualWeightKg,
+  getApprovedActualWeightChanges,
+  isValidPositiveDecimal,
+  resolveItemWeights,
+} from './stock-weights';
 import {
   approveStockSubmission,
   getCommodities,
@@ -38,6 +46,7 @@ import {
   rejectStockSubmission,
   BusinessData,
   EmployeesListResponse,
+  StockActualWeightUnit,
   StockSubmissionDetail,
   StockSubmissionReviewHistory,
   StockSubmissionStatus,
@@ -51,6 +60,17 @@ import {
 type TransactionTypeFilter = 'ALL' | 'INWARD' | 'OUTWARD';
 
 const PAGE_SIZE = 25;
+
+const typedNumberInputProps = {
+  onWheel: (event: React.WheelEvent<HTMLInputElement>) => {
+    event.currentTarget.blur();
+  },
+  onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+    }
+  },
+};
 
 interface StockApprovalsToolbarProps {
   pendingCount: number;
@@ -210,7 +230,12 @@ export const StockApprovalsPage: React.FC = () => {
   const [rejectionReason, setRejectionReason] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
-  const [confirmedPrices, setConfirmedPrices] = useState<Record<string, { pricePerUnit: string; priceUnit: StockPriceUnit | '' }>>({});
+  const [confirmedPrices, setConfirmedPrices] = useState<Record<string, {
+    pricePerUnit: string;
+    priceUnit: StockPriceUnit | '';
+    actualWeight: string;
+    actualWeightUnit: StockActualWeightUnit | '';
+  }>>({});
 
   useEffect(() => {
     let mounted = true;
@@ -351,6 +376,8 @@ export const StockApprovalsPage: React.FC = () => {
         {
           pricePerUnit: item.price_per_unit === null ? '' : String(item.price_per_unit),
           priceUnit: item.price_unit || '',
+          actualWeight: item.actual_weight === null || item.actual_weight === undefined ? '' : String(item.actual_weight),
+          actualWeightUnit: item.actual_weight_unit || '',
         },
       ])));
       setReviewHistory(history);
@@ -374,7 +401,7 @@ export const StockApprovalsPage: React.FC = () => {
       return;
     }
     if (nextAction === 'approve' && detail?.items.some((item) => {
-      const current = confirmedPrices[item.id] || { pricePerUnit: '', priceUnit: '' };
+      const current = confirmedPrices[item.id] || { pricePerUnit: '', priceUnit: '', actualWeight: '', actualWeightUnit: '' };
       return current.pricePerUnit.trim() !== ''
         && (!/^\d+(?:\.\d{1,4})?$/.test(current.pricePerUnit.trim())
           || Number(current.pricePerUnit) <= 0
@@ -383,18 +410,29 @@ export const StockApprovalsPage: React.FC = () => {
       setActionError(copy.priceError);
       return;
     }
+    if (nextAction === 'approve' && detail?.items.some((item) => {
+      const current = confirmedPrices[item.id] || { pricePerUnit: '', priceUnit: '', actualWeight: '', actualWeightUnit: '' };
+      return current.actualWeight.trim() !== ''
+        && (!isValidPositiveDecimal(current.actualWeight, 3, 1_000_000) || !current.actualWeightUnit);
+    })) {
+      setActionError(copy.actualWeightError);
+      return;
+    }
     setAction(nextAction);
     setActionError(null);
     setActionSuccess(null);
     try {
       if (nextAction === 'approve') {
         const priceOverrides = (detail?.items || []).map((item) => {
-          const current = confirmedPrices[item.id] || { pricePerUnit: '', priceUnit: '' };
+          const current = confirmedPrices[item.id] || { pricePerUnit: '', priceUnit: '', actualWeight: '', actualWeightUnit: '' };
           const pricePerUnit = current.pricePerUnit.trim();
+          const actualWeight = current.actualWeight.trim();
           return {
             submissionItemId: item.id,
             pricePerUnit: pricePerUnit || null,
             priceUnit: pricePerUnit ? current.priceUnit || null : null,
+            actualWeight: actualWeight || null,
+            actualWeightUnit: actualWeight ? current.actualWeightUnit || null : null,
           };
         });
         await approveStockSubmission(selectedId, priceOverrides);
@@ -470,85 +508,195 @@ export const StockApprovalsPage: React.FC = () => {
       </div>
 
       <div className="p-4">
-        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#9CA3AF]">{copy.commodityLines}</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#9CA3AF]"><tr><th className="py-2 pr-2">{copy.commodity}</th><th className="py-2 pr-2">{copy.quantity}</th><th className="py-2 pr-2">{copy.unit}</th><th className="py-2 pr-2 text-right">{copy.normalizedKg}</th><th className="py-2">{copy.pricePerUnit}</th></tr></thead>
-            <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
-              {detail.items.map((item) => {
-                const quantity = Number(item.entered_quantity);
-                const factor = item.entered_unit === 'KG' ? 1
-                  : item.entered_unit === 'QUINTAL' ? 100
-                    : item.entered_unit === 'METRIC_TONNE' ? 1000
-                      : Number(item.bag_weight_kg || 0);
-                const normalized = Math.round(quantity * factor * 1000) / 1000;
-                const price = confirmedPrices[item.id] || {
-                  pricePerUnit: item.price_per_unit === null ? '' : String(item.price_per_unit),
-                  priceUnit: item.price_unit || '',
-                };
-                return (
-                  <tr key={item.id}>
-                    <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#ECEEF2]">{commodities.find((commodity) => commodity.id === item.commodity_id)?.name || item.commodity_id.slice(0, 8)}</td>
-                    <td className="py-2 pr-2 tabular-nums">{quantity}</td>
-                    <td className="py-2 pr-2">{item.entered_unit}{item.entered_unit === 'BAG' ? ` (${item.bag_weight_kg} kg)` : ''}</td>
-                    <td className="py-2 text-right tabular-nums">{formatStockTonnes(normalized)}</td>
-                    <td className="py-2 pl-2">
-                      {selectedSubmission.status === 'PENDING_APPROVAL' ? (
-                        <div className="flex min-w-44 flex-col gap-1">
-                          <div className="flex gap-1">
-                            <input
-                              aria-label={`${copy.pricePerUnit} ${commodities.find((commodity) => commodity.id === item.commodity_id)?.name || ''}`}
-                              type="number"
-                              min="0.0001"
-                              step="0.0001"
-                              inputMode="decimal"
-                              value={price.pricePerUnit}
-                              onChange={(event) => setConfirmedPrices((current) => ({
-                                ...current,
-                                [item.id]: { ...price, pricePerUnit: event.target.value },
-                              }))}
-                              className="h-8 w-24 rounded border border-[#D7DEE7] bg-white px-2 text-xs text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white"
-                            />
-                            <FloatingSelect
-                              ariaLabel={`${copy.priceUnit} ${commodities.find((commodity) => commodity.id === item.commodity_id)?.name || ''}`}
-                              value={price.priceUnit}
-                              placeholder={copy.selectPriceUnit}
-                              onChange={(value) => setConfirmedPrices((current) => ({
-                                ...current,
-                                [item.id]: { ...price, priceUnit: value as StockPriceUnit | '' },
-                              }))}
-                              options={[
-                                { value: 'KG', label: 'KG' },
-                                { value: 'QUINTAL', label: 'QUINTAL' },
-                                { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
-                                { value: 'BAG', label: 'BAG' },
-                              ]}
-                              triggerClassName="h-8 min-w-28 rounded text-[10px] dark:bg-[#13161B]"
-                            />
-                          </div>
-                          {price.pricePerUnit.trim() ? (
-                            <span className="text-[10px] font-semibold text-[#15548A] dark:text-[#D1D5DB]">
-                              ₹{price.pricePerUnit} / {price.priceUnit || copy.selectPriceUnit}
-                            </span>
-                          ) : <span className="text-[10px] text-[#64748B] dark:text-[#9CA3AF]">{copy.notProvided}</span>}
-                          {price.pricePerUnit.trim() && (!/^\d+(?:\.\d{1,4})?$/.test(price.pricePerUnit.trim()) || Number(price.pricePerUnit) <= 0 || !price.priceUnit) ? (
-                            <span className="text-[10px] text-red-700 dark:text-red-300">{copy.priceError}</span>
-                          ) : null}
-                        </div>
-                      ) : item.price_per_unit !== null && item.price_unit ? (
-                        <span className="whitespace-nowrap tabular-nums">₹{Number(item.price_per_unit).toFixed(4)} / {item.price_unit}</span>
-                      ) : <span className="text-[#64748B] dark:text-[#9CA3AF]">{copy.notProvided}</span>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <h3 className="mb-2.5 text-xs font-bold uppercase text-[#64748B] dark:text-[#9CA3AF]">
+          {copy.commodityLines}
+        </h3>
+        <div className="space-y-2.5">
+          {detail.items.map((item) => {
+            const quantity = Number(item.entered_quantity);
+            const commodityName =
+              commodities.find((commodity) => commodity.id === item.commodity_id)?.name ||
+              item.commodity_id.slice(0, 8);
+            const price = confirmedPrices[item.id] || {
+              pricePerUnit: item.price_per_unit === null ? '' : String(item.price_per_unit),
+              priceUnit: item.price_unit || '',
+              actualWeight:
+                item.actual_weight === null || item.actual_weight === undefined
+                  ? ''
+                  : String(item.actual_weight),
+              actualWeightUnit: item.actual_weight_unit || '',
+            };
+            const baseWeights = resolveItemWeights(item);
+            const rawActual = price.actualWeight.trim();
+            const validEditedActual =
+              rawActual && isValidPositiveDecimal(rawActual, 3, 1_000_000) && price.actualWeightUnit;
+            const editedActualKg =
+              selectedSubmission.status === 'PENDING_APPROVAL'
+                ? validEditedActual
+                  ? computeActualWeightKg(rawActual, price.actualWeightUnit)
+                  : null
+                : baseWeights.actualWeightKg;
+            const effectiveKg = editedActualKg ?? baseWeights.estimatedWeightKg;
+            const isUsingEstimatedFallback =
+              selectedSubmission.status === 'PENDING_APPROVAL'
+                ? !rawActual
+                : baseWeights.actualWeightKg === null;
+            const isPendingApproval = selectedSubmission.status === 'PENDING_APPROVAL';
+
+            return (
+              <CommodityLineDetailCard
+                key={item.id}
+                item={{
+                  id: item.id,
+                  commodityName,
+                  enteredQuantity: quantity,
+                  enteredUnit: item.entered_unit,
+                  bagWeightKg: item.bag_weight_kg,
+                  estimatedWeightKg: baseWeights.estimatedWeightKg,
+                  actualWeight: baseWeights.actualWeight,
+                  actualWeightUnit: baseWeights.actualWeightUnit,
+                  actualWeightKg: baseWeights.actualWeightKg,
+                  effectiveWeightKg: effectiveKg,
+                  isEstimatedFallback: isUsingEstimatedFallback,
+                  pricePerUnit: item.price_per_unit,
+                  priceUnit: item.price_unit,
+                }}
+                labels={{
+                  quantity: copy.quantity,
+                  unit: copy.unit,
+                  estimatedWeight: copy.normalizedKg,
+                  actualWeight: copy.actualWeight,
+                  effectiveWeight: copy.effectiveWeight,
+                  pricePerUnit: copy.pricePerUnit,
+                  notProvided: copy.notProvided,
+                  estimatedFallbackBadge: copy.estimatedFallbackBadge,
+                }}
+                actualWeightEditor={
+                  isPendingApproval ? (
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex gap-1.5">
+                        <input
+                          aria-label={`${copy.actualWeight} ${commodities.find((commodity) => commodity.id === item.commodity_id)?.name || ''}`}
+                          type="number"
+                          min="0.001"
+                          max="1000000"
+                          step="0.001"
+                          inputMode="decimal"
+                          value={price.actualWeight}
+                          onChange={(event) =>
+                            setConfirmedPrices((current) => ({
+                              ...current,
+                              [item.id]: { ...price, actualWeight: event.target.value },
+                            }))
+                          }
+                          {...typedNumberInputProps}
+                          className="no-number-spinner h-8 min-w-0 flex-1 rounded border border-[#D7DEE7] bg-white px-2 text-xs text-[#202B36] dark:border-[#2A2F38] dark:bg-[#181B20] dark:text-white"
+                        />
+                        <FloatingSelect
+                          ariaLabel={`${copy.actualWeightUnit} ${commodities.find((commodity) => commodity.id === item.commodity_id)?.name || ''}`}
+                          value={price.actualWeightUnit}
+                          placeholder={copy.selectActualWeightUnit}
+                          onChange={(value) =>
+                            setConfirmedPrices((current) => ({
+                              ...current,
+                              [item.id]: {
+                                ...price,
+                                actualWeightUnit: value as StockActualWeightUnit | '',
+                              },
+                            }))
+                          }
+                          options={[
+                            { value: 'TONNE', label: 'Tonne' },
+                            { value: 'QUINTAL', label: 'Quintal' },
+                            { value: 'KG', label: 'KG' },
+                          ]}
+                          triggerClassName="h-8 min-w-28 rounded text-[10px] dark:bg-[#181B20]"
+                        />
+                      </div>
+                      {rawActual ? (
+                        validEditedActual && editedActualKg !== null ? (
+                          <span className="text-[10px] font-semibold text-[#15548A] dark:text-[#D1D5DB]">
+                            {rawActual} {price.actualWeightUnit} ({formatStockTonnes(editedActualKg)})
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-red-700 dark:text-red-300">
+                            {copy.actualWeightError}
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-[10px] text-[#64748B] dark:text-[#9CA3AF]">
+                          {copy.notProvided}
+                        </span>
+                      )}
+                    </div>
+                  ) : undefined
+                }
+                priceEditor={
+                  isPendingApproval ? (
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex gap-1.5">
+                        <input
+                          aria-label={`${copy.pricePerUnit} ${commodities.find((commodity) => commodity.id === item.commodity_id)?.name || ''}`}
+                          type="number"
+                          min="0.0001"
+                          step="0.0001"
+                          inputMode="decimal"
+                          value={price.pricePerUnit}
+                          onChange={(event) =>
+                            setConfirmedPrices((current) => ({
+                              ...current,
+                              [item.id]: { ...price, pricePerUnit: event.target.value },
+                            }))
+                          }
+                          {...typedNumberInputProps}
+                          className="no-number-spinner h-8 min-w-0 flex-1 rounded border border-[#D7DEE7] bg-white px-2 text-xs text-[#202B36] dark:border-[#2A2F38] dark:bg-[#181B20] dark:text-white"
+                        />
+                        <FloatingSelect
+                          ariaLabel={`${copy.priceUnit} ${commodities.find((commodity) => commodity.id === item.commodity_id)?.name || ''}`}
+                          value={price.priceUnit}
+                          placeholder={copy.selectPriceUnit}
+                          onChange={(value) =>
+                            setConfirmedPrices((current) => ({
+                              ...current,
+                              [item.id]: { ...price, priceUnit: value as StockPriceUnit | '' },
+                            }))
+                          }
+                          options={[
+                            { value: 'KG', label: 'KG' },
+                            { value: 'QUINTAL', label: 'QUINTAL' },
+                            { value: 'METRIC_TONNE', label: 'METRIC_TONNE' },
+                            { value: 'BAG', label: 'BAG' },
+                          ]}
+                          triggerClassName="h-8 min-w-28 rounded text-[10px] dark:bg-[#181B20]"
+                        />
+                      </div>
+                      {price.pricePerUnit.trim() ? (
+                        <span className="text-[10px] font-semibold text-[#15548A] dark:text-[#D1D5DB]">
+                          ₹{price.pricePerUnit} / {price.priceUnit || copy.selectPriceUnit}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-[#64748B] dark:text-[#9CA3AF]">
+                          {copy.notProvided}
+                        </span>
+                      )}
+                      {price.pricePerUnit.trim() &&
+                      (!/^\d+(?:\.\d{1,4})?$/.test(price.pricePerUnit.trim()) ||
+                        Number(price.pricePerUnit) <= 0 ||
+                        !price.priceUnit) ? (
+                        <span className="text-[10px] text-red-700 dark:text-red-300">
+                          {copy.priceError}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : undefined
+                }
+              />
+            );
+          })}
         </div>
       </div>
 
       <div className="space-y-3 p-4">
-        {actionSuccess && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{actionSuccess}</p>}
         {actionError && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{actionError}</p>}
         {selectedSubmission.status === 'PENDING_APPROVAL' && (
           <>
@@ -588,6 +736,11 @@ export const StockApprovalsPage: React.FC = () => {
                 {getApprovedPriceChanges(review).map((change) => (
                   <p key={`${review.id}-${change.commodityId}`} className="w-full text-[#475569] dark:text-[#D1D5DB]">
                     {copy.priceChanges}: {commodities.find((commodity) => commodity.id === change.commodityId)?.name || change.commodityId.slice(0, 8)} — {change.before || copy.notProvided} → {change.after || copy.notProvided}
+                  </p>
+                ))}
+                {getApprovedActualWeightChanges(review).map((change) => (
+                  <p key={`${review.id}-wt-${change.commodityId}`} className="w-full text-[#475569] dark:text-[#D1D5DB]">
+                    {copy.actualWeightChanges}: {commodities.find((commodity) => commodity.id === change.commodityId)?.name || change.commodityId.slice(0, 8)} — {change.before || copy.notProvided} → {change.after || copy.notProvided}
                   </p>
                 ))}
               </li>
@@ -664,7 +817,13 @@ export const StockApprovalsPage: React.FC = () => {
             />
 
             {listError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{listError}</p>}
-            {actionSuccess && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{actionSuccess}</p>}
+
+            <SuccessDialog
+              isOpen={Boolean(actionSuccess)}
+              title={copy.title}
+              message={actionSuccess}
+              onClose={() => setActionSuccess(null)}
+            />
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)] lg:items-start">
               <section className="min-w-0 flex flex-col max-h-[65dvh] lg:max-h-[calc(100dvh-16rem)] rounded-lg border border-[#E5E9EF] bg-white dark:border-[#2A2F38] dark:bg-[#181B20] overflow-hidden">

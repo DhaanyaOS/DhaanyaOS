@@ -14,6 +14,8 @@ import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingS
 import { FloatingCombobox, FloatingComboboxOption } from '../../components/FloatingCombobox';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
+import { SuccessDialog } from '../../components/SuccessDialog';
+import { CommodityLinesDetailList } from '../stock/CommodityLinesDetailList';
 import { WithdrawSubmissionSummary } from './WithdrawSubmissionSummary';
 import { useAutoLoadMore } from '../../hooks/useAutoLoadMore';
 import {
@@ -47,6 +49,7 @@ import {
   getSubmissionStatusClasses,
   useEmployeeAccess,
 } from './useEmployeeWorkspace';
+import { getApprovedActualWeightChanges, resolveItemWeights } from '../stock/stock-weights';
 
 type TransactionTypeFilter = 'ALL' | 'INWARD' | 'OUTWARD';
 
@@ -170,7 +173,8 @@ export const EmployeeSubmissionsPage: React.FC = () => {
 
   const [withdrawing, setWithdrawing] = useState(false);
   const [pendingWithdraw, setPendingWithdraw] = useState<StockTransactionSubmission | null>(null);
-  const [actionMessage, setActionMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   const loadMetadata = useCallback(async (silent = false) => {
     if (!silent) {
@@ -277,7 +281,8 @@ export const EmployeeSubmissionsPage: React.FC = () => {
       setSelectedId(submissionId);
       setDetailLoading(true);
       setDetailError(null);
-      setActionMessage(null);
+      setActionError(null);
+      setActionSuccess(null);
       try {
         const [submissionDetail, history] = await Promise.all([
           getStockSubmission(submissionId),
@@ -300,17 +305,15 @@ export const EmployeeSubmissionsPage: React.FC = () => {
     if (!pendingWithdraw) return;
     const targetSubmission = pendingWithdraw;
     setWithdrawing(true);
-    setActionMessage(null);
+    setActionError(null);
+    setActionSuccess(null);
     try {
       await withdrawStockTransactionSubmission(targetSubmission.id);
-      setActionMessage({ kind: 'success', text: copy.withdrawSuccess });
+      setActionSuccess(copy.withdrawSuccess);
       await loadSubmissions(0, false);
       await loadDetail(targetSubmission.id);
     } catch (err) {
-      setActionMessage({
-        kind: 'error',
-        text: err instanceof Error ? err.message : copy.submitError,
-      });
+      setActionError(err instanceof Error ? err.message : copy.submitError);
     } finally {
       setWithdrawing(false);
       setPendingWithdraw(null);
@@ -441,49 +444,40 @@ export const EmployeeSubmissionsPage: React.FC = () => {
 
       {/* Commodity Lines */}
       <div className="p-4">
-        <h3 className="mb-2 text-xs font-bold uppercase text-[#64748B] dark:text-[#9CA3AF]">
+        <h3 className="mb-2.5 text-xs font-bold uppercase text-[#64748B] dark:text-[#9CA3AF]">
           {t.stockApprovals.commodityLines}
         </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="text-[10px] uppercase text-[#64748B] dark:text-[#9CA3AF]">
-              <tr>
-                <th className="py-2 pr-2">{t.stockApprovals.commodity}</th>
-                <th className="py-2 pr-2">{t.stockApprovals.quantity}</th>
-                <th className="py-2 pr-2">{t.stockApprovals.unit}</th>
-                <th className="py-2 text-right">{t.stockApprovals.normalizedKg}</th>
-                <th className="py-2 pl-2">{t.stockApprovals.pricePerUnit}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
-              {detail.items.map((item) => (
-                <tr key={item.id}>
-                  <td className="py-2 pr-2 font-semibold text-[#202B36] dark:text-[#ECEEF2]">
-                    {commodityMap.get(item.commodity_id)?.name ||
-                      item.commodity_id.slice(0, 8)}
-                  </td>
-                  <td className="py-2 pr-2 tabular-nums">
-                    {Number(item.entered_quantity)}
-                  </td>
-                  <td className="py-2 pr-2">
-                    {item.entered_unit}
-                    {item.entered_unit === 'BAG'
-                      ? ` (${item.bag_weight_kg} kg)`
-                      : ''}
-                  </td>
-                  <td className="py-2 text-right font-semibold tabular-nums">
-                    {formatStockTonnes(computeSubmissionItemKg(item))}
-                  </td>
-                  <td className="py-2 pl-2 whitespace-nowrap tabular-nums">
-                    {item.price_per_unit !== null && item.price_unit
-                      ? `₹${Number(item.price_per_unit).toFixed(4)} / ${item.price_unit}`
-                      : t.stockApprovals.notProvided}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <CommodityLinesDetailList
+          items={detail.items.map((item) => {
+            const weights = resolveItemWeights(item);
+            return {
+              id: item.id,
+              commodityName:
+                commodityMap.get(item.commodity_id)?.name ||
+                item.commodity_id.slice(0, 8),
+              enteredQuantity: Number(item.entered_quantity),
+              enteredUnit: item.entered_unit,
+              bagWeightKg: item.bag_weight_kg,
+              estimatedWeightKg: weights.estimatedWeightKg,
+              actualWeight: weights.actualWeight,
+              actualWeightUnit: weights.actualWeightUnit,
+              actualWeightKg: weights.actualWeightKg,
+              effectiveWeightKg: weights.effectiveWeightKg,
+              pricePerUnit: item.price_per_unit,
+              priceUnit: item.price_unit,
+            };
+          })}
+          labels={{
+            quantity: t.stockApprovals.quantity,
+            unit: t.stockApprovals.unit,
+            estimatedWeight: t.stockApprovals.normalizedKg,
+            actualWeight: t.stockApprovals.actualWeight,
+            effectiveWeight: t.stockApprovals.effectiveWeight,
+            pricePerUnit: t.stockApprovals.pricePerUnit,
+            notProvided: t.stockApprovals.notProvided,
+            estimatedFallbackBadge: t.stockApprovals.estimatedFallbackBadge,
+          }}
+        />
       </div>
 
       {/* Actions for Pending Submissions */}
@@ -543,6 +537,13 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                 <time className="text-[#64748B] dark:text-[#9CA3AF]">
                   {new Date(review.created_at).toLocaleString()}
                 </time>
+                {getApprovedActualWeightChanges(review).map((change) => (
+                  <p key={`${review.id}-wt-${change.commodityId}`} className="w-full text-[#475569] dark:text-[#D1D5DB]">
+                    {t.stockApprovals.actualWeightChanges}:{' '}
+                    {commodityMap.get(change.commodityId)?.name || change.commodityId.slice(0, 8)} —{' '}
+                    {change.before || t.stockApprovals.notProvided} → {change.after || t.stockApprovals.notProvided}
+                  </p>
+                ))}
               </li>
             ))}
           </ol>
@@ -670,17 +671,20 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                 {listError}
               </p>
             )}
-            {actionMessage && (
+            {actionError && (
               <p
-                role="status"
-                className={`rounded-xl border px-4 py-2.5 text-sm ${actionMessage.kind === 'success'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200'
-                  : 'border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200'
-                  }`}
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200"
               >
-                {actionMessage.text}
+                {actionError}
               </p>
             )}
+            <SuccessDialog
+              isOpen={Boolean(actionSuccess)}
+              title={portal.mySubmissionsTitle}
+              message={actionSuccess}
+              onClose={() => setActionSuccess(null)}
+            />
 
             {/* Master-Detail Submissions Grid */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.95fr)] lg:items-start">
