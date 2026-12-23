@@ -23,6 +23,7 @@ import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
 import { CommodityLineDetailCard } from './CommodityLinesDetailList';
+import { computeStockLineTotalPrice } from './stock-entry-totals';
 import {
   computeActualWeightKg,
   getApprovedActualWeightChanges,
@@ -542,6 +543,15 @@ export const StockApprovalsPage: React.FC = () => {
                 ? !rawActual
                 : baseWeights.actualWeightKg === null;
             const isPendingApproval = selectedSubmission.status === 'PENDING_APPROVAL';
+            const liveLineTotalPrice = isPendingApproval
+              ? computeStockLineTotalPrice({
+                  enteredQuantity: quantity,
+                  enteredUnit: item.entered_unit,
+                  effectiveWeightKg: effectiveKg,
+                  pricePerUnit: price.pricePerUnit,
+                  priceUnit: price.priceUnit,
+                })
+              : undefined;
 
             return (
               <CommodityLineDetailCard
@@ -560,6 +570,7 @@ export const StockApprovalsPage: React.FC = () => {
                   isEstimatedFallback: isUsingEstimatedFallback,
                   pricePerUnit: item.price_per_unit,
                   priceUnit: item.price_unit,
+                  lineTotalPrice: liveLineTotalPrice,
                 }}
                 labels={{
                   quantity: copy.quantity,
@@ -568,6 +579,7 @@ export const StockApprovalsPage: React.FC = () => {
                   actualWeight: copy.actualWeight,
                   effectiveWeight: copy.effectiveWeight,
                   pricePerUnit: copy.pricePerUnit,
+                  totalPrice: copy.totalPrice,
                   notProvided: copy.notProvided,
                   estimatedFallbackBadge: copy.estimatedFallbackBadge,
                 }}
@@ -616,7 +628,7 @@ export const StockApprovalsPage: React.FC = () => {
                       {rawActual ? (
                         validEditedActual && editedActualKg !== null ? (
                           <span className="text-[10px] font-semibold text-[#15548A] dark:text-[#D1D5DB]">
-                            {rawActual} {price.actualWeightUnit} ({formatStockTonnes(editedActualKg)})
+                            {formatStockTonnes(editedActualKg)}
                           </span>
                         ) : (
                           <span className="text-[10px] text-red-700 dark:text-red-300">

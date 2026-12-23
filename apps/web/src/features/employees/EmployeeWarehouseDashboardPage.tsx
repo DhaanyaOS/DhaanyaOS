@@ -454,8 +454,8 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
                                     : ''}
                                   {' · '}
                                   {t.stockApprovals.normalizedKg}: {formatStockTonnes(weights.estimatedWeightKg)}
-                                  {weights.actualWeight !== null && weights.actualWeightUnit
-                                    ? ` · ${t.stockApprovals.actualWeight}: ${weights.actualWeight} ${weights.actualWeightUnit}`
+                                  {weights.actualWeightKg !== null
+                                    ? ` · ${t.stockApprovals.actualWeight}: ${formatStockTonnes(weights.actualWeightKg)}`
                                     : ''}
                                 </span>
                                 <span className="font-bold tabular-nums text-[#15548A] dark:text-[#E5E7EB]">

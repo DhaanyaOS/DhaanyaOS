@@ -734,8 +734,8 @@ export const StockReportsPage: React.FC = () => {
                                     {formatStockTonnes(weights.estimatedWeightKg)}
                                   </td>
                                   <td className="px-2.5 py-1.5 text-[#334155] dark:text-[#D1D5DB]">
-                                    {weights.actualWeight !== null && weights.actualWeightUnit
-                                      ? `${weights.actualWeight} ${weights.actualWeightUnit} (${formatStockTonnes(weights.actualWeightKg ?? 0)})`
+                                    {weights.actualWeightKg !== null
+                                      ? formatStockTonnes(weights.actualWeightKg)
                                       : approvalsCopy.notProvided}
                                   </td>
                                   <td className="px-2.5 py-1.5 text-right tabular-nums font-medium text-[#202B36] dark:text-[#ECEEF2]">

@@ -474,6 +474,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
             actualWeight: t.stockApprovals.actualWeight,
             effectiveWeight: t.stockApprovals.effectiveWeight,
             pricePerUnit: t.stockApprovals.pricePerUnit,
+            totalPrice: t.stockApprovals.totalPrice,
             notProvided: t.stockApprovals.notProvided,
             estimatedFallbackBadge: t.stockApprovals.estimatedFallbackBadge,
           }}

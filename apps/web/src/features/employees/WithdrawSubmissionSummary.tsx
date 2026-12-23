@@ -66,8 +66,8 @@ export const WithdrawSubmissionSummary: React.FC<WithdrawSubmissionSummaryProps>
             const weights = resolveItemWeights(item);
             const effectiveLabel = formatStockTonnes(weights.effectiveWeightKg);
             const qtyLabel =
-              weights.actualWeight !== null && weights.actualWeightUnit
-                ? `${Number(item.entered_quantity)} ${item.entered_unit} · ${copy.actualWeightLabel}: ${weights.actualWeight} ${weights.actualWeightUnit} (${effectiveLabel})`
+              weights.actualWeightKg !== null
+                ? `${Number(item.entered_quantity)} ${item.entered_unit} · ${copy.actualWeightLabel}: ${formatStockTonnes(weights.actualWeightKg)}`
                 : item.entered_unit === 'KG'
                   ? effectiveLabel
                   : `${Number(item.entered_quantity)} ${item.entered_unit} (${effectiveLabel})`;

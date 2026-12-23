@@ -798,6 +798,7 @@ export const StockHistoryPage: React.FC = () => {
             actualWeight: approvalsCopy.actualWeight,
             effectiveWeight: approvalsCopy.effectiveWeight,
             pricePerUnit: approvalsCopy.pricePerUnit,
+            totalPrice: approvalsCopy.totalPrice,
             notProvided: approvalsCopy.notProvided,
             estimatedFallbackBadge: approvalsCopy.estimatedFallbackBadge,
           }}

@@ -56,3 +56,45 @@ export function calculateStockEntryTotalPrice(lines: StockEntryLineForTotals[]):
   if (validTotals.length !== lineTotals.length) return null;
   return validTotals.reduce((total, lineTotal) => total + lineTotal, 0);
 }
+
+export function computeStockLineTotalPrice(params: {
+  enteredQuantity: number | string;
+  enteredUnit: string;
+  effectiveWeightKg: number;
+  pricePerUnit?: number | string | null;
+  priceUnit?: string | null;
+}): number | null {
+  const qty = Number(params.enteredQuantity);
+  const price =
+    params.pricePerUnit === null ||
+    params.pricePerUnit === undefined ||
+    params.pricePerUnit === ''
+      ? NaN
+      : Number(params.pricePerUnit);
+  const priceUnit = params.priceUnit ? params.priceUnit.trim().toUpperCase() : '';
+  const enteredUnit = params.enteredUnit.trim().toUpperCase();
+
+  if (
+    !Number.isFinite(qty) ||
+    qty <= 0 ||
+    !Number.isFinite(params.effectiveWeightKg) ||
+    params.effectiveWeightKg <= 0 ||
+    !Number.isFinite(price) ||
+    price <= 0 ||
+    !priceUnit
+  ) {
+    return null;
+  }
+
+  let quantityInPriceUnit: number | null = null;
+  if (priceUnit === 'KG') quantityInPriceUnit = params.effectiveWeightKg;
+  else if (priceUnit === 'QUINTAL') quantityInPriceUnit = params.effectiveWeightKg / 100;
+  else if (priceUnit === 'METRIC_TONNE') quantityInPriceUnit = params.effectiveWeightKg / 1000;
+  else if (priceUnit === 'BAG') quantityInPriceUnit = enteredUnit === 'BAG' ? qty : null;
+
+  if (quantityInPriceUnit === null || !Number.isFinite(quantityInPriceUnit)) {
+    return null;
+  }
+
+  return Math.round(quantityInPriceUnit * price * 100) / 100;
+}
