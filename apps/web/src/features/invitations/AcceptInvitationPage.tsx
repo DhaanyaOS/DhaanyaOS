@@ -438,8 +438,7 @@ export const AcceptInvitationPage: React.FC = () => {
               )}
             </div>
 
-            <div className="mt-8 pt-4 text-center text-xs text-[#64748B] dark:text-[#9CA3AF] space-y-1">
-              <p>{t.footer.copyright}</p>
+            <div className="mt-8 pt-4 text-center text-xs text-[#64748B] dark:text-[#9CA3AF]">
               <p className="text-[11px] opacity-80">{t.footer.securityNote}</p>
             </div>
           </div>

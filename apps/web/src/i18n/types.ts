@@ -97,6 +97,8 @@ export interface TranslationSchema {
     navEmployeeWarehouses: string;
     navEmployeeStockMovement: string;
     navEmployeeSubmissions: string;
+    navMoreOptions: string;
+    accountMenu: string;
     totalWarehouses: string;
     activeWarehouses: string;
     manageWarehouses: string;

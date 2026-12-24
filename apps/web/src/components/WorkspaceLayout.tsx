@@ -20,11 +20,11 @@ import {
   ClipboardList,
   LogOut,
   Loader2,
-  Menu,
   X,
   PanelLeftClose,
   PanelLeftOpen,
   Building2,
+  LayoutGrid,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../i18n/LanguageContext';
@@ -64,12 +64,6 @@ const WorkspaceBrandLogo = React.memo<{
       wordmarkClassName="hidden sm:inline text-base font-black tracking-[-0.025em] text-[#15548A] dark:text-white leading-none select-none"
     />
   </Link>
-));
-
-const WorkspaceFooter = React.memo<{ copyright: string }>(({ copyright }) => (
-  <footer className="border-t border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] py-4 px-4 text-center text-xs text-[#64748B] dark:text-[#9CA3AF] transition-colors duration-200">
-    <p>{copyright}</p>
-  </footer>
 ));
 
 const SIDEBAR_STORAGE_KEY = 'dhaanyaos_sidebar_collapsed';
@@ -114,21 +108,24 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
       return false;
     }
   });
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
-  const drawerScrollRef = useRef<HTMLDivElement | null>(null);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Close mobile drawer automatically after navigation or Escape key
+  // Close floating popovers automatically after navigation
   useEffect(() => {
-    setMobileDrawerOpen(false);
+    setMoreOptionsOpen(false);
+    setAccountMenuOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(min-width: 1024px)');
     const handleViewportChange = (event: MediaQueryListEvent | MediaQueryList) => {
       if (event.matches) {
-        setMobileDrawerOpen(false);
+        setMoreOptionsOpen(false);
+        setAccountMenuOpen(false);
       }
     };
 
@@ -137,55 +134,36 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
     return () => mediaQuery.removeEventListener('change', handleViewportChange);
   }, []);
 
-  // Lock background page scroll on medium and smaller screens while the mobile drawer is open
   useEffect(() => {
-    if (!mobileDrawerOpen || window.innerWidth >= 1024) return;
-
-    const { body, documentElement } = document;
-    const prevBodyOverflow = body.style.overflow;
-    const prevBodyOverscroll = body.style.overscrollBehavior;
-    const prevHtmlOverflow = documentElement.style.overflow;
-    const prevHtmlOverscroll = documentElement.style.overscrollBehavior;
-
-    documentElement.style.overflow = 'hidden';
-    documentElement.style.overscrollBehavior = 'none';
-    body.style.overflow = 'hidden';
-    body.style.overscrollBehavior = 'none';
-
-    const shouldAllowDrawerScroll = (target: EventTarget | null): boolean => {
-      const container = drawerScrollRef.current;
-      if (!container || !(target instanceof Node) || !container.contains(target)) {
-        return false;
-      }
-      return container.scrollHeight > container.clientHeight;
-    };
-
-    const handleScrollAttempt = (event: TouchEvent | WheelEvent) => {
-      if (!shouldAllowDrawerScroll(event.target)) {
-        event.preventDefault();
-      }
-    };
+    if (!moreOptionsOpen && !accountMenuOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setMobileDrawerOpen(false);
+        setMoreOptionsOpen(false);
+        setAccountMenuOpen(false);
       }
     };
 
-    document.addEventListener('touchmove', handleScrollAttempt, { passive: false });
-    document.addEventListener('wheel', handleScrollAttempt, { passive: false });
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('touchmove', handleScrollAttempt);
-      document.removeEventListener('wheel', handleScrollAttempt);
-      document.removeEventListener('keydown', handleKeyDown);
-      documentElement.style.overflow = prevHtmlOverflow;
-      documentElement.style.overscrollBehavior = prevHtmlOverscroll;
-      body.style.overflow = prevBodyOverflow;
-      body.style.overscrollBehavior = prevBodyOverscroll;
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (
+        accountMenuOpen &&
+        accountMenuRef.current &&
+        event.target instanceof Node &&
+        !accountMenuRef.current.contains(event.target)
+      ) {
+        setAccountMenuOpen(false);
+      }
     };
-  }, [mobileDrawerOpen]);
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+    };
+  }, [accountMenuOpen, moreOptionsOpen]);
 
   const toggleCollapse = () => {
     setIsCollapsed((prev) => {
@@ -323,6 +301,101 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
     [isEmployee, isEmployeeRoute, isOwnerOrAdmin, location.pathname, t.workspace]
   );
 
+  const mobilePrimaryItems = useMemo(
+    () =>
+      isEmployee
+        ? [
+            {
+              to: ROUTES.EMPLOYEE.STOCK_MOVEMENT,
+              label: t.workspace.navEmployeeStockMovement,
+              icon: ArrowLeftRight,
+              isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.STOCK_MOVEMENT),
+            },
+            {
+              to: ROUTES.EMPLOYEE.DASHBOARD,
+              label: t.workspace.navEmployeeDashboard,
+              icon: LayoutDashboard,
+              isActive: location.pathname === ROUTES.EMPLOYEE.DASHBOARD,
+            },
+            {
+              to: ROUTES.EMPLOYEE.WAREHOUSES,
+              label: t.workspace.navEmployeeWarehouses,
+              icon: WarehouseIcon,
+              isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.WAREHOUSES),
+            },
+            {
+              to: ROUTES.EMPLOYEE.SUBMISSIONS,
+              label: t.workspace.navEmployeeSubmissions,
+              icon: ClipboardList,
+              isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.SUBMISSIONS),
+            },
+          ]
+        : isOwnerOrAdmin || !isEmployeeRoute
+          ? [
+              {
+                to: ROUTES.OWNER.DASHBOARD,
+                label: t.workspace.navOverview,
+                icon: LayoutDashboard,
+                isActive: location.pathname === ROUTES.OWNER.DASHBOARD,
+              },
+              {
+                to: ROUTES.OWNER.STOCK_MOVEMENT,
+                label: t.workspace.navStockMovement,
+                icon: ArrowLeftRight,
+                isActive: location.pathname.startsWith(ROUTES.OWNER.STOCK_MOVEMENT),
+              },
+              {
+                to: ROUTES.OWNER.STOCK_APPROVALS,
+                label: t.workspace.navStockApprovals,
+                icon: ClipboardCheck,
+                isActive: location.pathname.startsWith(ROUTES.OWNER.STOCK_APPROVALS),
+              },
+              {
+                to: ROUTES.OWNER.STOCK_HISTORY,
+                label: t.workspace.navStockHistory,
+                icon: History,
+                isActive: location.pathname.startsWith(ROUTES.OWNER.STOCK_HISTORY),
+              },
+            ]
+          : [],
+    [isEmployee, isEmployeeRoute, isOwnerOrAdmin, location.pathname, t.workspace]
+  );
+
+  const ownerMoreOptions = useMemo(
+    () =>
+      !isEmployee && (isOwnerOrAdmin || !isEmployeeRoute)
+        ? [
+            {
+              to: ROUTES.OWNER.EMPLOYEES,
+              label: t.workspace.navEmployees,
+              icon: Users,
+              isActive: location.pathname.startsWith(ROUTES.OWNER.EMPLOYEES),
+            },
+            {
+              to: ROUTES.OWNER.COMMODITIES,
+              label: t.workspace.navCommodities,
+              icon: Package,
+              isActive: location.pathname.startsWith(ROUTES.OWNER.COMMODITIES),
+            },
+            {
+              to: ROUTES.OWNER.WAREHOUSES,
+              label: t.workspace.navWarehouses,
+              icon: WarehouseIcon,
+              isActive: location.pathname.startsWith(ROUTES.OWNER.WAREHOUSES),
+            },
+            {
+              to: ROUTES.OWNER.STOCK_REPORTS,
+              label: t.workspace.navStockReports,
+              icon: FileBarChart2,
+              isActive: location.pathname.startsWith(ROUTES.OWNER.STOCK_REPORTS),
+            },
+          ]
+        : [],
+    [isEmployee, isEmployeeRoute, isOwnerOrAdmin, location.pathname, t.workspace]
+  );
+
+  const isMoreOptionActive = ownerMoreOptions.some((item) => item.isActive);
+
   const rawFullName =
     typeof user?.user_metadata?.full_name === 'string'
       ? user.user_metadata.full_name.trim()
@@ -377,20 +450,10 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
 
   return (
     <div className="min-h-screen bg-[#F7F8F7] dark:bg-[#0F1115] text-[#202B36] dark:text-[#ECEEF2] flex flex-col transition-colors duration-200">
-      {/* Top Navbar (fixed on mobile/medium so body scroll-lock never detaches it; sticky on lg+) */}
-      <header className="bg-white dark:bg-[#181B20] border-b border-[#E5E9EF] dark:border-[#2A2F38] px-3 sm:px-6 h-16 fixed top-0 inset-x-0 lg:sticky lg:inset-x-auto z-50 shadow-2xs flex items-center justify-between gap-3">
-        {/* Left: Mobile Menu Toggle + Brand + Current Business Name */}
+      {/* Top Navbar (fixed on mobile/medium; sticky on lg+) */}
+      <header className="bg-white dark:bg-[#181B20] border-b border-[#E5E9EF] dark:border-[#2A2F38] px-3.5 sm:px-6 md:px-8 h-16 fixed top-0 inset-x-0 lg:sticky lg:inset-x-auto z-50 shadow-2xs flex items-center justify-between gap-2 sm:gap-3">
+        {/* Left: Brand + Current Business Name */}
         <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
-          <button
-            type="button"
-            onClick={() => setMobileDrawerOpen((prev) => !prev)}
-            className="lg:hidden p-2 rounded-lg text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#202B36] dark:hover:text-[#ECEEF2] transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30"
-            aria-label={mobileDrawerOpen ? t.workspace.closeMenu : t.workspace.openMenu}
-            aria-expanded={mobileDrawerOpen}
-          >
-            {mobileDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-
           <WorkspaceBrandLogo homePath={homePath} brandName={t.brand.name} />
 
           {effectiveBusinessName && (
@@ -409,98 +472,73 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
           )}
         </div>
 
-        {/* Right: System Status, Language, Theme, User & Sign Out */}
+        {/* Right: System Status, Language, Theme, and Mobile/Medium Account Menu */}
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <SystemStatusBadge />
           <LanguageSelector />
           <ThemeToggle />
+
+          <div ref={accountMenuRef} className="relative lg:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                setAccountMenuOpen((prev) => !prev);
+                setMoreOptionsOpen(false);
+              }}
+              aria-label={t.workspace.accountMenu}
+              aria-expanded={accountMenuOpen}
+              className="inline-flex items-center justify-center rounded-full ring-2 ring-transparent transition-all hover:ring-[#15548A]/35 focus:outline-hidden focus:ring-[#15548A]/45 dark:hover:ring-[#525B6B]/60"
+            >
+              {renderAvatar()}
+            </button>
+
+            {accountMenuOpen && (
+              <div
+                role="dialog"
+                aria-label={t.workspace.accountMenu}
+                className="absolute right-0 mt-2.5 w-[min(calc(100vw-1.5rem),17rem)] sm:w-72 rounded-2xl border border-[#CBD5E1] bg-white/95 p-3.5 sm:p-4 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 backdrop-blur-md dark:border-[#383F4B] dark:bg-[#181B20]/95 dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/20 z-50 space-y-3"
+              >
+                {effectiveBusinessName && (
+                  <div className="flex items-center gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#2A2F38] dark:bg-[#13161B]">
+                    <Building2 className="h-3.5 w-3.5 shrink-0 text-[#15548A] dark:text-[#E5E7EB]" />
+                    <span className="truncate text-xs font-bold text-[#202B36] dark:text-[#ECEEF2]">
+                      {effectiveBusinessName}
+                    </span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] p-2.5 dark:border-[#2A2F38] dark:bg-[#13161B]">
+                  {renderAvatar()}
+                  <div className="min-w-0">
+                    <p
+                      className="truncate text-xs font-bold text-[#202B36] dark:text-[#ECEEF2]"
+                      title={userDisplayName}
+                    >
+                      {userDisplayName}
+                    </p>
+                    {displayRole && (
+                      <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF]">
+                        {displayRole}
+                      </p>
+                    )}
+                  </div>
+                  {renderSignOutButton()}
+                </div>
+
+                <p className="px-0.5 text-[11px] text-[#64748B] dark:text-[#9CA3AF]">
+                  {t.brand.tagline}
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
       {/* Spacer for fixed mobile/medium navbar */}
       <div className="h-16 shrink-0 lg:hidden" aria-hidden="true" />
 
-      {/* Body: Left Sidebar + Main Content */}
+      {/* Body: Desktop Left Sidebar + Main Content */}
       <div className="flex-1 flex relative">
-        {/* Mobile Backdrop Overlay */}
-        {mobileDrawerOpen && (
-          <button
-            type="button"
-            onClick={() => setMobileDrawerOpen(false)}
-            aria-label={t.workspace.closeMenu}
-            className="fixed top-16 right-0 bottom-0 left-0 bg-slate-900/40 backdrop-blur-[1px] z-40 touch-none cursor-default lg:hidden"
-          />
-        )}
-
-        {/* Mobile Slide-Out Drawer */}
-        <aside
-          className={`fixed top-16 bottom-0 left-0 z-[45] w-64 bg-white dark:bg-[#181B20] border-r border-[#E5E9EF] dark:border-[#2A2F38] flex flex-col overscroll-contain transition-transform duration-200 ease-out lg:hidden ${
-            mobileDrawerOpen
-              ? 'translate-x-0 pointer-events-auto'
-              : '-translate-x-full pointer-events-none'
-          }`}
-          aria-label="Mobile Navigation"
-          aria-hidden={!mobileDrawerOpen}
-        >
-          <div
-            ref={drawerScrollRef}
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"
-          >
-            {effectiveBusinessName && (
-              <div className="sm:hidden flex items-center gap-2 px-3 py-2 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38]">
-                <Building2 className="w-4 h-4 text-[#15548A] dark:text-[#E5E7EB] shrink-0" />
-                <span className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2] truncate">
-                  {effectiveBusinessName}
-                </span>
-              </div>
-            )}
-
-            <nav className="space-y-1.5">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileDrawerOpen(false)}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                      item.isActive
-                        ? 'bg-[#15548A] dark:bg-[#2C313A] text-white shadow-xs'
-                        : 'text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#202B36] dark:hover:text-[#ECEEF2]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-
-          {/* Mobile Profile Card */}
-          <div className="shrink-0 p-3 border-t border-[#E5E9EF] dark:border-[#2A2F38] space-y-2.5">
-            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 p-2.5 rounded-xl bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38]">
-              {renderAvatar()}
-              <div className="min-w-0">
-                <p
-                  className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2] truncate"
-                  title={userDisplayName}
-                >
-                  {userDisplayName}
-                </p>
-                {displayRole && (
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF] truncate">
-                    {displayRole}
-                  </p>
-                )}
-              </div>
-              {renderSignOutButton()}
-            </div>
-            <p className="px-1 text-[11px] text-[#64748B] dark:text-[#9CA3AF]">
-              {t.brand.tagline}
-            </p>
-          </div>
-        </aside>
 
         {/* Desktop Fixed-Height Left Sidebar */}
         <aside
@@ -590,15 +628,159 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
           </div>
         </aside>
 
-        {/* Main Content + Footer */}
-        <div className="flex-1 min-w-0 flex flex-col justify-between">
-          <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-8 py-8">
+        {/* Main Content */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          <main className="flex-1 w-full max-w-5xl mx-auto px-3.5 pt-5 pb-24 sm:px-6 sm:pt-6 sm:pb-24 md:px-8 md:pt-8 md:pb-28 lg:py-8">
             {children}
           </main>
-
-          <WorkspaceFooter copyright={t.footer.copyright} />
         </div>
       </div>
+
+      {/* Mobile & Medium Floating Bottom Glass-Strip Pill Dock (< lg) */}
+      {mobilePrimaryItems.length > 0 && (
+        <>
+          {/* Backdrop when Owner "More options" floating popup is open */}
+          {moreOptionsOpen && ownerMoreOptions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setMoreOptionsOpen(false)}
+              aria-label={t.workspace.closeDialog}
+              className="fixed inset-0 z-40 bg-slate-900/25 backdrop-blur-[1px] lg:hidden"
+            />
+          )}
+
+          {/* Owner "More options" 2x2 Floating Glass Popup above bottom bar */}
+          {moreOptionsOpen && ownerMoreOptions.length > 0 && (
+            <div
+              role="dialog"
+              aria-label={t.workspace.navMoreOptions}
+              className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:bottom-[5rem] md:bottom-[5.25rem] left-1/2 -translate-x-1/2 sm:left-auto sm:right-6 md:right-8 sm:translate-x-0 z-[46] w-[min(calc(100vw-1.5rem),22rem)] sm:w-[23rem] md:w-[24rem] rounded-3xl border border-[#E2E8F0]/90 bg-white/92 p-3.5 sm:p-4 md:p-5 shadow-[0_22px_54px_-10px_rgba(21,84,138,0.28),0_8px_22px_-6px_rgba(15,23,42,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl dark:border-[#323843]/90 dark:bg-[#181B20]/94 dark:shadow-[0_26px_58px_-10px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.06)] lg:hidden"
+            >
+              <div className="mb-3 flex items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-2">
+                  <span className="h-1 w-6 rounded-full bg-[#F4B51B]" aria-hidden="true" />
+                  <span className="text-xs sm:text-sm font-extrabold tracking-tight text-[#202B36] dark:text-[#ECEEF2]">
+                    {t.workspace.navMoreOptions}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMoreOptionsOpen(false)}
+                  aria-label={t.workspace.closeDialog}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E5E9EF] bg-[#F7F8F7]/90 text-[#64748B] transition-all duration-200 hover:text-[#202B36] active:scale-95 dark:border-[#2A2F38] dark:bg-[#13161B]/90 dark:text-[#9CA3AF] dark:hover:text-[#ECEEF2]"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <nav className="grid grid-cols-2 gap-2.5 sm:gap-3" aria-label={t.workspace.navMoreOptions}>
+                {ownerMoreOptions.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setMoreOptionsOpen(false)}
+                      className={`flex min-h-[64px] sm:min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-3 py-3 sm:px-4 sm:py-3.5 text-center transition-all duration-200 ease-out active:scale-95 hover:-translate-y-0.5 ${
+                        item.isActive
+                          ? 'border-[#15548A]/25 bg-[#15548A]/[0.09] text-[#15548A] shadow-2xs dark:border-[#F4C452]/30 dark:bg-[#F4B51B]/[0.12] dark:text-[#F4C452]'
+                          : 'border-[#E5E9EF]/80 bg-[#F7F8F7]/75 text-[#475569] hover:border-[#15548A]/30 hover:bg-white hover:text-[#15548A] dark:border-[#2A2F38]/80 dark:bg-[#13161B]/75 dark:text-[#D1D5DB] dark:hover:border-[#4B5563] dark:hover:bg-[#1E2229] dark:hover:text-[#ECEEF2]'
+                      }`}
+                    >
+                      <Icon
+                        className={`h-5 w-5 shrink-0 transition-transform duration-200 ${
+                          item.isActive ? 'scale-110' : ''
+                        }`}
+                        strokeWidth={item.isActive ? 2.3 : 1.85}
+                        fill={item.isActive ? 'currentColor' : 'none'}
+                        fillOpacity={item.isActive ? 0.14 : 0}
+                        aria-hidden="true"
+                      />
+                      <span className="text-xs font-bold leading-tight">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+          )}
+
+          {/* Full-Width Bottom Glass Navigation Bar (< lg) */}
+          <nav
+            aria-label="Bottom Navigation"
+            className="fixed inset-x-0 bottom-0 z-[45] border-t border-[#E2E8F0]/90 bg-white/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_32px_-8px_rgba(21,84,138,0.16),0_-2px_10px_-4px_rgba(15,23,42,0.06)] backdrop-blur-xl dark:border-[#2A2F38]/95 dark:bg-[#181B20]/92 dark:shadow-[0_-14px_38px_-8px_rgba(0,0,0,0.72)] lg:hidden"
+          >
+            <div className="mx-auto flex w-full max-w-3xl items-stretch justify-around gap-1 px-2 py-1.5 sm:gap-2 sm:px-6 sm:py-2 md:px-8">
+              {mobilePrimaryItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setMoreOptionsOpen(false)}
+                    aria-current={item.isActive ? 'page' : undefined}
+                    className={`group flex min-h-[48px] flex-1 max-w-[120px] flex-col items-center justify-center gap-1 px-1.5 py-1.5 text-center transition-all duration-200 ease-out active:scale-95 hover:-translate-y-0.5 sm:min-h-[52px] sm:max-w-[148px] sm:px-3 sm:py-1.5 ${
+                      item.isActive
+                        ? 'text-[#15548A] dark:text-[#F4C452]'
+                        : 'text-[#64748B] hover:text-[#15548A] dark:text-[#9CA3AF] dark:hover:text-[#ECEEF2]'
+                    }`}
+                  >
+                    <Icon
+                      className={`h-[18px] w-[18px] shrink-0 transition-transform duration-200 sm:h-5 sm:w-5 ${
+                        item.isActive ? 'scale-110' : 'group-hover:scale-105'
+                      }`}
+                      strokeWidth={item.isActive ? 2.3 : 1.85}
+                      fill={item.isActive ? 'currentColor' : 'none'}
+                      fillOpacity={item.isActive ? 0.14 : 0}
+                      aria-hidden="true"
+                    />
+                    <span
+                      className={`line-clamp-2 w-full text-[10px] leading-[1.15] sm:line-clamp-1 sm:text-[11px] md:text-xs ${
+                        item.isActive ? 'font-bold' : 'font-semibold'
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </Link>
+                );
+              })}
+
+              {ownerMoreOptions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreOptionsOpen((prev) => !prev);
+                    setAccountMenuOpen(false);
+                  }}
+                  aria-expanded={moreOptionsOpen}
+                  aria-haspopup="dialog"
+                  className={`group flex min-h-[48px] flex-1 max-w-[120px] flex-col items-center justify-center gap-1 px-1.5 py-1.5 text-center transition-all duration-200 ease-out active:scale-95 hover:-translate-y-0.5 sm:min-h-[52px] sm:max-w-[148px] sm:px-3 sm:py-1.5 ${
+                    moreOptionsOpen || isMoreOptionActive
+                      ? 'text-[#15548A] dark:text-[#F4C452]'
+                      : 'text-[#64748B] hover:text-[#15548A] dark:text-[#9CA3AF] dark:hover:text-[#ECEEF2]'
+                  }`}
+                >
+                  <LayoutGrid
+                    className={`h-[18px] w-[18px] shrink-0 transition-transform duration-200 sm:h-5 sm:w-5 ${
+                      moreOptionsOpen || isMoreOptionActive ? 'scale-110' : 'group-hover:scale-105'
+                    }`}
+                    strokeWidth={moreOptionsOpen || isMoreOptionActive ? 2.3 : 1.85}
+                    fill={moreOptionsOpen || isMoreOptionActive ? 'currentColor' : 'none'}
+                    fillOpacity={moreOptionsOpen || isMoreOptionActive ? 0.14 : 0}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={`line-clamp-2 w-full text-[10px] leading-[1.15] sm:line-clamp-1 sm:text-[11px] md:text-xs ${
+                      moreOptionsOpen || isMoreOptionActive ? 'font-bold' : 'font-semibold'
+                    }`}
+                  >
+                    {t.workspace.navMoreOptions}
+                  </span>
+                </button>
+              )}
+            </div>
+          </nav>
+        </>
+      )}
     </div>
   );
 };

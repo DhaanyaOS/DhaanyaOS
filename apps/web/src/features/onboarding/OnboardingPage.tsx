@@ -445,11 +445,6 @@ export const OnboardingPage: React.FC = () => {
           </form>
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="border-t border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] py-4 text-center text-xs text-[#64748B] dark:text-[#9CA3AF] transition-colors duration-200">
-        <p>{t.footer.copyright}</p>
-      </footer>
     </div>
   );
 };
