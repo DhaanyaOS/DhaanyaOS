@@ -111,6 +111,7 @@ export const approvePriceOverrideSchema = z.object({
 
 export const approveStockSubmissionBodySchema = z.object({
   priceOverrides: z.array(approvePriceOverrideSchema).max(200).optional(),
+  remark: z.string().trim().max(2000).nullable().optional(),
 }).strict().superRefine((body, ctx) => {
   const ids = new Set<string>();
   for (const [index, override] of (body.priceOverrides || []).entries()) {
@@ -120,6 +121,17 @@ export const approveStockSubmissionBodySchema = z.object({
     ids.add(override.submissionItemId);
   }
 });
+
+export const ownerEditStockSubmissionBodySchema = z.object({
+  expectedUpdatedAt: z.string().trim().min(1, 'expectedUpdatedAt is required.'),
+  warehouseId: z.string().uuid('Invalid warehouse ID.'),
+  transactionType: z.enum(['INWARD', 'OUTWARD']),
+  referenceNumber: optionalMetadata,
+  notes: z.string().trim().max(2000).nullable().optional(),
+  remark: z.string().trim().max(2000).nullable().optional(),
+  ...stockMetadataSchema.shape,
+  items: z.array(stockItemInputSchema).min(1).max(200),
+}).strict();
 
 export const directStockTransactionBodySchema = z.object({
   warehouseId: z.string().uuid(),

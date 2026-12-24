@@ -7,7 +7,10 @@ import {
   isOwnerOrAdminRole,
   resolveCallerActiveMembership,
 } from '../lib/membership.js';
-import { approveStockSubmissionBodySchema } from '../lib/stock-validation.js';
+import {
+  approveStockSubmissionBodySchema,
+  ownerEditStockSubmissionBodySchema,
+} from '../lib/stock-validation.js';
 
 export const stockSubmissionRouter = Router();
 
@@ -102,7 +105,7 @@ function sendRpcError(res: Response, action: string, error: { code?: string; mes
     ? 404
     : code === '42501'
       ? 403
-      : ['P0409', '55000', '23505', 'P0422'].includes(code)
+      : ['P0409', '55000', '23505', 'P0422', '40001'].includes(code)
         ? 409
         : code === '22023'
           ? 400
@@ -371,7 +374,11 @@ stockSubmissionRouter.get('/:id/reviews', requireAuth, async (req: Request, res:
 async function runReviewRpc(
   req: Request,
   res: Response,
-  rpcName: 'approve_stock_transaction_submission' | 'reject_stock_transaction_submission' | 'restore_stock_transaction_submission',
+  rpcName:
+    | 'approve_stock_transaction_submission'
+    | 'reject_stock_transaction_submission'
+    | 'restore_stock_transaction_submission'
+    | 'owner_edit_stock_transaction_submission',
   action: string,
   args: Record<string, unknown>
 ): Promise<void> {
@@ -408,6 +415,7 @@ stockSubmissionRouter.post('/:id/approve', requireAuth, async (req: Request, res
     return;
   }
   const priceOverrides = bodyResult.data.priceOverrides;
+  const remark = bodyResult.data.remark ?? null;
   await runReviewRpc(
     req,
     res,
@@ -428,6 +436,53 @@ stockSubmissionRouter.post('/:id/approve', requireAuth, async (req: Request, res
             : {}),
         }))
         : null,
+      p_remark: remark,
+    }
+  );
+});
+
+stockSubmissionRouter.put('/:id/owner-edit', requireAuth, async (req: Request, res: Response): Promise<void> => {
+  const idResult = uuidSchema.safeParse(req.params.id);
+  if (!idResult.success) {
+    sendValidationError(res, 'Invalid submission ID.');
+    return;
+  }
+  const parsed = ownerEditStockSubmissionBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    sendValidationError(res, parsed.error.issues[0]?.message || 'Invalid stock submission edit payload.');
+    return;
+  }
+
+  const payload = parsed.data;
+  await runReviewRpc(
+    req,
+    res,
+    'owner_edit_stock_transaction_submission',
+    'owner-edit',
+    {
+      p_submission_id: idResult.data,
+      p_expected_updated_at: payload.expectedUpdatedAt,
+      p_warehouse_id: payload.warehouseId,
+      p_transaction_type: payload.transactionType,
+      p_items: payload.items.map((item) => ({
+        commodity_id: item.commodityId,
+        entered_quantity: item.enteredQuantity,
+        entered_unit: item.enteredUnit,
+        bag_weight_kg: item.enteredUnit === 'BAG' ? item.bagWeightKg : null,
+        actual_weight: item.actualWeight ?? null,
+        actual_weight_unit: item.actualWeight ? item.actualWeightUnit ?? null : null,
+        price_per_unit: item.pricePerUnit ?? null,
+        price_unit: item.pricePerUnit ? item.priceUnit ?? null : null,
+        source_unregistered_submission_id: item.sourceUnregisteredSubmissionId ?? null,
+      })),
+      p_reference_number: payload.referenceNumber ?? null,
+      p_notes: payload.notes ?? null,
+      p_vehicle_number: payload.vehicleNumber ?? null,
+      p_sender_name: payload.senderName ?? null,
+      p_sender_city: payload.senderCity ?? null,
+      p_receiver_name: payload.receiverName ?? null,
+      p_receiver_city: payload.receiverCity ?? null,
+      p_remark: payload.remark ?? null,
     }
   );
 });

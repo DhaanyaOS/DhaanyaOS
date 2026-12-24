@@ -891,6 +891,11 @@ export interface StockTransactionSubmission extends StockTransactionMetadata {
   submitted_by: string;
   submitted_at: string;
   updated_at: string;
+  edited_by_owner?: boolean;
+  last_edited_by?: string | null;
+  last_edited_at?: string | null;
+  owner_remark?: string | null;
+  verified_at?: string | null;
   items?: StockTransactionSubmissionItem[];
 }
 
@@ -920,7 +925,14 @@ export interface StockTransactionReview {
   business_id: string;
   submission_id: string;
   warehouse_id: string;
-  event_type: 'SUBMITTED' | 'EDITED' | 'WITHDRAWN' | 'APPROVED' | 'REJECTED' | 'RESTORED';
+  event_type:
+    | 'SUBMITTED'
+    | 'EDITED'
+    | 'OWNER_EDITED'
+    | 'WITHDRAWN'
+    | 'APPROVED'
+    | 'REJECTED'
+    | 'RESTORED';
   actor_user_id: string;
   reason: string | null;
   before_snapshot: Record<string, unknown> | null;
@@ -1045,7 +1057,10 @@ export interface DirectStockTransactionResult {
 }
 
 async function readStockSubmissionResponse<T>(res: Response, fallbackMessage: string): Promise<T> {
-  const json = await res.json().catch(() => ({}));
+  const json = await res.json().catch(() => null) as {
+    data?: T;
+    error?: { message?: string; code?: string };
+  } | null;
   if (!res.ok) {
     const error = new Error(json?.error?.message || `${fallbackMessage}: HTTP ${res.status}`) as Error & {
       code?: string;
@@ -1054,6 +1069,9 @@ async function readStockSubmissionResponse<T>(res: Response, fallbackMessage: st
     error.code = json?.error?.code;
     error.status = res.status;
     throw error;
+  }
+  if (!json || !('data' in json)) {
+    throw new Error(`${fallbackMessage}: Invalid server response (HTTP ${res.status})`);
   }
   return json.data as T;
 }
@@ -1180,15 +1198,57 @@ export async function approveStockSubmission(
     priceUnit: StockPriceUnit | null;
     actualWeight?: string | null;
     actualWeightUnit?: StockActualWeightUnit | null;
-  }>
+  }>,
+  remark?: string | null
 ): Promise<StockSubmissionReviewResult> {
   const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}/approve`, {
     method: 'POST',
-    body: JSON.stringify({ priceOverrides }),
+    body: JSON.stringify({
+      priceOverrides,
+      remark: remark ?? null,
+    }),
   });
   const data = await readStockSubmissionResponse<StockSubmissionReviewResult>(
     res,
     'Failed to approve stock submission'
+  );
+  invalidateQueryTags(
+    'stock:submissions',
+    'stock:history',
+    'stock:overview',
+    'warehouses',
+    'stock:reports'
+  );
+  return data;
+}
+
+export interface OwnerEditStockSubmissionPayload {
+  expectedUpdatedAt: string;
+  warehouseId: string;
+  transactionType: 'INWARD' | 'OUTWARD';
+  referenceNumber?: string | null;
+  notes?: string | null;
+  remark?: string | null;
+  vehicleNumber?: string | null;
+  senderName?: string | null;
+  senderCity?: string | null;
+  receiverName?: string | null;
+  receiverCity?: string | null;
+  items: StockSubmissionItemInput[];
+}
+
+/** Edit an employee stock submission as OWNER/ADMIN (auto-verifies if pending; allowed before 12 AM IST of verification day). */
+export async function ownerEditStockSubmission(
+  id: string,
+  payload: OwnerEditStockSubmissionPayload
+): Promise<StockSubmissionReviewResult> {
+  const res = await fetchWithAuth(`/api/stock-submissions/${encodeURIComponent(id)}/owner-edit`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  const data = await readStockSubmissionResponse<StockSubmissionReviewResult>(
+    res,
+    'Failed to save owner edits to stock submission'
   );
   invalidateQueryTags(
     'stock:submissions',
@@ -1777,6 +1837,13 @@ export interface UnifiedStockHistoryEntry {
   customerName: string | null;
   notes: string | null;
   rejectionReason: string | null;
+  updatedAt?: string | null;
+  editedByOwner?: boolean;
+  lastEditedBy?: string | null;
+  lastEditedByName?: string | null;
+  lastEditedAt?: string | null;
+  ownerRemark?: string | null;
+  verifiedAt?: string | null;
   items: UnifiedStockHistoryItem[];
 }
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ClipboardList,
@@ -16,6 +16,13 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
 import { SuccessDialog } from '../../components/SuccessDialog';
 import { CommodityLinesDetailList } from '../stock/CommodityLinesDetailList';
+import { EditedByOwnerTag, OwnerFieldDiff, OwnerRemarkBox } from '../stock/OwnerEditBadge';
+import {
+  buildCommodityLineOwnerDiff,
+  SubmissionRemovedLinesNotice,
+  SubmissionReviewTimeline,
+} from '../stock/SubmissionAuditPanels';
+import { computeOwnerEditDiffSummary } from '../stock/ownerEditDiff';
 import { WithdrawSubmissionSummary } from './WithdrawSubmissionSummary';
 import { useAutoLoadMore } from '../../hooks/useAutoLoadMore';
 import {
@@ -38,7 +45,6 @@ import {
   StockSubmissionDetail,
   StockSubmissionReviewHistory,
   StockSubmissionStatusFilter,
-  StockTransactionReview,
   StockTransactionSubmission,
   Warehouse,
   withdrawStockTransactionSubmission,
@@ -131,6 +137,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   const portal = t.employeePortal;
   const copy = t.employeeWarehouse;
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { business, isAccessLoading, accessError, retryAccess } = useEmployeeAccess();
 
   const cachedWh = peekCachedWarehouses();
@@ -165,6 +172,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selectedId;
+  const deepLinkedIdRef = useRef<string | null>(null);
   const listContainerRef = useRef<HTMLDivElement | null>(null);
   const [detail, setDetail] = useState<StockSubmissionDetail | null>(null);
   const [reviewHistory, setReviewHistory] = useState<StockSubmissionReviewHistory | null>(null);
@@ -226,6 +234,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
         if (
           !append &&
           selectedIdRef.current &&
+          selectedIdRef.current !== deepLinkedIdRef.current &&
           !page.submissions.some((submission) => submission.id === selectedIdRef.current)
         ) {
           setSelectedId(null);
@@ -301,6 +310,18 @@ export const EmployeeSubmissionsPage: React.FC = () => {
     [copy.historyLoadError]
   );
 
+  useEffect(() => {
+    if (!business) return;
+    const requestedSubmissionId = searchParams.get('submissionId');
+    if (!requestedSubmissionId) return;
+
+    deepLinkedIdRef.current = requestedSubmissionId;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('submissionId');
+    setSearchParams(nextParams, { replace: true });
+    void loadDetail(requestedSubmissionId);
+  }, [business, loadDetail, searchParams, setSearchParams]);
+
   const handleConfirmWithdraw = async () => {
     if (!pendingWithdraw) return;
     const targetSubmission = pendingWithdraw;
@@ -322,6 +343,18 @@ export const EmployeeSubmissionsPage: React.FC = () => {
 
   const selectedSubmission =
     detail?.submission || submissions.find((s) => s.id === selectedId) || null;
+  const diffSummary = useMemo(
+    () => computeOwnerEditDiffSummary(reviewHistory?.reviews, selectedSubmission, detail?.items),
+    [detail?.items, reviewHistory?.reviews, selectedSubmission]
+  );
+  const resolveWarehouseName = useCallback(
+    (whId: string) => warehouseMap.get(whId)?.name || whId.slice(0, 8),
+    [warehouseMap]
+  );
+  const resolveCommodityName = useCallback(
+    (commId: string) => commodityMap.get(commId)?.name || commId.slice(0, 8),
+    [commodityMap]
+  );
   const hasMore = offset < total;
   const isInitialLoading = isAccessLoading;
   const combinedError = accessError || metaError;
@@ -339,6 +372,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   }, [detail?.items]);
 
   const handleCloseDetail = useCallback(() => {
+    deepLinkedIdRef.current = null;
     setSelectedId(null);
     setDetail(null);
     setReviewHistory(null);
@@ -366,6 +400,9 @@ export const EmployeeSubmissionsPage: React.FC = () => {
           >
             {copy.statusLabels[selectedSubmission.status]}
           </span>
+          {(selectedSubmission.edited_by_owner || diffSummary?.hasOwnerEdits) && (
+            <EditedByOwnerTag label={t.stockApprovals.editedByOwnerTag} />
+          )}
           <span className="text-xs font-bold text-[#334155] dark:text-[#D1D5DB]">
             {selectedSubmission.transaction_type === 'INWARD'
               ? copy.inwardOption
@@ -376,6 +413,25 @@ export const EmployeeSubmissionsPage: React.FC = () => {
           </span>
         </div>
 
+        {diffSummary?.fields.transactionType.changed && (
+          <OwnerFieldDiff
+            editedLabel={t.stockApprovals.editedByOwnerTag}
+            originalLabel={t.stockApprovals.originalLabel}
+            modifiedLabel={t.stockApprovals.modifiedLabel}
+            before={
+              diffSummary.fields.transactionType.before === 'INWARD'
+                ? copy.inwardOption
+                : copy.outwardOption
+            }
+            after={
+              diffSummary.fields.transactionType.after === 'INWARD'
+                ? copy.inwardOption
+                : copy.outwardOption
+            }
+            notProvidedLabel={t.stockApprovals.notProvided}
+          />
+        )}
+
         <dl className="grid grid-cols-1 gap-x-3 gap-y-2 text-xs sm:grid-cols-2">
           <div>
             <dt className="text-[#64748B] dark:text-[#9CA3AF]">
@@ -384,6 +440,24 @@ export const EmployeeSubmissionsPage: React.FC = () => {
             <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {warehouseMap.get(selectedSubmission.warehouse_id)?.name ||
                 selectedSubmission.warehouse_id}
+              {diffSummary?.fields.warehouse.changed && (
+                <OwnerFieldDiff
+                  editedLabel={t.stockApprovals.editedByOwnerTag}
+                  originalLabel={t.stockApprovals.originalLabel}
+                  modifiedLabel={t.stockApprovals.modifiedLabel}
+                  before={
+                    diffSummary.fields.warehouse.before
+                      ? resolveWarehouseName(diffSummary.fields.warehouse.before)
+                      : null
+                  }
+                  after={
+                    diffSummary.fields.warehouse.after
+                      ? resolveWarehouseName(diffSummary.fields.warehouse.after)
+                      : null
+                  }
+                  notProvidedLabel={t.stockApprovals.notProvided}
+                />
+              )}
             </dd>
           </div>
           <div>
@@ -392,21 +466,103 @@ export const EmployeeSubmissionsPage: React.FC = () => {
             </dt>
             <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {selectedSubmission.reference_number || t.stockApprovals.notProvided}
+              {diffSummary?.fields.referenceNumber.changed && (
+                <OwnerFieldDiff
+                  editedLabel={t.stockApprovals.editedByOwnerTag}
+                  originalLabel={t.stockApprovals.originalLabel}
+                  modifiedLabel={t.stockApprovals.modifiedLabel}
+                  before={diffSummary.fields.referenceNumber.before}
+                  after={diffSummary.fields.referenceNumber.after}
+                  notProvidedLabel={t.stockApprovals.notProvided}
+                />
+              )}
             </dd>
           </div>
           <div>
             <dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.vehicleNumber}</dt>
-            <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.vehicle_number || t.stockApprovals.notProvided}</dd>
+            <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
+              {selectedSubmission.vehicle_number || t.stockApprovals.notProvided}
+              {diffSummary?.fields.vehicleNumber.changed && (
+                <OwnerFieldDiff
+                  editedLabel={t.stockApprovals.editedByOwnerTag}
+                  originalLabel={t.stockApprovals.originalLabel}
+                  modifiedLabel={t.stockApprovals.modifiedLabel}
+                  before={diffSummary.fields.vehicleNumber.before}
+                  after={diffSummary.fields.vehicleNumber.after}
+                  notProvidedLabel={t.stockApprovals.notProvided}
+                />
+              )}
+            </dd>
           </div>
           {selectedSubmission.transaction_type === 'INWARD' ? (
             <>
-              <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.supplierName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.sender_name || t.stockApprovals.notProvided}</dd></div>
-              <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.supplierCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.sender_city || t.stockApprovals.notProvided}</dd></div>
+              <div>
+                <dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.supplierName}</dt>
+                <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
+                  {selectedSubmission.sender_name || t.stockApprovals.notProvided}
+                  {diffSummary?.fields.senderName.changed && (
+                    <OwnerFieldDiff
+                      editedLabel={t.stockApprovals.editedByOwnerTag}
+                      originalLabel={t.stockApprovals.originalLabel}
+                      modifiedLabel={t.stockApprovals.modifiedLabel}
+                      before={diffSummary.fields.senderName.before}
+                      after={diffSummary.fields.senderName.after}
+                      notProvidedLabel={t.stockApprovals.notProvided}
+                    />
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.supplierCity}</dt>
+                <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
+                  {selectedSubmission.sender_city || t.stockApprovals.notProvided}
+                  {diffSummary?.fields.senderCity.changed && (
+                    <OwnerFieldDiff
+                      editedLabel={t.stockApprovals.editedByOwnerTag}
+                      originalLabel={t.stockApprovals.originalLabel}
+                      modifiedLabel={t.stockApprovals.modifiedLabel}
+                      before={diffSummary.fields.senderCity.before}
+                      after={diffSummary.fields.senderCity.after}
+                      notProvidedLabel={t.stockApprovals.notProvided}
+                    />
+                  )}
+                </dd>
+              </div>
             </>
           ) : (
             <>
-              <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.customerName}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.receiver_name || t.stockApprovals.notProvided}</dd></div>
-              <div><dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.customerCity}</dt><dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">{selectedSubmission.receiver_city || t.stockApprovals.notProvided}</dd></div>
+              <div>
+                <dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.customerName}</dt>
+                <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
+                  {selectedSubmission.receiver_name || t.stockApprovals.notProvided}
+                  {diffSummary?.fields.receiverName.changed && (
+                    <OwnerFieldDiff
+                      editedLabel={t.stockApprovals.editedByOwnerTag}
+                      originalLabel={t.stockApprovals.originalLabel}
+                      modifiedLabel={t.stockApprovals.modifiedLabel}
+                      before={diffSummary.fields.receiverName.before}
+                      after={diffSummary.fields.receiverName.after}
+                      notProvidedLabel={t.stockApprovals.notProvided}
+                    />
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.stockApprovals.customerCity}</dt>
+                <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
+                  {selectedSubmission.receiver_city || t.stockApprovals.notProvided}
+                  {diffSummary?.fields.receiverCity.changed && (
+                    <OwnerFieldDiff
+                      editedLabel={t.stockApprovals.editedByOwnerTag}
+                      originalLabel={t.stockApprovals.originalLabel}
+                      modifiedLabel={t.stockApprovals.modifiedLabel}
+                      before={diffSummary.fields.receiverCity.before}
+                      after={diffSummary.fields.receiverCity.after}
+                      notProvidedLabel={t.stockApprovals.notProvided}
+                    />
+                  )}
+                </dd>
+              </div>
             </>
           )}
           <div>
@@ -427,10 +583,30 @@ export const EmployeeSubmissionsPage: React.FC = () => {
           </div>
         </dl>
 
-        {selectedSubmission.notes && (
-          <p className="whitespace-pre-wrap rounded-lg bg-[#F7F8F7] dark:bg-[#13161B] p-2.5 text-xs text-[#475569] dark:text-[#D1D5DB]">
-            <strong>{t.stockApprovals.notes}: </strong>{selectedSubmission.notes}
-          </p>
+        {(selectedSubmission.notes || diffSummary?.fields.notes.changed) && (
+          <div className="space-y-1">
+            <p className="whitespace-pre-wrap rounded-lg bg-[#F7F8F7] dark:bg-[#13161B] p-2.5 text-xs text-[#475569] dark:text-[#D1D5DB]">
+              <strong>{t.stockApprovals.notes}: </strong>{selectedSubmission.notes || t.stockApprovals.notProvided}
+            </p>
+            {diffSummary?.fields.notes.changed && (
+              <OwnerFieldDiff
+                editedLabel={t.stockApprovals.editedByOwnerTag}
+                originalLabel={t.stockApprovals.originalLabel}
+                modifiedLabel={t.stockApprovals.modifiedLabel}
+                before={diffSummary.fields.notes.before}
+                after={diffSummary.fields.notes.after}
+                notProvidedLabel={t.stockApprovals.notProvided}
+              />
+            )}
+          </div>
+        )}
+
+        {(selectedSubmission.owner_remark || diffSummary?.latestRemark) && (
+          <OwnerRemarkBox
+            title={t.stockApprovals.ownerRemarkLabel}
+            remark={(selectedSubmission.owner_remark || diffSummary?.latestRemark)!}
+            editedAt={selectedSubmission.last_edited_at || diffSummary?.lastEditedAt}
+          />
         )}
 
         {selectedSubmission.status === 'REJECTED' &&
@@ -448,13 +624,11 @@ export const EmployeeSubmissionsPage: React.FC = () => {
           {t.stockApprovals.commodityLines}
         </h3>
         <CommodityLinesDetailList
-          items={detail.items.map((item) => {
+          items={detail.items.map((item, idx) => {
             const weights = resolveItemWeights(item);
             return {
               id: item.id,
-              commodityName:
-                commodityMap.get(item.commodity_id)?.name ||
-                item.commodity_id.slice(0, 8),
+              commodityName: resolveCommodityName(item.commodity_id),
               enteredQuantity: Number(item.entered_quantity),
               enteredUnit: item.entered_unit,
               bagWeightKg: item.bag_weight_kg,
@@ -465,6 +639,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
               effectiveWeightKg: weights.effectiveWeightKg,
               pricePerUnit: item.price_per_unit,
               priceUnit: item.price_unit,
+              ownerDiff: buildCommodityLineOwnerDiff(diffSummary, idx, resolveCommodityName),
             };
           })}
           labels={{
@@ -477,8 +652,19 @@ export const EmployeeSubmissionsPage: React.FC = () => {
             totalPrice: t.stockApprovals.totalPrice,
             notProvided: t.stockApprovals.notProvided,
             estimatedFallbackBadge: t.stockApprovals.estimatedFallbackBadge,
+            editedByOwnerTag: t.stockApprovals.editedByOwnerTag,
+            addedByOwnerTag: t.stockApprovals.addedByOwnerTag,
+            originalLabel: t.stockApprovals.originalLabel,
+            modifiedLabel: t.stockApprovals.modifiedLabel,
           }}
         />
+        {diffSummary && diffSummary.removedLines.length > 0 && (
+          <SubmissionRemovedLinesNotice
+            removedLines={diffSummary.removedLines}
+            resolveCommodityName={resolveCommodityName}
+            removedLabel={t.stockApprovals.removedByOwnerLines}
+          />
+        )}
       </div>
 
       {/* Actions for Pending Submissions */}
@@ -526,28 +712,29 @@ export const EmployeeSubmissionsPage: React.FC = () => {
             {portal.noReviewEvents}
           </p>
         ) : (
-          <ol className="space-y-2">
-            {reviewHistory.reviews.map((review: StockTransactionReview) => (
-              <li
-                key={review.id}
-                className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#258DB1]/40 pl-3 text-xs"
-              >
-                <span className="font-semibold text-[#334155] dark:text-[#D1D5DB]">
-                  {t.stockApprovals.reviewEventLabels[review.event_type]}
-                </span>
-                <time className="text-[#64748B] dark:text-[#9CA3AF]">
-                  {new Date(review.created_at).toLocaleString()}
-                </time>
-                {getApprovedActualWeightChanges(review).map((change) => (
-                  <p key={`${review.id}-wt-${change.commodityId}`} className="w-full text-[#475569] dark:text-[#D1D5DB]">
-                    {t.stockApprovals.actualWeightChanges}:{' '}
-                    {commodityMap.get(change.commodityId)?.name || change.commodityId.slice(0, 8)} —{' '}
-                    {change.before || t.stockApprovals.notProvided} → {change.after || t.stockApprovals.notProvided}
-                  </p>
-                ))}
-              </li>
-            ))}
-          </ol>
+          <SubmissionReviewTimeline
+            reviews={reviewHistory.reviews}
+            eventLabels={t.stockApprovals.reviewEventLabels}
+            resolveWarehouseName={resolveWarehouseName}
+            resolveCommodityName={resolveCommodityName}
+            priceChangesLabel={t.stockApprovals.priceChanges}
+            actualWeightChangesLabel={t.stockApprovals.actualWeightChanges}
+            remarkLabel={t.stockApprovals.ownerRemarkLabel}
+            notProvidedLabel={t.stockApprovals.notProvided}
+            fieldLabels={{
+              warehouse: portal.warehouseLabel,
+              movementType: copy.transactionTypeLabel,
+              referenceNumber: t.stockApprovals.referenceNumber,
+              vehicleNumber: t.stockApprovals.vehicleNumber,
+              supplierName: t.stockApprovals.supplierName,
+              supplierCity: t.stockApprovals.supplierCity,
+              customerName: t.stockApprovals.customerName,
+              customerCity: t.stockApprovals.customerCity,
+              notes: t.stockApprovals.notes,
+              commodityLine: t.stockApprovals.commodityLines,
+            }}
+            getApprovedActualWeightChanges={getApprovedActualWeightChanges}
+          />
         )}
       </div>
     </div>
@@ -740,6 +927,9 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                                   >
                                     {copy.statusLabels[submission.status]}
                                   </span>
+                                  {submission.edited_by_owner && (
+                                    <EditedByOwnerTag label={t.stockApprovals.editedByOwnerTag} compact />
+                                  )}
                                   <span className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2]">
                                     {submission.transaction_type === 'INWARD'
                                       ? copy.inwardOption

@@ -138,6 +138,13 @@ interface UnifiedStockHistoryEntryDto {
   customerName: string | null;
   notes: string | null;
   rejectionReason: string | null;
+  updatedAt: string | null;
+  editedByOwner: boolean;
+  lastEditedBy: string | null;
+  lastEditedByName: string | null;
+  lastEditedAt: string | null;
+  ownerRemark: string | null;
+  verifiedAt: string | null;
   items: StockHistoryItemDto[];
 }
 
@@ -205,6 +212,12 @@ interface StockSubmissionRow {
   receiver_city: string | null;
   submitted_by: string;
   submitted_at: string;
+  updated_at: string;
+  edited_by_owner: boolean | null;
+  last_edited_by: string | null;
+  last_edited_at: string | null;
+  owner_remark: string | null;
+  verified_at: string | null;
 }
 
 interface StockSubmissionItemRow {
@@ -380,7 +393,7 @@ async function loadUnifiedStockHistory(
   entries: UnifiedStockHistoryEntryDto[];
   actors: StockHistoryActorOption[];
 }> {
-  const [warehousesResult, commoditiesResult, transactions, submissions, ledgerEntries, submissionItems] =
+  const [warehousesResult, commoditiesResult, transactions, submissions, ledgerEntries, submissionItems, editRevisionsResult] =
     await Promise.all([
       userClient
         .from('warehouses')
@@ -410,7 +423,7 @@ async function loadUnifiedStockHistory(
         let q = userClient
           .from('stock_transaction_submissions')
           .select(
-            'id, warehouse_id, transaction_type, status, transaction_date, reference_number, notes, rejection_reason, approved_transaction_id, vehicle_number, sender_name, sender_city, receiver_name, receiver_city, submitted_by, submitted_at'
+            'id, warehouse_id, transaction_type, status, transaction_date, reference_number, notes, rejection_reason, approved_transaction_id, vehicle_number, sender_name, sender_city, receiver_name, receiver_city, submitted_by, submitted_at, updated_at, edited_by_owner, last_edited_by, last_edited_at, owner_remark, verified_at'
           )
           .eq('business_id', businessId)
           .order('transaction_date', { ascending: false })
@@ -445,6 +458,10 @@ async function loadUnifiedStockHistory(
         if (filters.warehouseId) q = q.eq('warehouse_id', filters.warehouseId);
         return q;
       }),
+      userClient
+        .from('stock_submission_edit_revisions')
+        .select('superseded_transaction_id, reversal_transaction_id')
+        .eq('business_id', businessId),
     ]);
 
   const metaError = warehousesResult.error || commoditiesResult.error;
@@ -569,6 +586,9 @@ async function loadUnifiedStockHistory(
   const actorIds = Array.from(
     new Set([
       ...submissions.map((sub) => sub.submitted_by),
+      ...submissions
+        .map((sub) => sub.last_edited_by)
+        .filter((id): id is string => Boolean(id)),
       ...transactions.map((tx) => tx.created_by),
     ])
   );
@@ -578,6 +598,17 @@ async function loadUnifiedStockHistory(
     actorIds,
     callerIdentity
   );
+
+  const supersededTxIds = new Set<string>();
+  if (!editRevisionsResult.error && editRevisionsResult.data) {
+    for (const rev of editRevisionsResult.data as Array<{
+      superseded_transaction_id: string;
+      reversal_transaction_id: string;
+    }>) {
+      if (rev.superseded_transaction_id) supersededTxIds.add(rev.superseded_transaction_id);
+      if (rev.reversal_transaction_id) supersededTxIds.add(rev.reversal_transaction_id);
+    }
+  }
 
   const approvedTxIds = new Set<string>();
   const unified: UnifiedStockHistoryEntryDto[] = [];
@@ -631,12 +662,21 @@ async function loadUnifiedStockHistory(
       customerName: sub.transaction_type === 'OUTWARD' ? receiverName : null,
       notes: sub.notes,
       rejectionReason: sub.rejection_reason,
+      updatedAt: sub.updated_at || null,
+      editedByOwner: Boolean(sub.edited_by_owner),
+      lastEditedBy: sub.last_edited_by || null,
+      lastEditedByName: sub.last_edited_by
+        ? actorsById.get(sub.last_edited_by)?.actorName || 'Owner'
+        : null,
+      lastEditedAt: sub.last_edited_at || null,
+      ownerRemark: sub.owner_remark || null,
+      verifiedAt: sub.verified_at || approvedTx?.created_at || null,
       items: rawItems,
     });
   }
 
   for (const tx of transactions) {
-    if (approvedTxIds.has(tx.id)) continue;
+    if (approvedTxIds.has(tx.id) || supersededTxIds.has(tx.id)) continue;
 
     const wh = warehouseMap.get(tx.warehouse_id);
     const actorInfo = actorsById.get(tx.created_by);
@@ -683,6 +723,13 @@ async function loadUnifiedStockHistory(
       customerName,
       notes: tx.notes,
       rejectionReason: null,
+      updatedAt: null,
+      editedByOwner: false,
+      lastEditedBy: null,
+      lastEditedByName: null,
+      lastEditedAt: null,
+      ownerRemark: null,
+      verifiedAt: null,
       items: ledgerEntriesByTx.get(tx.id) || [],
     });
   }

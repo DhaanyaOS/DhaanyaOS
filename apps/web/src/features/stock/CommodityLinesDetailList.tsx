@@ -1,6 +1,17 @@
 import React from 'react';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
+import { EditedByOwnerTag } from './OwnerEditBadge';
 import { computeStockLineTotalPrice } from './stock-entry-totals';
+
+export interface CommodityLineOwnerDiff {
+  addedByOwner?: boolean;
+  editedByOwner?: boolean;
+  beforeCommodityName?: string | null;
+  beforeQuantity?: string | null;
+  beforeUnit?: string | null;
+  beforeActualWeight?: string | null;
+  beforePrice?: string | null;
+}
 
 export interface CommodityLineDetailCardData {
   id: string;
@@ -17,6 +28,7 @@ export interface CommodityLineDetailCardData {
   pricePerUnit?: number | string | null;
   priceUnit?: string | null;
   lineTotalPrice?: number | null;
+  ownerDiff?: CommodityLineOwnerDiff | null;
 }
 
 export interface CommodityLineDetailLabels {
@@ -29,6 +41,10 @@ export interface CommodityLineDetailLabels {
   totalPrice: string;
   notProvided: string;
   estimatedFallbackBadge: string;
+  editedByOwnerTag?: string;
+  addedByOwnerTag?: string;
+  originalLabel?: string;
+  modifiedLabel?: string;
 }
 
 interface CommodityLineDetailCardProps {
@@ -68,13 +84,40 @@ export const CommodityLineDetailCard: React.FC<CommodityLineDetailCardProps> = (
           priceUnit: item.priceUnit,
         });
 
+  const ownerDiff = item.ownerDiff || null;
+  const originalLabel = labels.originalLabel || 'Original';
+
+  const renderInlineBefore = (beforeValue: string | null | undefined) => {
+    if (beforeValue === undefined) return null;
+    return (
+      <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-[#9A6700] dark:text-[#F4C452]">
+        <span className="font-semibold">{originalLabel}:</span>
+        <span className="line-through opacity-85">{beforeValue || labels.notProvided}</span>
+      </div>
+    );
+  };
+
   return (
     <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7]/70 p-3.5 dark:border-[#2A2F38] dark:bg-[#13161B]">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#E5E9EF] pb-2.5 dark:border-[#2A2F38]">
-        <div className="min-w-0">
-          <div className="break-words text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
-            {item.commodityName}
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="break-words text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
+              {item.commodityName}
+            </span>
+            {ownerDiff?.addedByOwner ? (
+              <EditedByOwnerTag
+                label={labels.addedByOwnerTag || labels.editedByOwnerTag || 'Edited by Owner'}
+                compact
+              />
+            ) : ownerDiff?.editedByOwner ? (
+              <EditedByOwnerTag
+                label={labels.editedByOwnerTag || 'Edited by Owner'}
+                compact
+              />
+            ) : null}
           </div>
+          {ownerDiff?.beforeCommodityName && renderInlineBefore(ownerDiff.beforeCommodityName)}
         </div>
 
         <div className="shrink-0 text-right">
@@ -97,6 +140,7 @@ export const CommodityLineDetailCard: React.FC<CommodityLineDetailCardProps> = (
           <dt className="text-[#64748B] dark:text-[#9CA3AF]">{labels.quantity}</dt>
           <dd className="mt-0.5 font-semibold tabular-nums text-[#202B36] dark:text-[#ECEEF2]">
             {item.enteredQuantity}
+            {ownerDiff?.beforeQuantity !== undefined && renderInlineBefore(ownerDiff.beforeQuantity)}
           </dd>
         </div>
 
@@ -104,6 +148,7 @@ export const CommodityLineDetailCard: React.FC<CommodityLineDetailCardProps> = (
           <dt className="text-[#64748B] dark:text-[#9CA3AF]">{labels.unit}</dt>
           <dd className="mt-0.5 break-words font-semibold text-[#202B36] dark:text-[#ECEEF2]">
             {formatUnitDisplay(item.enteredUnit, item.bagWeightKg)}
+            {ownerDiff?.beforeUnit !== undefined && renderInlineBefore(ownerDiff.beforeUnit)}
           </dd>
         </div>
 
@@ -135,6 +180,8 @@ export const CommodityLineDetailCard: React.FC<CommodityLineDetailCardProps> = (
                   {labels.notProvided}
                 </span>
               ))}
+            {ownerDiff?.beforeActualWeight !== undefined &&
+              renderInlineBefore(ownerDiff.beforeActualWeight)}
           </dd>
         </div>
 
@@ -151,6 +198,7 @@ export const CommodityLineDetailCard: React.FC<CommodityLineDetailCardProps> = (
                   {labels.notProvided}
                 </span>
               ))}
+            {ownerDiff?.beforePrice !== undefined && renderInlineBefore(ownerDiff.beforePrice)}
           </dd>
         </div>
 

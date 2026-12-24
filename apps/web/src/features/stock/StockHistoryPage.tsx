@@ -4,10 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import {
   ChevronLeft,
   ChevronRight,
+  Clock,
   FileSpreadsheet,
   FileText,
   History,
   Loader2,
+  Lock,
+  Pencil,
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
@@ -36,6 +39,7 @@ import {
   exportUnifiedStockHistory,
   getCommodities,
   getCurrentBusiness,
+  getStockSubmission,
   getStockSubmissionReviews,
   getUnifiedStockHistory,
   getWarehouses,
@@ -44,6 +48,7 @@ import {
   peekCachedUnifiedStockHistory,
   peekCachedWarehouses,
   restoreStockSubmission,
+  StockSubmissionDetail,
   StockSubmissionReviewHistory,
   StockTransactionReview,
   UnifiedStockActorRole,
@@ -54,6 +59,14 @@ import {
   UnifiedStockHistoryType,
   Warehouse,
 } from '../../lib/api';
+import { EditedByOwnerTag, OwnerFieldDiff, OwnerRemarkBox } from './OwnerEditBadge';
+import { OwnerEditSubmissionModal } from './OwnerEditSubmissionModal';
+import {
+  buildCommodityLineOwnerDiff,
+  SubmissionRemovedLinesNotice,
+  SubmissionReviewTimeline,
+} from './SubmissionAuditPanels';
+import { computeOwnerEditDiffSummary, getOwnerEditEligibility } from './ownerEditDiff';
 
 const PAGE_SIZE = 10;
 
@@ -178,6 +191,8 @@ export const StockHistoryPage: React.FC = () => {
   const [reviewsError, setReviewsError] = useState<string | null>(null);
 
   const [restoring, setRestoring] = useState(false);
+  const [loadingEditTarget, setLoadingEditTarget] = useState(false);
+  const [editTargetDetail, setEditTargetDetail] = useState<StockSubmissionDetail | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
@@ -340,7 +355,24 @@ export const StockHistoryPage: React.FC = () => {
     setReviewHistory(null);
     setReviewsError(null);
     setActionError(null);
+    setEditTargetDetail(null);
   }, []);
+
+  const handleOpenOwnerEdit = async () => {
+    if (!selectedEntry?.submissionId) return;
+    setLoadingEditTarget(true);
+    setActionError(null);
+    try {
+      const submissionDetail = await getStockSubmission(selectedEntry.submissionId);
+      setEditTargetDetail(submissionDetail);
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : approvalsCopy.detailLoadError
+      );
+    } finally {
+      setLoadingEditTarget(false);
+    }
+  };
 
   const handleRestoreRejected = async () => {
     if (!selectedEntry?.submissionId) return;
@@ -652,6 +684,29 @@ export const StockHistoryPage: React.FC = () => {
   const startItem = total === 0 ? 0 : offset + 1;
   const endItem = Math.min(offset + entries.length, total);
 
+  const editEligibility = useMemo(() => {
+    if (!selectedEntry || selectedEntry.entrySource !== 'SUBMISSION') return null;
+    return getOwnerEditEligibility(
+      selectedEntry.status,
+      selectedEntry.verifiedAt,
+      selectedEntry.createdAt
+    );
+  }, [selectedEntry]);
+
+  const diffSummary = useMemo(() => {
+    if (!selectedEntry || selectedEntry.entrySource !== 'SUBMISSION') return null;
+    return computeOwnerEditDiffSummary(reviewHistory?.reviews);
+  }, [reviewHistory?.reviews, selectedEntry]);
+
+  const resolveWarehouseName = useCallback(
+    (whId: string) => warehouses.find((wh) => wh.id === whId)?.name || whId.slice(0, 8),
+    [warehouses]
+  );
+  const resolveCommodityName = useCallback(
+    (commId: string) => commodities.find((c) => c.id === commId)?.name || commId.slice(0, 8),
+    [commodities]
+  );
+
   const detailContent = !selectedEntry ? (
     <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.selectEntry}</p>
   ) : (
@@ -663,6 +718,9 @@ export const StockHistoryPage: React.FC = () => {
           >
             {copy.statusLabels[selectedEntry.status]}
           </span>
+          {(selectedEntry.editedByOwner || diffSummary?.hasOwnerEdits) && (
+            <EditedByOwnerTag label={approvalsCopy.editedByOwnerTag} />
+          )}
           <span className="text-xs font-bold text-[#334155] dark:text-[#D1D5DB]">
             {transactionTypeLabel(selectedEntry)}
           </span>
@@ -675,6 +733,25 @@ export const StockHistoryPage: React.FC = () => {
             {selectedEntry.transactionDate}
           </span>
         </div>
+
+        {diffSummary?.fields.transactionType.changed && (
+          <OwnerFieldDiff
+            editedLabel={approvalsCopy.editedByOwnerTag}
+            originalLabel={approvalsCopy.originalLabel}
+            modifiedLabel={approvalsCopy.modifiedLabel}
+            before={
+              diffSummary.fields.transactionType.before === 'INWARD'
+                ? approvalsCopy.inward
+                : approvalsCopy.outward
+            }
+            after={
+              diffSummary.fields.transactionType.after === 'INWARD'
+                ? approvalsCopy.inward
+                : approvalsCopy.outward
+            }
+            notProvidedLabel={approvalsCopy.notProvided}
+          />
+        )}
 
         <dl className="grid grid-cols-1 gap-x-3 gap-y-2 text-xs sm:grid-cols-2">
           <div>
@@ -703,18 +780,56 @@ export const StockHistoryPage: React.FC = () => {
             <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {selectedEntry.warehouseName}
               {selectedEntry.warehouseCode ? ` (${selectedEntry.warehouseCode})` : ''}
+              {diffSummary?.fields.warehouse.changed && (
+                <OwnerFieldDiff
+                  editedLabel={approvalsCopy.editedByOwnerTag}
+                  originalLabel={approvalsCopy.originalLabel}
+                  modifiedLabel={approvalsCopy.modifiedLabel}
+                  before={
+                    diffSummary.fields.warehouse.before
+                      ? resolveWarehouseName(diffSummary.fields.warehouse.before)
+                      : null
+                  }
+                  after={
+                    diffSummary.fields.warehouse.after
+                      ? resolveWarehouseName(diffSummary.fields.warehouse.after)
+                      : null
+                  }
+                  notProvidedLabel={approvalsCopy.notProvided}
+                />
+              )}
             </dd>
           </div>
           <div>
             <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.referenceNumber}</dt>
             <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {selectedEntry.referenceNumber || approvalsCopy.notProvided}
+              {diffSummary?.fields.referenceNumber.changed && (
+                <OwnerFieldDiff
+                  editedLabel={approvalsCopy.editedByOwnerTag}
+                  originalLabel={approvalsCopy.originalLabel}
+                  modifiedLabel={approvalsCopy.modifiedLabel}
+                  before={diffSummary.fields.referenceNumber.before}
+                  after={diffSummary.fields.referenceNumber.after}
+                  notProvidedLabel={approvalsCopy.notProvided}
+                />
+              )}
             </dd>
           </div>
           <div>
             <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.vehicleNumber}</dt>
             <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
               {selectedEntry.vehicleNumber || approvalsCopy.notProvided}
+              {diffSummary?.fields.vehicleNumber.changed && (
+                <OwnerFieldDiff
+                  editedLabel={approvalsCopy.editedByOwnerTag}
+                  originalLabel={approvalsCopy.originalLabel}
+                  modifiedLabel={approvalsCopy.modifiedLabel}
+                  before={diffSummary.fields.vehicleNumber.before}
+                  after={diffSummary.fields.vehicleNumber.after}
+                  notProvidedLabel={approvalsCopy.notProvided}
+                />
+              )}
             </dd>
           </div>
           {selectedEntry.transactionType === 'INWARD' || selectedEntry.supplierName ? (
@@ -723,12 +838,32 @@ export const StockHistoryPage: React.FC = () => {
                 <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.supplierName}</dt>
                 <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                   {selectedEntry.supplierName || selectedEntry.senderName || approvalsCopy.notProvided}
+                  {diffSummary?.fields.senderName.changed && (
+                    <OwnerFieldDiff
+                      editedLabel={approvalsCopy.editedByOwnerTag}
+                      originalLabel={approvalsCopy.originalLabel}
+                      modifiedLabel={approvalsCopy.modifiedLabel}
+                      before={diffSummary.fields.senderName.before}
+                      after={diffSummary.fields.senderName.after}
+                      notProvidedLabel={approvalsCopy.notProvided}
+                    />
+                  )}
                 </dd>
               </div>
               <div>
                 <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.supplierCity}</dt>
                 <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                   {selectedEntry.senderCity || approvalsCopy.notProvided}
+                  {diffSummary?.fields.senderCity.changed && (
+                    <OwnerFieldDiff
+                      editedLabel={approvalsCopy.editedByOwnerTag}
+                      originalLabel={approvalsCopy.originalLabel}
+                      modifiedLabel={approvalsCopy.modifiedLabel}
+                      before={diffSummary.fields.senderCity.before}
+                      after={diffSummary.fields.senderCity.after}
+                      notProvidedLabel={approvalsCopy.notProvided}
+                    />
+                  )}
                 </dd>
               </div>
             </>
@@ -739,12 +874,32 @@ export const StockHistoryPage: React.FC = () => {
                 <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.customerName}</dt>
                 <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                   {selectedEntry.customerName || selectedEntry.receiverName || approvalsCopy.notProvided}
+                  {diffSummary?.fields.receiverName.changed && (
+                    <OwnerFieldDiff
+                      editedLabel={approvalsCopy.editedByOwnerTag}
+                      originalLabel={approvalsCopy.originalLabel}
+                      modifiedLabel={approvalsCopy.modifiedLabel}
+                      before={diffSummary.fields.receiverName.before}
+                      after={diffSummary.fields.receiverName.after}
+                      notProvidedLabel={approvalsCopy.notProvided}
+                    />
+                  )}
                 </dd>
               </div>
               <div>
                 <dt className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.customerCity}</dt>
                 <dd className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                   {selectedEntry.receiverCity || approvalsCopy.notProvided}
+                  {diffSummary?.fields.receiverCity.changed && (
+                    <OwnerFieldDiff
+                      editedLabel={approvalsCopy.editedByOwnerTag}
+                      originalLabel={approvalsCopy.originalLabel}
+                      modifiedLabel={approvalsCopy.modifiedLabel}
+                      before={diffSummary.fields.receiverCity.before}
+                      after={diffSummary.fields.receiverCity.after}
+                      notProvidedLabel={approvalsCopy.notProvided}
+                    />
+                  )}
                 </dd>
               </div>
             </>
@@ -757,10 +912,30 @@ export const StockHistoryPage: React.FC = () => {
           </div>
         </dl>
 
-        {selectedEntry.notes && (
-          <p className="whitespace-pre-wrap text-xs text-[#475569] dark:text-[#D1D5DB]">
-            <strong>{approvalsCopy.notes}:</strong> {selectedEntry.notes}
-          </p>
+        {(selectedEntry.notes || diffSummary?.fields.notes.changed) && (
+          <div className="space-y-1">
+            <p className="whitespace-pre-wrap text-xs text-[#475569] dark:text-[#D1D5DB]">
+              <strong>{approvalsCopy.notes}:</strong> {selectedEntry.notes || approvalsCopy.notProvided}
+            </p>
+            {diffSummary?.fields.notes.changed && (
+              <OwnerFieldDiff
+                editedLabel={approvalsCopy.editedByOwnerTag}
+                originalLabel={approvalsCopy.originalLabel}
+                modifiedLabel={approvalsCopy.modifiedLabel}
+                before={diffSummary.fields.notes.before}
+                after={diffSummary.fields.notes.after}
+                notProvidedLabel={approvalsCopy.notProvided}
+              />
+            )}
+          </div>
+        )}
+        {(selectedEntry.ownerRemark || diffSummary?.latestRemark) && (
+          <OwnerRemarkBox
+            title={approvalsCopy.ownerRemarkLabel}
+            remark={(selectedEntry.ownerRemark || diffSummary?.latestRemark)!}
+            editedAt={selectedEntry.lastEditedAt || diffSummary?.lastEditedAt}
+            editedByName={selectedEntry.lastEditedByName}
+          />
         )}
         {selectedEntry.rejectionReason && (
           <p className="rounded-md bg-red-50 p-2 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-200">
@@ -774,7 +949,7 @@ export const StockHistoryPage: React.FC = () => {
           {approvalsCopy.commodityLines}
         </h3>
         <CommodityLinesDetailList
-          items={selectedEntry.items.map((item) => {
+          items={selectedEntry.items.map((item, idx) => {
             const weights = resolveItemWeights(item);
             return {
               id: item.id,
@@ -789,6 +964,7 @@ export const StockHistoryPage: React.FC = () => {
               effectiveWeightKg: weights.effectiveWeightKg,
               pricePerUnit: item.pricePerUnit,
               priceUnit: item.priceUnit,
+              ownerDiff: buildCommodityLineOwnerDiff(diffSummary, idx, resolveCommodityName),
             };
           })}
           labels={{
@@ -801,32 +977,84 @@ export const StockHistoryPage: React.FC = () => {
             totalPrice: approvalsCopy.totalPrice,
             notProvided: approvalsCopy.notProvided,
             estimatedFallbackBadge: approvalsCopy.estimatedFallbackBadge,
+            editedByOwnerTag: approvalsCopy.editedByOwnerTag,
+            addedByOwnerTag: approvalsCopy.addedByOwnerTag,
+            originalLabel: approvalsCopy.originalLabel,
+            modifiedLabel: approvalsCopy.modifiedLabel,
           }}
         />
+        {diffSummary && diffSummary.removedLines.length > 0 && (
+          <SubmissionRemovedLinesNotice
+            removedLines={diffSummary.removedLines}
+            resolveCommodityName={resolveCommodityName}
+            removedLabel={approvalsCopy.removedByOwnerLines}
+          />
+        )}
       </div>
 
-      {selectedEntry.entrySource === 'SUBMISSION' && selectedEntry.status === 'REJECTED' && (
-        <div className="space-y-2 p-4">
-          {actionError && (
-            <p role="alert" className="text-xs text-red-700 dark:text-red-300">
-              {actionError}
-            </p>
-          )}
-          <button
-            type="button"
-            disabled={restoring}
-            onClick={() => void handleRestoreRejected()}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#2A2F38] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229]"
-          >
-            {restoring ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <RotateCcw className="h-3.5 w-3.5" />
+      {selectedEntry.entrySource === 'SUBMISSION' &&
+        (editEligibility?.editable ||
+          editEligibility?.reason === 'AFTER_CUTOFF' ||
+          selectedEntry.status === 'REJECTED') && (
+          <div className="space-y-2 p-4">
+            {actionError && (
+              <p role="alert" className="text-xs text-red-700 dark:text-red-300">
+                {actionError}
+              </p>
             )}
-            {approvalsCopy.restore}
-          </button>
-        </div>
-      )}
+            <div className="flex flex-wrap items-center gap-2">
+              {editEligibility?.editable && (
+                <button
+                  type="button"
+                  disabled={loadingEditTarget || restoring}
+                  onClick={() => void handleOpenOwnerEdit()}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#15548A]/40 bg-[#15548A]/5 px-3 text-xs font-bold text-[#15548A] hover:bg-[#15548A]/10 disabled:opacity-50 dark:border-[#383F4B] dark:bg-[#232730] dark:text-[#ECEEF2] dark:hover:bg-[#2C313A]"
+                >
+                  {loadingEditTarget ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Pencil className="h-3.5 w-3.5" />
+                  )}
+                  <span>
+                    {selectedEntry.status === 'PENDING_APPROVAL'
+                      ? approvalsCopy.editAndVerifyButton
+                      : approvalsCopy.editEntryButton}
+                  </span>
+                </button>
+              )}
+
+              {selectedEntry.status === 'REJECTED' && (
+                <button
+                  type="button"
+                  disabled={restoring}
+                  onClick={() => void handleRestoreRejected()}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D7DEE7] px-3 text-xs font-semibold text-[#15548A] hover:bg-[#F7F8F7] disabled:opacity-50 dark:border-[#2A2F38] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229]"
+                >
+                  {restoring ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  )}
+                  {approvalsCopy.restore}
+                </button>
+              )}
+            </div>
+
+            {editEligibility?.reason === 'BEFORE_CUTOFF' && (
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#64748B] dark:text-[#9CA3AF]">
+                <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{approvalsCopy.ownerEditEditableBeforeMidnightHint}</span>
+              </p>
+            )}
+
+            {editEligibility?.reason === 'AFTER_CUTOFF' && (
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#64748B] dark:text-[#9CA3AF]">
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{approvalsCopy.ownerEditLockedAfterCutoff}</span>
+              </p>
+            )}
+          </div>
+        )}
 
       {selectedEntry.submissionId && (
         <div className="p-4">
@@ -842,45 +1070,30 @@ export const StockHistoryPage: React.FC = () => {
           ) : !reviewHistory?.reviews.length ? (
             <p className="text-xs text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.noReviews}</p>
           ) : (
-            <ol className="space-y-2">
-              {reviewHistory.reviews.map((review: StockTransactionReview) => (
-                <li
-                  key={review.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#258DB1]/40 pl-3 text-xs"
-                >
-                  <span className="font-semibold text-[#334155] dark:text-[#D1D5DB]">
-                    {approvalsCopy.reviewEventLabels[review.event_type]}
-                  </span>
-                  <time className="text-[#64748B] dark:text-[#9CA3AF]">
-                    {new Date(review.created_at).toLocaleString()}
-                  </time>
-                  {getApprovedPriceChanges(review).map((change) => (
-                    <p
-                      key={`${review.id}-${change.commodityId}`}
-                      className="w-full text-[#475569] dark:text-[#D1D5DB]"
-                    >
-                      {approvalsCopy.priceChanges}:{' '}
-                      {commodities.find((commodity) => commodity.id === change.commodityId)?.name ||
-                        change.commodityId.slice(0, 8)}{' '}
-                      — {change.before || approvalsCopy.notProvided} →{' '}
-                      {change.after || approvalsCopy.notProvided}
-                    </p>
-                  ))}
-                  {getApprovedActualWeightChanges(review).map((change) => (
-                    <p
-                      key={`${review.id}-wt-${change.commodityId}`}
-                      className="w-full text-[#475569] dark:text-[#D1D5DB]"
-                    >
-                      {approvalsCopy.actualWeightChanges}:{' '}
-                      {commodities.find((commodity) => commodity.id === change.commodityId)?.name ||
-                        change.commodityId.slice(0, 8)}{' '}
-                      — {change.before || approvalsCopy.notProvided} →{' '}
-                      {change.after || approvalsCopy.notProvided}
-                    </p>
-                  ))}
-                </li>
-              ))}
-            </ol>
+            <SubmissionReviewTimeline
+              reviews={reviewHistory.reviews}
+              eventLabels={approvalsCopy.reviewEventLabels}
+              resolveWarehouseName={resolveWarehouseName}
+              resolveCommodityName={resolveCommodityName}
+              priceChangesLabel={approvalsCopy.priceChanges}
+              actualWeightChangesLabel={approvalsCopy.actualWeightChanges}
+              remarkLabel={approvalsCopy.ownerRemarkLabel}
+              notProvidedLabel={approvalsCopy.notProvided}
+              fieldLabels={{
+                warehouse: approvalsCopy.warehouse,
+                movementType: approvalsCopy.transactionTypeLabel,
+                referenceNumber: approvalsCopy.referenceNumber,
+                vehicleNumber: approvalsCopy.vehicleNumber,
+                supplierName: approvalsCopy.supplierName,
+                supplierCity: approvalsCopy.supplierCity,
+                customerName: approvalsCopy.customerName,
+                customerCity: approvalsCopy.customerCity,
+                notes: approvalsCopy.notes,
+                commodityLine: approvalsCopy.commodityLines,
+              }}
+              getApprovedPriceChanges={getApprovedPriceChanges}
+              getApprovedActualWeightChanges={getApprovedActualWeightChanges}
+            />
           )}
         </div>
       )}
@@ -1270,6 +1483,9 @@ export const StockHistoryPage: React.FC = () => {
                                 >
                                   {copy.statusLabels[entry.status]}
                                 </span>
+                                {entry.editedByOwner && (
+                                  <EditedByOwnerTag label={approvalsCopy.editedByOwnerTag} compact />
+                                )}
                                 <span className="text-xs font-bold text-[#202B36] dark:text-[#ECEEF2]">
                                   {transactionTypeLabel(entry)}
                                 </span>
@@ -1655,6 +1871,31 @@ export const StockHistoryPage: React.FC = () => {
                 </div>,
                 document.body
               )}
+
+            <OwnerEditSubmissionModal
+              isOpen={Boolean(editTargetDetail)}
+              submission={editTargetDetail?.submission || null}
+              items={editTargetDetail?.items || []}
+              employeeName={selectedEntry?.actorName || ''}
+              warehouses={warehouses}
+              onClose={() => setEditTargetDetail(null)}
+              onSaved={async (result) => {
+                const wasPending = editTargetDetail?.submission.status === 'PENDING_APPROVAL';
+                setEditTargetDetail(null);
+                setActionSuccess(
+                  wasPending
+                    ? approvalsCopy.ownerEditVerifiedSuccess
+                    : approvalsCopy.ownerEditSavedSuccess
+                );
+                await loadHistory(true);
+                if (selectedEntry) {
+                  void loadReviewsForEntry({
+                    ...selectedEntry,
+                    warehouseId: result.submission.warehouse_id,
+                  });
+                }
+              }}
+            />
           </>
         )}
       </div>

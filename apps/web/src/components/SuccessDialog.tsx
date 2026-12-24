@@ -9,6 +9,8 @@ interface SuccessDialogProps {
   message: string | null;
   detail?: string | null;
   okLabel?: string;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
   closeLabel?: string;
   onClose: () => void;
 }
@@ -24,6 +26,8 @@ export const SuccessDialog: React.FC<SuccessDialogProps> = ({
   message,
   detail,
   okLabel,
+  secondaryActionLabel,
+  onSecondaryAction,
   closeLabel,
   onClose,
 }) => {
@@ -108,7 +112,16 @@ export const SuccessDialog: React.FC<SuccessDialogProps> = ({
           ) : null}
         </div>
 
-        <div className="mt-5 flex justify-end">
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
+          {secondaryActionLabel && onSecondaryAction ? (
+            <button
+              type="button"
+              onClick={onSecondaryAction}
+              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-4 text-xs font-bold text-[#15548A] shadow-xs transition-colors hover:border-[#15548A] hover:bg-[#F7F8F7] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:border-[#383F4B] dark:bg-[#13161B] dark:text-[#ECEEF2] dark:hover:border-[#525B6B] dark:hover:bg-[#1E2229] dark:focus:ring-[#4B5563]/40"
+            >
+              {secondaryActionLabel}
+            </button>
+          ) : null}
           <button
             ref={okButtonRef}
             type="button"

@@ -73,6 +73,8 @@ export interface StockReportMovement {
   vehicleNumber: string | null;
   referenceNumber: string | null;
   notes: string | null;
+  editedByOwner?: boolean;
+  ownerRemark?: string | null;
   netQuantityKg: number;
   totalPrice: number | null;
   items: StockReportMovementItem[];
@@ -195,6 +197,8 @@ interface SubmissionLinkRow {
   approved_transaction_id: string | null;
   submitted_by: string;
   submitted_at: string;
+  edited_by_owner?: boolean | null;
+  owner_remark?: string | null;
 }
 
 interface BusinessLedgerContext {
@@ -207,6 +211,7 @@ interface BusinessLedgerContext {
   transactions: TxRow[];
   entriesByTx: Map<string, LedgerRow[]>;
   approvedSubmissionsByTx: Map<string, SubmissionLinkRow>;
+  supersededTxIds: Set<string>;
   actorsById: Map<string, { role: 'EMPLOYEE' | 'OWNER_ADMIN'; name: string; employeeCode: string | null }>;
 }
 
@@ -416,7 +421,7 @@ export async function loadBusinessLedgerContext(
   dbClient: SupabaseClient = supabaseAdmin,
   callerIdentity?: CallerIdentity
 ): Promise<BusinessLedgerContext> {
-  const [businessRes, warehousesRes, commoditiesRes, assignmentsRes, transactions, ledgerEntries, submissions] =
+  const [businessRes, warehousesRes, commoditiesRes, assignmentsRes, transactions, ledgerEntries, submissions, editRevisionsRes] =
     await Promise.all([
       dbClient
         .from('businesses')
@@ -458,11 +463,15 @@ export async function loadBusinessLedgerContext(
       fetchAllAdminRows<SubmissionLinkRow>((from, to) =>
         dbClient
           .from('stock_transaction_submissions')
-          .select('id, approved_transaction_id, submitted_by, submitted_at')
+          .select('id, approved_transaction_id, submitted_by, submitted_at, edited_by_owner, owner_remark')
           .eq('business_id', businessId)
           .not('approved_transaction_id', 'is', null)
           .range(from, to)
       ),
+      dbClient
+        .from('stock_submission_edit_revisions')
+        .select('superseded_transaction_id, reversal_transaction_id')
+        .eq('business_id', businessId),
     ]);
 
   if (businessRes.error || !businessRes.data) {
@@ -511,6 +520,17 @@ export async function loadBusinessLedgerContext(
     }
   }
 
+  const supersededTxIds = new Set<string>();
+  if (!editRevisionsRes.error && editRevisionsRes.data) {
+    for (const rev of editRevisionsRes.data as Array<{
+      superseded_transaction_id: string;
+      reversal_transaction_id: string;
+    }>) {
+      if (rev.superseded_transaction_id) supersededTxIds.add(rev.superseded_transaction_id);
+      if (rev.reversal_transaction_id) supersededTxIds.add(rev.reversal_transaction_id);
+    }
+  }
+
   const actorIds = Array.from(
     new Set([
       ...transactions.map((t) => t.created_by),
@@ -535,6 +555,7 @@ export async function loadBusinessLedgerContext(
     transactions,
     entriesByTx,
     approvedSubmissionsByTx,
+    supersededTxIds,
     actorsById,
   };
 }
@@ -590,6 +611,7 @@ export function buildReportSnapshotFromContext(
   for (const tx of context.transactions) {
     const txMs = new Date(tx.created_at).getTime();
     if (txMs >= endMs) continue;
+    if (context.supersededTxIds.has(tx.id)) continue;
 
     const entries = context.entriesByTx.get(tx.id) || [];
     const approvedSub = context.approvedSubmissionsByTx.get(tx.id);
@@ -785,6 +807,8 @@ export function buildReportSnapshotFromContext(
       vehicleNumber: tx.vehicle_number,
       referenceNumber: tx.reference_number,
       notes: tx.notes,
+      editedByOwner: Boolean(approvedSub?.edited_by_owner),
+      ownerRemark: approvedSub?.owner_remark || null,
       netQuantityKg,
       totalPrice,
       items: mappedItems,
