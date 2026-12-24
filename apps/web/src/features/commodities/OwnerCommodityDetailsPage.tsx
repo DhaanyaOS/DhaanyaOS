@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
-import { OwnerWarehouseDetailSkeleton } from '../../components/ShimmerSkeletons';
+import { OwnerCommodityDetailSkeleton } from '../../components/ShimmerSkeletons';
 import { ScopedStockHistorySection } from '../stock/ScopedStockHistorySection';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
@@ -177,7 +177,7 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
         </div>
 
         {isLoadingDetails ? (
-          <OwnerWarehouseDetailSkeleton />
+          <OwnerCommodityDetailSkeleton />
         ) : pageError || !commodity ? (
           <div className="bg-white dark:bg-[#181B20] border border-red-200 dark:border-red-900 rounded-2xl p-8 text-center space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">

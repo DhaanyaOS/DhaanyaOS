@@ -5,6 +5,7 @@ import { useTranslation } from '../../i18n/LanguageContext';
 import {
   BusinessData,
   getCurrentBusiness,
+  peekCachedCurrentBusiness,
   StockSubmissionStatus,
   StockTransactionSubmissionItem,
 } from '../../lib/api';
@@ -58,10 +59,19 @@ export function useEmployeeAccess() {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const cachedForCurrentUser =
-    user?.id && cachedEmployeeBusiness?.userId === user.id
-      ? cachedEmployeeBusiness.business
+  const cachedApiBusinessRes = peekCachedCurrentBusiness();
+  const cachedApiEmployeeBusiness =
+    user?.id &&
+    cachedApiBusinessRes?.hasBusiness &&
+    cachedApiBusinessRes.business &&
+    (cachedApiBusinessRes.business.role || '').toUpperCase() === 'EMPLOYEE'
+      ? cachedApiBusinessRes.business
       : null;
+
+  const cachedForCurrentUser =
+    (user?.id && cachedEmployeeBusiness?.userId === user.id
+      ? cachedEmployeeBusiness.business
+      : null) || cachedApiEmployeeBusiness;
 
   const [isLoading, setIsLoading] = useState(!cachedForCurrentUser);
   const [business, setBusiness] = useState<BusinessData | null>(cachedForCurrentUser);
@@ -73,7 +83,14 @@ export function useEmployeeAccess() {
       return null;
     }
 
-    const hasCached = cachedEmployeeBusiness?.userId === user.id;
+    const latestApiRes = peekCachedCurrentBusiness();
+    const hasCached =
+      cachedEmployeeBusiness?.userId === user.id ||
+      Boolean(
+        latestApiRes?.hasBusiness &&
+          latestApiRes.business &&
+          (latestApiRes.business.role || '').toUpperCase() === 'EMPLOYEE'
+      );
     if (!hasCached) {
       setIsLoading(true);
     }

@@ -416,9 +416,13 @@ export const EmployeeSubmissionsPage: React.FC = () => {
       {detailError}
     </p>
   ) : !detail || !selectedSubmission ? (
-    <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">
-      {portal.selectSubmissionPrompt}
-    </p>
+    (listLoading || !submissionsLoaded) && submissions.length === 0 ? (
+      <SubmissionDetailSkeleton />
+    ) : (
+      <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">
+        {portal.selectSubmissionPrompt}
+      </p>
+    )
   ) : (
     <div className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
       <div className="space-y-3 p-4">
@@ -924,6 +928,9 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                 </div>
 
                 <div ref={listContainerRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  {listLoading && submissions.length > 0 && (
+                    <div className="h-0.5 w-full dhaanya-shimmer" aria-hidden="true" />
+                  )}
                   {(listLoading || !submissionsLoaded) && submissions.length === 0 ? (
                     <SubmissionListRowsSkeleton count={4} />
                   ) : submissions.length === 0 ? (
@@ -931,7 +938,11 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                       {portal.emptySubmissionsFilter}
                     </p>
                   ) : (
-                    <ul className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
+                    <ul
+                      className={`divide-y divide-[#E5E9EF] dark:divide-[#2A2F38] transition-opacity duration-150 ${
+                        listLoading ? 'opacity-60' : 'opacity-100'
+                      }`}
+                    >
                       {submissions.map((submission) => {
                         const wh = warehouseMap.get(submission.warehouse_id);
                         const items = submission.items || [];

@@ -26,11 +26,12 @@ import { AcceptInvitationPage } from './features/invitations/AcceptInvitationPag
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PersistentWorkspaceLayout } from './components/WorkspaceLayout';
 import { RoleHomeRedirect } from './components/RoleHomeRedirect';
+import { WorkspaceLoadingScreen } from './components/ShimmerSkeletons';
 import { ROUTES } from './lib/routes';
 
 const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, session, loading } = useAuth();
-  if (loading) return null;
+  if (loading) return <WorkspaceLoadingScreen />;
   if (user && session) return <RoleHomeRedirect />;
   return <>{children}</>;
 };

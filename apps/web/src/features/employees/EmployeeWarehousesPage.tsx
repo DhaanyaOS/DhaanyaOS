@@ -122,7 +122,7 @@ export const EmployeeWarehousesPage: React.FC = () => {
         />
 
         {isLoading ? (
-          <WarehouseCardsSkeleton count={2} />
+          <WarehouseCardsSkeleton count={3} columns="triple" showEditAction={false} />
         ) : combinedError ? (
           <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-8 shadow-xs space-y-4">
             <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs sm:text-sm text-red-700 dark:text-red-300">

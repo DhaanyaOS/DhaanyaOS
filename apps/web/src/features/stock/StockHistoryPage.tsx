@@ -32,6 +32,7 @@ import {
 import {
   ReviewHistoryRowsSkeleton,
   StockHistoryPageSkeleton,
+  SubmissionDetailSkeleton,
   SubmissionListRowsSkeleton,
 } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
@@ -730,7 +731,11 @@ export const StockHistoryPage: React.FC = () => {
   );
 
   const detailContent = !selectedEntry ? (
-    <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.selectEntry}</p>
+    (listLoading || !entriesLoaded) && entries.length === 0 ? (
+      <SubmissionDetailSkeleton />
+    ) : (
+      <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.selectEntry}</p>
+    )
   ) : (
     <div className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
       <div className="space-y-3 p-4">
@@ -1488,12 +1493,19 @@ export const StockHistoryPage: React.FC = () => {
                 </div>
 
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain dashboard-scrollbar">
+                  {listLoading && entries.length > 0 && (
+                    <div className="h-0.5 w-full dhaanya-shimmer" aria-hidden="true" />
+                  )}
                   {(listLoading || !entriesLoaded) && entries.length === 0 ? (
                     <SubmissionListRowsSkeleton count={5} />
                   ) : entries.length === 0 ? (
                     <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.emptyList}</p>
                   ) : (
-                    <ul className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
+                    <ul
+                      className={`divide-y divide-[#E5E9EF] dark:divide-[#2A2F38] transition-opacity duration-150 ${
+                        listLoading ? 'opacity-60' : 'opacity-100'
+                      }`}
+                    >
                       {entries.map((entry) => (
                         <li key={entry.id}>
                           <button

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { FloatingCombobox, FloatingComboboxOption } from '../../components/FloatingCombobox';
 import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
+import { SkeletonBox } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   getWarehouseCommodities,
@@ -627,9 +628,18 @@ export const OwnerEditSubmissionModal: React.FC<OwnerEditSubmissionModalProps> =
             )}
 
             {loadingCommodities ? (
-              <div className="flex items-center gap-2 py-4 text-xs text-[#64748B] dark:text-[#9CA3AF]">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>{approvalsCopy.loadingCommodities}</span>
+              <div
+                role="status"
+                aria-busy="true"
+                aria-label={approvalsCopy.loadingCommodities}
+                className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7]/65 p-3.5 space-y-3 dark:border-[#2A2F38] dark:bg-[#13161B]"
+              >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <SkeletonBox className="h-9 w-full rounded-lg" />
+                  <SkeletonBox className="h-9 w-full rounded-lg" />
+                  <SkeletonBox className="h-9 w-full rounded-lg" />
+                  <SkeletonBox className="h-9 w-full rounded-lg" />
+                </div>
               </div>
             ) : activeCommodities.length === 0 ? (
               <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">

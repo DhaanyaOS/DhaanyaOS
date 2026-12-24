@@ -33,7 +33,9 @@ import { ThemeToggle } from './ThemeToggle';
 import { SystemStatusBadge } from './SystemStatusBadge';
 import { BrandLogo } from './BrandLogo';
 import { FloatingSelect, FloatingSelectOption } from './FloatingSelect';
+import { WorkspaceLoadingScreen } from './ShimmerSkeletons';
 import { SupportedLanguage } from '../i18n/types';
+import { getCurrentBusiness, peekCachedCurrentBusiness } from '../lib/api';
 import { ROUTES, getRoleHomeRoute } from '../lib/routes';
 import { onSessionInvalidated } from '../lib/supabase';
 
@@ -215,13 +217,20 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
     currentUserId && cachedWorkspaceIdentity?.userId === currentUserId
       ? cachedWorkspaceIdentity
       : null;
+  const cachedApiBusinessRes = peekCachedCurrentBusiness();
+  const cachedApiBusiness =
+    cachedApiBusinessRes?.hasBusiness && cachedApiBusinessRes.business
+      ? cachedApiBusinessRes.business
+      : null;
 
-  const effectiveBusinessName = businessName || cachedForUser?.businessName;
+  const effectiveBusinessName =
+    businessName || cachedForUser?.businessName || cachedApiBusiness?.name;
   const isEmployeeRoute = location.pathname.startsWith('/employee/');
   const isEmployeeAuthType = user?.user_metadata?.auth_type === 'EMPLOYEE_PHONE';
   const resolvedRole = (
     role ||
     cachedForUser?.role ||
+    cachedApiBusiness?.role ||
     (isEmployeeRoute || isEmployeeAuthType ? 'EMPLOYEE' : '')
   ).toUpperCase();
 
@@ -831,12 +840,83 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
  */
 export const PersistentWorkspaceLayout: React.FC = () => {
   const { user } = useAuth();
-  const [identity, setIdentity] = useState<WorkspaceShellIdentity>({});
+  const { t } = useTranslation();
+
+  const initialApiBusiness = (() => {
+    const res = peekCachedCurrentBusiness();
+    return res?.hasBusiness && res.business ? res.business : null;
+  })();
+
+  const [identity, setIdentity] = useState<WorkspaceShellIdentity>(() =>
+    initialApiBusiness
+      ? { businessName: initialApiBusiness.name, role: initialApiBusiness.role }
+      : {}
+  );
+  const [isBootstrappingShell, setIsBootstrappingShell] = useState<boolean>(() => {
+    if (!user?.id) return false;
+    if (initialApiBusiness) return false;
+    if (
+      cachedWorkspaceIdentity?.userId === user.id &&
+      cachedWorkspaceIdentity.role &&
+      cachedWorkspaceIdentity.businessName
+    ) {
+      return false;
+    }
+    return true;
+  });
 
   useEffect(() => {
     if (!user?.id) {
       setIdentity({});
+      setIsBootstrappingShell(false);
+      return;
     }
+
+    const latestCached = peekCachedCurrentBusiness();
+    if (latestCached?.hasBusiness && latestCached.business) {
+      setIdentity({
+        businessName: latestCached.business.name,
+        role: latestCached.business.role,
+      });
+      setIsBootstrappingShell(false);
+      return;
+    }
+
+    if (
+      cachedWorkspaceIdentity?.userId === user.id &&
+      cachedWorkspaceIdentity.role &&
+      cachedWorkspaceIdentity.businessName
+    ) {
+      setIdentity({
+        businessName: cachedWorkspaceIdentity.businessName,
+        role: cachedWorkspaceIdentity.role,
+      });
+      setIsBootstrappingShell(false);
+      return;
+    }
+
+    let active = true;
+    setIsBootstrappingShell(true);
+    getCurrentBusiness()
+      .then((res) => {
+        if (!active) return;
+        if (res?.hasBusiness && res.business) {
+          setIdentity({
+            businessName: res.business.name,
+            role: res.business.role,
+          });
+        }
+      })
+      .catch(() => {
+        // Let the child route surface its own retry/error state if workspace fetch fails.
+      })
+      .finally(() => {
+        if (active) setIsBootstrappingShell(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [user?.id]);
 
   useEffect(() => {
@@ -865,6 +945,10 @@ export const PersistentWorkspaceLayout: React.FC = () => {
     }),
     [identity.businessName, identity.role, syncIdentity]
   );
+
+  if (isBootstrappingShell) {
+    return <WorkspaceLoadingScreen label={t.workspace.loadingWorkspace} />;
+  }
 
   return (
     <IsInsidePersistentShellContext.Provider value={true}>

@@ -85,6 +85,8 @@ export interface TranslationSchema {
     setupComplete: string;
     setupNotice: string;
     loadingBusiness: string;
+    loadingWorkspace: string;
+    verifyingSession: string;
     navOverview: string;
     navWarehouses: string;
     navEmployees: string;

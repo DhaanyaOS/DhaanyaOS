@@ -19,7 +19,7 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import { SystemStatusBadge } from '../../components/SystemStatusBadge';
 import { BrandLogo } from '../../components/BrandLogo';
 import { FormInput } from '../../components/FormInput';
-import { RouteGateSkeleton } from '../../components/ShimmerSkeletons';
+import { WorkspaceLoadingScreen } from '../../components/ShimmerSkeletons';
 import {
   BusinessType,
   BusinessLanguage,
@@ -144,7 +144,7 @@ export const OnboardingPage: React.FC = () => {
   };
 
   if (isCheckingMembership) {
-    return <RouteGateSkeleton label={t.workspace.loadingBusiness} />;
+    return <WorkspaceLoadingScreen label={t.workspace.loadingBusiness} />;
   }
 
   return (

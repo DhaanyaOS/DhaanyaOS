@@ -579,7 +579,11 @@ export const StockApprovalsPage: React.FC = () => {
   ) : detailError ? (
     <p role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">{detailError}</p>
   ) : !detail || !selectedSubmission ? (
-    <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.selectSubmission}</p>
+    (listLoading || !submissionsLoaded) && submissions.length === 0 ? (
+      <SubmissionDetailSkeleton />
+    ) : (
+      <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.selectSubmission}</p>
+    )
   ) : (
     <div className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
       <div className="space-y-3 p-4">
@@ -1124,12 +1128,19 @@ export const StockApprovalsPage: React.FC = () => {
                   <span className="text-xs tabular-nums text-[#64748B] dark:text-[#9CA3AF]">{total}</span>
                 </div>
                 <div ref={listContainerRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  {listLoading && submissions.length > 0 && (
+                    <div className="h-0.5 w-full dhaanya-shimmer" aria-hidden="true" />
+                  )}
                   {(listLoading || !submissionsLoaded) && submissions.length === 0 ? (
                     <SubmissionListRowsSkeleton count={4} />
                   ) : submissions.length === 0 ? (
                     <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.emptyQueue}</p>
                   ) : (
-                    <ul className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
+                    <ul
+                      className={`divide-y divide-[#E5E9EF] dark:divide-[#2A2F38] transition-opacity duration-150 ${
+                        listLoading ? 'opacity-60' : 'opacity-100'
+                      }`}
+                    >
                       {submissions.map((submission) => (
                         <li key={submission.id}>
                           <button

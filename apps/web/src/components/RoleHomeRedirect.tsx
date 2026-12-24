@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { getCurrentBusiness } from '../lib/api';
+import { useTranslation } from '../i18n/LanguageContext';
+import { getCurrentBusiness, peekCachedCurrentBusiness } from '../lib/api';
 import { ROUTES, getRoleHomeRoute } from '../lib/routes';
 import { onSessionInvalidated } from '../lib/supabase';
-import { RouteGateSkeleton } from './ShimmerSkeletons';
+import { WorkspaceLoadingScreen } from './ShimmerSkeletons';
 
 const cachedRoleByUser = new Map<string, string>();
 
@@ -19,6 +20,7 @@ onSessionInvalidated(() => {
  */
 export const RoleHomeRedirect: React.FC = () => {
   const { user, session, loading, signOut } = useAuth();
+  const { t } = useTranslation();
   const [targetRoute, setTargetRoute] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
@@ -32,15 +34,10 @@ export const RoleHomeRedirect: React.FC = () => {
       return;
     }
 
-    // Fast path for phone-authenticated employees or cached role in this session
-    if (user.user_metadata?.auth_type === 'EMPLOYEE_PHONE') {
-      cachedRoleByUser.set(user.id, 'EMPLOYEE');
-      setTargetRoute(ROUTES.EMPLOYEE.STOCK_MOVEMENT);
-      return;
-    }
-
+    // Only skip the business fetch if the top navbar & bottom bar business/role metadata are already cached
+    const cachedBusinessRes = peekCachedCurrentBusiness();
     const cachedRole = cachedRoleByUser.get(user.id);
-    if (cachedRole) {
+    if (cachedBusinessRes?.hasBusiness && cachedBusinessRes.business && cachedRole) {
       setTargetRoute(getRoleHomeRoute(cachedRole));
       return;
     }
@@ -55,6 +52,11 @@ export const RoleHomeRedirect: React.FC = () => {
         if (!isMounted) return;
 
         if (!result?.hasBusiness || !result.business) {
+          if (user!.user_metadata?.auth_type === 'EMPLOYEE_PHONE') {
+            cachedRoleByUser.set(user!.id, 'EMPLOYEE');
+            setTargetRoute(ROUTES.EMPLOYEE.STOCK_MOVEMENT);
+            return;
+          }
           setTargetRoute(ROUTES.ONBOARDING);
           return;
         }
@@ -118,5 +120,5 @@ export const RoleHomeRedirect: React.FC = () => {
     );
   }
 
-  return <RouteGateSkeleton label="Loading workspace..." />;
+  return <WorkspaceLoadingScreen label={t.workspace.loadingWorkspace} />;
 };

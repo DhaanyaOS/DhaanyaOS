@@ -305,6 +305,18 @@ export const StockReportsPage: React.FC = () => {
     setDetailError(null);
     setLiveSuccessMessage(null);
     setExportError(null);
+
+    const cachedNext = peekCachedStockReports(nextType, PAGE_SIZE, 0);
+    if (cachedNext) {
+      setReports(cachedNext.reports);
+      setSchedules(cachedNext.schedules);
+      setTotal(cachedNext.pagination.total);
+      setListLoading(false);
+    } else {
+      setReports([]);
+      setTotal(0);
+      setListLoading(true);
+    }
   };
 
   const activeSchedule = schedules?.[activeType];
@@ -348,6 +360,9 @@ export const StockReportsPage: React.FC = () => {
       );
     }
     if (!reportDetail) {
+      if (listLoading && reports.length === 0) {
+        return <StockReportDetailSkeleton />;
+      }
       return (
         <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">
           {copy.selectReport}
@@ -886,6 +901,9 @@ export const StockReportsPage: React.FC = () => {
                   </div>
 
                   <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain dashboard-scrollbar">
+                    {listLoading && reports.length > 0 && (
+                      <div className="h-0.5 w-full dhaanya-shimmer" aria-hidden="true" />
+                    )}
                     {reports.length === 0 ? (
                       <div className="p-6 text-center space-y-2">
                         <p className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
@@ -896,7 +914,11 @@ export const StockReportsPage: React.FC = () => {
                         </p>
                       </div>
                     ) : (
-                      <ul className="divide-y divide-[#E5E9EF] dark:divide-[#2A2F38]">
+                      <ul
+                        className={`divide-y divide-[#E5E9EF] dark:divide-[#2A2F38] transition-opacity duration-150 ${
+                          listLoading ? 'opacity-60' : 'opacity-100'
+                        }`}
+                      >
                         {reports.map((item) => {
                           const itemKey = item.id || item.slug;
                           const isSelected =
