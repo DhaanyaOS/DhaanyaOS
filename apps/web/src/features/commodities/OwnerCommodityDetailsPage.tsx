@@ -3,9 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Calendar,
-  Package,
   ShieldAlert,
   Warehouse as WarehouseIcon,
+  Wheat,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
@@ -202,7 +202,7 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
         ) : (
           <>
             <PageHeader
-              icon={<Package className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />}
+              icon={<Wheat className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />}
               title={commodity.name}
               subtitle={t.commodities.historyDescription}
               badge={
@@ -232,7 +232,7 @@ export const OwnerCommodityDetailsPage: React.FC = () => {
               </span>
               {commodityStock && (
                 <span className="inline-flex items-center gap-1.5 font-semibold text-[#15548A] dark:text-[#E5E7EB]">
-                  <Package className="w-3.5 h-3.5" />
+                  <Wheat className="w-3.5 h-3.5" />
                   <span>
                     {t.workspace.totalAvailableQuantity}:{' '}
                     {formatStockTonnes(commodityStock.totalQuantityKg)}

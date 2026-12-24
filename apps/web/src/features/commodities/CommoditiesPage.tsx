@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Package,
+  Wheat,
   Plus,
   Search,
   X,
@@ -289,7 +289,7 @@ export const CommoditiesPage: React.FC = () => {
   };
 
   const headerIcon = useMemo(
-    () => <Package className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />,
+    () => <Wheat className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />,
     []
   );
 
@@ -391,8 +391,8 @@ export const CommoditiesPage: React.FC = () => {
           <CommoditiesPageSkeleton />
         ) : commodities.length === 0 ? (
           <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#2A2F38] flex items-center justify-center text-[#15548A] dark:text-[#E5E7EB]">
-              <Package className="w-7 h-7" />
+            <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#2A2F38] flex items-center justify-center text-[#15548A] dark:text-[#F4C452]">
+              <Wheat className="w-7 h-7" />
             </div>
             <div className="max-w-md space-y-1.5">
               <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
@@ -600,7 +600,7 @@ export const CommoditiesPage: React.FC = () => {
                   setNameTouched(true);
                   setNameError(validateName(nameInput));
                 }}
-                leftIcon={<Package className="w-4 h-4" />}
+                leftIcon={<Wheat className="w-4 h-4" />}
               />
 
               <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">

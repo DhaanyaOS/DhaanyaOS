@@ -113,8 +113,10 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#ECEEF2] tracking-tight flex items-center gap-2.5">
-              <WarehouseIcon className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#ECEEF2] tracking-tight flex items-center gap-3">
+              <span className="inline-flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl border border-[#15548A]/15 bg-[#15548A]/[0.08] text-[#15548A] shadow-2xs dark:border-[#323843] dark:bg-[#232730] dark:text-[#F4C452]">
+                <WarehouseIcon className="h-5 w-5 sm:h-6 sm:w-6 stroke-[2.1]" />
+              </span>
               <span>{warehouse?.name || portal.warehouseStockDetailsTitle}</span>
             </h1>
             <nav

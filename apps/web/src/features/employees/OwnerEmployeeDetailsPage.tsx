@@ -8,7 +8,7 @@ import {
   Hash,
   Phone,
   ShieldAlert,
-  User,
+  UserRound,
   Wallet,
   Warehouse as WarehouseIcon,
   X,
@@ -208,7 +208,7 @@ export const OwnerEmployeeDetailsPage: React.FC = () => {
         ) : (
           <>
             <PageHeader
-              icon={<User className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />}
+              icon={<UserRound className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />}
               title={employee.fullName}
               subtitle={t.employees.historyDescription}
               badge={
@@ -237,7 +237,7 @@ export const OwnerEmployeeDetailsPage: React.FC = () => {
                     {t.employees.fullNameLabel}
                   </p>
                   <p className="mt-1 flex items-center gap-2 text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
-                    <User className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#E5E7EB]" />
+                    <UserRound className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#E5E7EB]" />
                     <span className="truncate">{employee.fullName}</span>
                   </p>
                 </div>

@@ -2,10 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
-  ClipboardList,
   Loader2,
   Pencil,
   RefreshCw,
+  ScrollText,
   Trash2,
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
@@ -809,7 +809,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   );
 
   const headerIcon = useMemo(
-    () => <ClipboardList className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />,
+    () => <ScrollText className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />,
     []
   );
 

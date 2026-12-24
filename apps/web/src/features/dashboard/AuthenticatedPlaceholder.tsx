@@ -185,7 +185,9 @@ export const AuthenticatedPlaceholder: React.FC = () => {
           <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200 space-y-6">
             <div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#ECEEF2] tracking-tight flex items-center gap-3">
-                <Building2 className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB] shrink-0" />
+                <span className="inline-flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl border border-[#15548A]/15 bg-[#15548A]/[0.08] text-[#15548A] shadow-2xs dark:border-[#323843] dark:bg-[#232730] dark:text-[#F4C452]">
+                  <Building2 className="h-5 w-5 sm:h-6 sm:w-6 stroke-[2.1]" />
+                </span>
                 <span>{business?.name}</span>
               </h1>
               <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#9CA3AF]">

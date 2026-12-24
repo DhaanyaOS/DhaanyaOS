@@ -11,20 +11,20 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Warehouse as WarehouseIcon,
-  Users,
-  Package,
+  UsersRound,
+  Wheat,
   ClipboardCheck,
   History,
   FileBarChart2,
   ArrowLeftRight,
-  ClipboardList,
+  ScrollText,
   LogOut,
   Loader2,
   X,
   PanelLeftClose,
   PanelLeftOpen,
   Building2,
-  LayoutGrid,
+  CircleEllipsis,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../i18n/LanguageContext';
@@ -242,7 +242,7 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
             {
               to: ROUTES.EMPLOYEE.SUBMISSIONS,
               label: t.workspace.navEmployeeSubmissions,
-              icon: ClipboardList,
+              icon: ScrollText,
               isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.SUBMISSIONS),
             },
           ]
@@ -263,13 +263,13 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
               {
                 to: ROUTES.OWNER.EMPLOYEES,
                 label: t.workspace.navEmployees,
-                icon: Users,
+                icon: UsersRound,
                 isActive: location.pathname.startsWith(ROUTES.OWNER.EMPLOYEES),
               },
               {
                 to: ROUTES.OWNER.COMMODITIES,
                 label: t.workspace.navCommodities,
-                icon: Package,
+                icon: Wheat,
                 isActive: location.pathname.startsWith(ROUTES.OWNER.COMMODITIES),
               },
               {
@@ -326,7 +326,7 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
             {
               to: ROUTES.EMPLOYEE.SUBMISSIONS,
               label: t.workspace.navEmployeeSubmissions,
-              icon: ClipboardList,
+              icon: ScrollText,
               isActive: location.pathname.startsWith(ROUTES.EMPLOYEE.SUBMISSIONS),
             },
           ]
@@ -368,13 +368,13 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
             {
               to: ROUTES.OWNER.EMPLOYEES,
               label: t.workspace.navEmployees,
-              icon: Users,
+              icon: UsersRound,
               isActive: location.pathname.startsWith(ROUTES.OWNER.EMPLOYEES),
             },
             {
               to: ROUTES.OWNER.COMMODITIES,
               label: t.workspace.navCommodities,
-              icon: Package,
+              icon: Wheat,
               isActive: location.pathname.startsWith(ROUTES.OWNER.COMMODITIES),
             },
             {
@@ -759,7 +759,7 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                       : 'text-[#64748B] hover:text-[#15548A] dark:text-[#9CA3AF] dark:hover:text-[#ECEEF2]'
                   }`}
                 >
-                  <LayoutGrid
+                  <CircleEllipsis
                     className={`h-[18px] w-[18px] shrink-0 transition-transform duration-200 sm:h-5 sm:w-5 ${
                       moreOptionsOpen || isMoreOptionActive ? 'scale-110' : 'group-hover:scale-105'
                     }`}
