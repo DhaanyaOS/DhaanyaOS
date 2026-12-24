@@ -849,7 +849,10 @@ export const StockReportsPage: React.FC = () => {
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#475569] dark:text-[#D1D5DB]">
+              <div
+                key={activeType}
+                className="flex flex-wrap items-center gap-2 text-xs text-[#475569] dark:text-[#D1D5DB] dhaanya-page-enter"
+              >
                 <CalendarClock className="h-4 w-4 shrink-0 text-[#258DB1] dark:text-[#9CA3AF]" />
                 <span className="font-semibold">{copy.scheduleDescriptions[activeType]}</span>
                 {activeSchedule && (
@@ -885,10 +888,11 @@ export const StockReportsPage: React.FC = () => {
               </p>
             )}
 
-            {pageLoading || (listLoading && reports.length === 0) ? (
-              <StockReportsPageSkeleton />
-            ) : (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(360px,1.05fr)] lg:items-start">
+            <div key={activeType} className="dhaanya-page-enter">
+              {pageLoading || (listLoading && reports.length === 0) ? (
+                <StockReportsPageSkeleton />
+              ) : (
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(360px,1.05fr)] lg:items-start">
                 {/* Left Pane: Reports List */}
                 <section className="flex max-h-[68dvh] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#D7DEE7] bg-white shadow-xs dark:border-[#323843] dark:bg-[#181B20] lg:max-h-[calc(100dvh-16rem)]">
                   <div className="flex shrink-0 items-center justify-between border-b border-[#E5E9EF] px-4 py-3 dark:border-[#2A2F38]">
@@ -1056,7 +1060,8 @@ export const StockReportsPage: React.FC = () => {
                   </div>
                 </section>
               </div>
-            )}
+              )}
+            </div>
 
             {/* Mobile & Medium Screens Floating Detail Container */}
             <FloatingDetailModal

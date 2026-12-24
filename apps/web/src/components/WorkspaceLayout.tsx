@@ -539,7 +539,7 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                     role="dialog"
                     aria-modal="true"
                     aria-label={t.workspace.accountMenu}
-                    className={`fixed top-[4.25rem] right-3.5 sm:right-6 md:right-8 z-[60] w-[min(calc(100vw-1.5rem),18.5rem)] sm:w-80 rounded-2xl border border-[#CBD5E1] bg-white/95 p-3.5 sm:p-4 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 backdrop-blur-md dark:border-[#383F4B] dark:bg-[#181B20]/95 dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/20 space-y-3 lg:hidden ${
+                    className={`fixed top-[4.25rem] right-3.5 sm:right-6 md:right-8 z-[60] w-[min(calc(100vw-1.5rem),18.5rem)] sm:w-80 rounded-2xl border border-[#CBD5E1] bg-white p-3.5 sm:p-4 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/20 space-y-3 lg:hidden ${
                       isAccountMenuClosing
                         ? 'dhaanya-popover-down-out pointer-events-none'
                         : 'dhaanya-popover-down-in'
@@ -706,7 +706,9 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
         {/* Main Content */}
         <div className="flex-1 min-w-0 flex flex-col">
           <main className="flex-1 w-full max-w-5xl mx-auto px-3.5 pt-5 pb-24 sm:px-6 sm:pt-6 sm:pb-24 md:px-8 md:pt-8 md:pb-28 lg:py-8">
-            {children}
+            <div key={location.pathname} className="dhaanya-page-enter">
+              {children}
+            </div>
           </main>
         </div>
       </div>

@@ -268,7 +268,7 @@ export const EmployeeStockMovementPage: React.FC = () => {
                 </div>
               </section>
             ) : (
-              <>
+              <div key={selectedWarehouse.id} className="space-y-6 dhaanya-page-enter">
                 {/* Live Stock Strip for Selected Warehouse */}
                 <section className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-5 shadow-xs space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -317,7 +317,7 @@ export const EmployeeStockMovementPage: React.FC = () => {
                     onSubmissionMutated={() => void loadOverview()}
                   />
                 )}
-              </>
+              </div>
             )}
           </>
         )}

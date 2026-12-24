@@ -875,7 +875,10 @@ export const WarehousesPage: React.FC = () => {
             )}
           </div>
         ) : filteredWarehouses.length === 0 ? (
-          <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+          <div
+            key={`empty:${statusFilter}`}
+            className="dhaanya-page-enter bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4"
+          >
             <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#2A2F38] flex items-center justify-center text-[#15548A] dark:text-[#E5E7EB]">
               <Search className="w-7 h-7" />
             </div>
@@ -900,7 +903,7 @@ export const WarehousesPage: React.FC = () => {
             </button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div key={statusFilter} className="space-y-4 dhaanya-page-enter">
             {filteredWarehouses.map((warehouse) => {
               const locationParts = [warehouse.city, warehouse.state].filter(Boolean);
               const locationText =

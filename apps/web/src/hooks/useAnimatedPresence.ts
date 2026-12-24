@@ -40,9 +40,9 @@ export function useAnimatedPresence(isOpen: boolean, exitDurationMs = MODAL_EXIT
  * so clearing parent state on close never blanks out the exiting dialog mid-animation.
  */
 export function useActiveSnapshot<T>(value: T | null | undefined, isOpen: boolean): T | null {
-  const snapshotRef = useRef<T | null>(value ?? null);
+  const snapshotRef = useRef<T | null>(isOpen && value != null ? value : null);
   if (isOpen && value !== null && value !== undefined) {
     snapshotRef.current = value;
   }
-  return value ?? (isOpen ? null : snapshotRef.current);
+  return isOpen ? (value ?? null) : (snapshotRef.current ?? value ?? null);
 }

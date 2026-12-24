@@ -962,16 +962,21 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                   )}
                   {(listLoading || !submissionsLoaded) && submissions.length === 0 ? (
                     <SubmissionListRowsSkeleton count={4} />
-                  ) : submissions.length === 0 ? (
-                    <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">
-                      {portal.emptySubmissionsFilter}
-                    </p>
                   ) : (
-                    <ul
-                      className={`divide-y divide-[#E5E9EF] dark:divide-[#2A2F38] transition-opacity duration-150 ${
-                        listLoading ? 'opacity-60' : 'opacity-100'
-                      }`}
+                    <div
+                      key={`${warehouseFilter}:${typeFilter}:${statusFilter}`}
+                      className="dhaanya-page-enter"
                     >
+                      {submissions.length === 0 ? (
+                        <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">
+                          {portal.emptySubmissionsFilter}
+                        </p>
+                      ) : (
+                        <ul
+                          className={`divide-y divide-[#E5E9EF] dark:divide-[#2A2F38] transition-opacity duration-150 ${
+                            listLoading ? 'opacity-60' : 'opacity-100'
+                          }`}
+                        >
                       {submissions.map((submission) => {
                         const wh = warehouseMap.get(submission.warehouse_id);
                         const items = submission.items || [];
@@ -1051,7 +1056,9 @@ export const EmployeeSubmissionsPage: React.FC = () => {
                           </li>
                         );
                       })}
-                    </ul>
+                        </ul>
+                      )}
+                    </div>
                   )}
 
                   {hasMore && (

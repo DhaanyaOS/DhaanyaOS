@@ -1441,14 +1441,19 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
             )}
             {(listLoading || !entriesLoaded) && entries.length === 0 ? (
               <SubmissionListRowsSkeleton count={5} />
-            ) : entries.length === 0 ? (
-              <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.emptyList}</p>
             ) : (
-              <ul
-                className={`divide-y divide-[#E5E9EF] dark:divide-[#2A2F38] transition-opacity duration-150 ${
-                  listLoading ? 'opacity-60' : 'opacity-100'
-                }`}
+              <div
+                key={`${JSON.stringify(debouncedFilters)}:${offset}`}
+                className="dhaanya-page-enter"
               >
+                {entries.length === 0 ? (
+                  <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.emptyList}</p>
+                ) : (
+                  <ul
+                    className={`divide-y divide-[#E5E9EF] dark:divide-[#2A2F38] transition-opacity duration-150 ${
+                      listLoading ? 'opacity-60' : 'opacity-100'
+                    }`}
+                  >
                 {entries.map((entry) => (
                   <li key={entry.id}>
                     <button
@@ -1521,7 +1526,9 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                     </button>
                   </li>
                 ))}
-              </ul>
+                  </ul>
+                )}
+              </div>
             )}
           </div>
 

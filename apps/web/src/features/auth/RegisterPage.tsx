@@ -37,7 +37,9 @@ export const RegisterPage: React.FC = () => {
           className="flex-1 flex flex-col justify-center px-4 sm:px-8 lg:px-12 xl:px-16 py-8 sm:py-12 bg-[#F7F8F7] dark:bg-[#0F1115] lg:bg-white lg:dark:bg-[#0F1115] transition-colors duration-200"
           aria-label="User Registration"
         >
-          <RegisterForm />
+          <div className="dhaanya-page-enter w-full">
+            <RegisterForm />
+          </div>
         </section>
       </main>
     </div>

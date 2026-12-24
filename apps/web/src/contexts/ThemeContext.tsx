@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 
 export type Theme = 'light' | 'dark';
 
@@ -9,6 +9,7 @@ interface ThemeContextType {
 }
 
 const STORAGE_KEY = 'dhaanyaos_theme';
+const THEME_TRANSITION_MS = 320;
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
@@ -26,7 +27,29 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return 'light';
   });
 
+  const transitionTimerRef = useRef<number | null>(null);
+
   const setTheme = (newTheme: Theme) => {
+    if (newTheme === theme) return;
+
+    const root = document.documentElement;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!prefersReducedMotion) {
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+      root.classList.add('dhaanya-theme-transition');
+      // Commit active transition styles cleanly before React & CSS `.dark` classes flip
+      void root.offsetHeight;
+      transitionTimerRef.current = window.setTimeout(() => {
+        root.classList.remove('dhaanya-theme-transition');
+        transitionTimerRef.current = null;
+      }, THEME_TRANSITION_MS);
+    }
+
     setThemeState(newTheme);
     try {
       localStorage.setItem(STORAGE_KEY, newTheme);
@@ -55,6 +78,15 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       metaThemeColor.setAttribute('content', theme === 'dark' ? '#111827' : '#15548A');
     }
   }, [theme]);
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+      document.documentElement.classList.remove('dhaanya-theme-transition');
+    };
+  }, []);
 
   const value = useMemo(
     () => ({

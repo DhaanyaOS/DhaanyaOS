@@ -395,8 +395,10 @@ export const CommoditiesPage: React.FC = () => {
         {/* List / Loading / Empty State */}
         {isLoading ? (
           <CommoditiesPageSkeleton />
-        ) : commodities.length === 0 ? (
-          <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+        ) : (
+          <div key={debouncedSearch} className="dhaanya-page-enter">
+            {commodities.length === 0 ? (
+              <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#2A2F38] flex items-center justify-center text-[#15548A] dark:text-[#F4C452]">
               <Wheat className="w-7 h-7" />
             </div>
@@ -535,6 +537,8 @@ export const CommoditiesPage: React.FC = () => {
                 );
               })}
             </div>
+          </div>
+            )}
           </div>
         )}
       </div>

@@ -1133,14 +1133,19 @@ export const StockApprovalsPage: React.FC = () => {
                   )}
                   {(listLoading || !submissionsLoaded) && submissions.length === 0 ? (
                     <SubmissionListRowsSkeleton count={4} />
-                  ) : submissions.length === 0 ? (
-                    <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.emptyQueue}</p>
                   ) : (
-                    <ul
-                      className={`divide-y divide-[#E5E9EF] dark:divide-[#2A2F38] transition-opacity duration-150 ${
-                        listLoading ? 'opacity-60' : 'opacity-100'
-                      }`}
+                    <div
+                      key={`${warehouseFilter}:${transactionTypeFilter}`}
+                      className="dhaanya-page-enter"
                     >
+                      {submissions.length === 0 ? (
+                        <p className="p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">{copy.emptyQueue}</p>
+                      ) : (
+                        <ul
+                          className={`divide-y divide-[#E5E9EF] dark:divide-[#2A2F38] transition-opacity duration-150 ${
+                            listLoading ? 'opacity-60' : 'opacity-100'
+                          }`}
+                        >
                       {submissions.map((submission) => (
                         <li key={submission.id}>
                           <button
@@ -1165,7 +1170,9 @@ export const StockApprovalsPage: React.FC = () => {
                           </button>
                         </li>
                       ))}
-                    </ul>
+                        </ul>
+                      )}
+                    </div>
                   )}
                   {hasMore && (
                     <div ref={autoLoadSentinelRef} className="border-t border-[#E5E9EF] dark:border-[#2A2F38]">
