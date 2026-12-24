@@ -32,6 +32,8 @@ import { LanguageSelector } from './LanguageSelector';
 import { ThemeToggle } from './ThemeToggle';
 import { SystemStatusBadge } from './SystemStatusBadge';
 import { BrandLogo } from './BrandLogo';
+import { FloatingSelect, FloatingSelectOption } from './FloatingSelect';
+import { SupportedLanguage } from '../i18n/types';
 import { ROUTES, getRoleHomeRoute } from '../lib/routes';
 import { onSessionInvalidated } from '../lib/supabase';
 
@@ -61,7 +63,8 @@ const WorkspaceBrandLogo = React.memo<{
     <BrandLogo
       showWordmark
       wordmark={brandName}
-      wordmarkClassName="hidden sm:inline text-base font-black tracking-[-0.025em] text-[#15548A] dark:text-white leading-none select-none"
+      imgClassName="h-7 sm:h-8 w-auto object-contain"
+      wordmarkClassName="text-sm sm:text-base font-black tracking-[-0.025em] text-[#15548A] dark:text-white leading-none select-none whitespace-nowrap"
     />
   </Link>
 ));
@@ -98,8 +101,17 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
   children,
 }) => {
   const { user, signOut } = useAuth();
-  const { t } = useTranslation();
+  const { language, setLanguage, t } = useTranslation();
   const location = useLocation();
+
+  const languageOptions: FloatingSelectOption[] = useMemo(
+    () => [
+      { value: 'en', label: t.language.en },
+      { value: 'hi', label: t.language.hi },
+      { value: 'mr', label: t.language.mr },
+    ],
+    [t.language.en, t.language.hi, t.language.mr]
+  );
 
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
     try {
@@ -458,9 +470,9 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
 
           {effectiveBusinessName && (
             <>
-              <div className="hidden sm:block h-5 w-px bg-[#E5E9EF] dark:bg-[#2A2F38] shrink-0" />
+              <div className="hidden lg:block h-5 w-px bg-[#E5E9EF] dark:bg-[#2A2F38] shrink-0" />
               <div
-                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] min-w-0 max-w-[220px] md:max-w-xs"
+                className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F7F8F7] dark:bg-[#13161B] border border-[#E5E9EF] dark:border-[#2A2F38] min-w-0 max-w-[220px] md:max-w-xs"
                 title={effectiveBusinessName}
               >
                 <Building2 className="w-3.5 h-3.5 text-[#15548A] dark:text-[#E5E7EB] shrink-0" />
@@ -472,11 +484,13 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
           )}
         </div>
 
-        {/* Right: System Status, Language, Theme, and Mobile/Medium Account Menu */}
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        {/* Right: System Status, Desktop Language/Theme, and Mobile/Medium Account Menu */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <SystemStatusBadge />
-          <LanguageSelector />
-          <ThemeToggle />
+          <div className="hidden lg:flex items-center gap-3">
+            <LanguageSelector />
+            <ThemeToggle />
+          </div>
 
           <div ref={accountMenuRef} className="relative lg:hidden">
             <button
@@ -496,12 +510,15 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
               <div
                 role="dialog"
                 aria-label={t.workspace.accountMenu}
-                className="absolute right-0 mt-2.5 w-[min(calc(100vw-1.5rem),17rem)] sm:w-72 rounded-2xl border border-[#CBD5E1] bg-white/95 p-3.5 sm:p-4 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 backdrop-blur-md dark:border-[#383F4B] dark:bg-[#181B20]/95 dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/20 z-50 space-y-3"
+                className="absolute right-0 mt-2.5 w-[min(calc(100vw-1.5rem),18.5rem)] sm:w-80 rounded-2xl border border-[#CBD5E1] bg-white/95 p-3.5 sm:p-4 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 backdrop-blur-md dark:border-[#383F4B] dark:bg-[#181B20]/95 dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/20 z-50 space-y-3"
               >
                 {effectiveBusinessName && (
-                  <div className="flex items-center gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#2A2F38] dark:bg-[#13161B]">
-                    <Building2 className="h-3.5 w-3.5 shrink-0 text-[#15548A] dark:text-[#E5E7EB]" />
-                    <span className="truncate text-xs font-bold text-[#202B36] dark:text-[#ECEEF2]">
+                  <div className="flex items-center justify-center gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#2A2F38] dark:bg-[#13161B]">
+                    <Building2 className="h-3.5 w-3.5 shrink-0 text-[#15548A] dark:text-[#F4C452]" />
+                    <span
+                      className="truncate text-xs font-bold text-[#202B36] dark:text-[#ECEEF2]"
+                      title={effectiveBusinessName}
+                    >
                       {effectiveBusinessName}
                     </span>
                   </div>
@@ -525,9 +542,32 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                   {renderSignOutButton()}
                 </div>
 
-                <p className="px-0.5 text-[11px] text-[#64748B] dark:text-[#9CA3AF]">
-                  {t.brand.tagline}
-                </p>
+                <div className="border-t border-[#E5E9EF] pt-3 dark:border-[#2A2F38] space-y-2">
+                  <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF]">
+                    {t.workspace.settingsLabel}
+                  </p>
+
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#2A2F38] dark:bg-[#13161B]">
+                    <span className="text-xs font-semibold text-[#202B36] dark:text-[#ECEEF2]">
+                      {t.workspace.themeLabel}
+                    </span>
+                    <ThemeToggle />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#2A2F38] dark:bg-[#13161B]">
+                    <span className="text-xs font-semibold text-[#202B36] dark:text-[#ECEEF2]">
+                      {t.workspace.languageLabel}
+                    </span>
+                    <FloatingSelect
+                      ariaLabel={t.language.selectorLabel}
+                      value={language}
+                      onChange={(nextLang) => setLanguage(nextLang as SupportedLanguage)}
+                      options={languageOptions}
+                      className="w-28 shrink-0"
+                      triggerClassName="h-8 rounded-lg px-2.5 text-xs font-semibold"
+                    />
+                  </div>
+                </div>
               </div>
             )}
           </div>

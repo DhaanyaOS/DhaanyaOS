@@ -99,6 +99,9 @@ export interface TranslationSchema {
     navEmployeeSubmissions: string;
     navMoreOptions: string;
     accountMenu: string;
+    settingsLabel: string;
+    themeLabel: string;
+    languageLabel: string;
     totalWarehouses: string;
     activeWarehouses: string;
     manageWarehouses: string;
