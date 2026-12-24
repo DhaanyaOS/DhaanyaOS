@@ -35,6 +35,8 @@ export const EmployeeWarehousesPage: React.FC = () => {
   );
   const [hasLoadedData, setHasLoadedData] = useState(Boolean(cachedOverview));
   const [isLoadingData, setIsLoadingData] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
 
   const loadWarehouses = useCallback(
@@ -92,22 +94,51 @@ export const EmployeeWarehousesPage: React.FC = () => {
     [combinedError, isLoading, warehouses.length]
   );
 
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await loadWarehouses(true);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [loadWarehouses]);
+
+  const handleRetry = useCallback(async () => {
+    setIsRetrying(true);
+    try {
+      if (accessError) await retryAccess();
+      else await loadWarehouses(true);
+    } finally {
+      setIsRetrying(false);
+    }
+  }, [accessError, loadWarehouses, retryAccess]);
+
   const headerActions = useMemo(
     () =>
       !combinedError ? (
         <button
           type="button"
-          onClick={() => void loadWarehouses(true)}
-          disabled={isLoadingData || isAccessLoading}
+          onClick={() => void handleRefresh()}
+          disabled={isRefreshing || isLoadingData || isAccessLoading}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] text-xs font-semibold text-[#202B36] dark:text-[#ECEEF2] hover:border-[#15548A] dark:hover:border-[#525B6B] transition-colors disabled:opacity-50"
         >
           <RefreshCw
-            className={`w-3.5 h-3.5 ${isLoadingData || isAccessLoading ? 'animate-spin' : ''}`}
+            className={`w-3.5 h-3.5 ${isRefreshing || isLoadingData || isAccessLoading ? 'animate-spin' : ''}`}
           />
-          <span>{t.employeeHome.retryButton}</span>
+          <span>
+            {isRefreshing ? t.workspace.refreshingButton : t.workspace.refreshButton}
+          </span>
         </button>
       ) : null,
-    [combinedError, isAccessLoading, isLoadingData, loadWarehouses, t.employeeHome.retryButton]
+    [
+      combinedError,
+      handleRefresh,
+      isAccessLoading,
+      isLoadingData,
+      isRefreshing,
+      t.workspace.refreshButton,
+      t.workspace.refreshingButton,
+    ]
   );
 
   return (
@@ -136,14 +167,12 @@ export const EmployeeWarehousesPage: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => {
-                if (accessError) void retryAccess();
-                else void loadWarehouses();
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm transition-colors"
+              disabled={isRetrying}
+              onClick={() => void handleRetry()}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm transition-colors disabled:opacity-60"
             >
-              <RefreshCw className="w-4 h-4" />
-              <span>{t.employeeHome.retryButton}</span>
+              <RefreshCw className={`w-4 h-4 ${isRetrying ? 'animate-spin' : ''}`} />
+              <span>{isRetrying ? t.workspace.retryingButton : t.employeeHome.retryButton}</span>
             </button>
           </div>
         ) : (

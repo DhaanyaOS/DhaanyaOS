@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import {
   LayoutDashboard,
   Warehouse as WarehouseIcon,
@@ -34,6 +35,7 @@ import { SystemStatusBadge } from './SystemStatusBadge';
 import { BrandLogo } from './BrandLogo';
 import { FloatingSelect, FloatingSelectOption } from './FloatingSelect';
 import { WorkspaceLoadingScreen } from './ShimmerSkeletons';
+import { MODAL_EXIT_MS, useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { SupportedLanguage } from '../i18n/types';
 import { getCurrentBusiness, peekCachedCurrentBusiness } from '../lib/api';
 import { ROUTES, getRoleHomeRoute } from '../lib/routes';
@@ -124,9 +126,14 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
   });
   const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const { shouldRender: shouldRenderAccountMenu, isClosing: isAccountMenuClosing } =
+    useAnimatedPresence(accountMenuOpen, MODAL_EXIT_MS);
+  const { shouldRender: shouldRenderMoreOptions, isClosing: isMoreOptionsClosing } =
+    useAnimatedPresence(moreOptionsOpen, MODAL_EXIT_MS);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const accountPopoverRef = useRef<HTMLDivElement | null>(null);
 
   // Close floating popovers automatically after navigation
   useEffect(() => {
@@ -161,9 +168,9 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
       if (
         accountMenuOpen &&
-        accountMenuRef.current &&
         event.target instanceof Node &&
-        !accountMenuRef.current.contains(event.target)
+        !accountMenuRef.current?.contains(event.target) &&
+        !accountPopoverRef.current?.contains(event.target)
       ) {
         setAccountMenuOpen(false);
       }
@@ -515,12 +522,29 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
               {renderAvatar()}
             </button>
 
-            {accountMenuOpen && (
-              <div
-                role="dialog"
-                aria-label={t.workspace.accountMenu}
-                className="absolute right-0 mt-2.5 w-[min(calc(100vw-1.5rem),18.5rem)] sm:w-80 rounded-2xl border border-[#CBD5E1] bg-white/95 p-3.5 sm:p-4 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 backdrop-blur-md dark:border-[#383F4B] dark:bg-[#181B20]/95 dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/20 z-50 space-y-3"
-              >
+            {shouldRenderAccountMenu &&
+              typeof document !== 'undefined' &&
+              createPortal(
+                <>
+                  <button
+                    type="button"
+                    aria-label={t.workspace.closeDialog}
+                    onClick={() => setAccountMenuOpen(false)}
+                    className={`fixed inset-0 z-[55] bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px] lg:hidden ${
+                      isAccountMenuClosing ? 'dhaanya-backdrop-out pointer-events-none' : 'dhaanya-backdrop-in'
+                    }`}
+                  />
+                  <div
+                    ref={accountPopoverRef}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={t.workspace.accountMenu}
+                    className={`fixed top-[4.25rem] right-3.5 sm:right-6 md:right-8 z-[60] w-[min(calc(100vw-1.5rem),18.5rem)] sm:w-80 rounded-2xl border border-[#CBD5E1] bg-white/95 p-3.5 sm:p-4 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 backdrop-blur-md dark:border-[#383F4B] dark:bg-[#181B20]/95 dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/20 space-y-3 lg:hidden ${
+                      isAccountMenuClosing
+                        ? 'dhaanya-popover-down-out pointer-events-none'
+                        : 'dhaanya-popover-down-in'
+                    }`}
+                  >
                 {effectiveBusinessName && (
                   <div className="flex items-center justify-center gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 dark:border-[#2A2F38] dark:bg-[#13161B]">
                     <Building2 className="h-3.5 w-3.5 shrink-0 text-[#15548A] dark:text-[#F4C452]" />
@@ -577,8 +601,10 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                     />
                   </div>
                 </div>
-              </div>
-            )}
+                  </div>
+                </>,
+                document.body
+              )}
           </div>
         </div>
       </header>
@@ -689,21 +715,25 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
       {mobilePrimaryItems.length > 0 && (
         <>
           {/* Backdrop when Owner "More options" floating popup is open */}
-          {moreOptionsOpen && ownerMoreOptions.length > 0 && (
+          {shouldRenderMoreOptions && ownerMoreOptions.length > 0 && (
             <button
               type="button"
               onClick={() => setMoreOptionsOpen(false)}
               aria-label={t.workspace.closeDialog}
-              className="fixed inset-0 z-40 bg-slate-900/25 backdrop-blur-[1px] lg:hidden"
+              className={`fixed inset-0 z-40 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px] lg:hidden ${
+                isMoreOptionsClosing ? 'dhaanya-backdrop-out pointer-events-none' : 'dhaanya-backdrop-in'
+              }`}
             />
           )}
 
           {/* Owner "More options" 2x2 Floating Glass Popup above bottom bar */}
-          {moreOptionsOpen && ownerMoreOptions.length > 0 && (
+          {shouldRenderMoreOptions && ownerMoreOptions.length > 0 && (
             <div
               role="dialog"
               aria-label={t.workspace.navMoreOptions}
-              className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:bottom-[5rem] md:bottom-[5.25rem] left-1/2 -translate-x-1/2 sm:left-auto sm:right-6 md:right-8 sm:translate-x-0 z-[46] w-[min(calc(100vw-1.5rem),22rem)] sm:w-[23rem] md:w-[24rem] rounded-3xl border border-[#E2E8F0]/90 bg-white/92 p-3.5 sm:p-4 md:p-5 shadow-[0_22px_54px_-10px_rgba(21,84,138,0.28),0_8px_22px_-6px_rgba(15,23,42,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl dark:border-[#323843]/90 dark:bg-[#181B20]/94 dark:shadow-[0_26px_58px_-10px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.06)] lg:hidden"
+              className={`fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:bottom-[5rem] md:bottom-[5.25rem] left-1/2 -translate-x-1/2 sm:left-auto sm:right-6 md:right-8 sm:translate-x-0 z-[46] w-[min(calc(100vw-1.5rem),22rem)] sm:w-[23rem] md:w-[24rem] rounded-3xl border border-[#E2E8F0]/90 bg-white/92 p-3.5 sm:p-4 md:p-5 shadow-[0_22px_54px_-10px_rgba(21,84,138,0.28),0_8px_22px_-6px_rgba(15,23,42,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl dark:border-[#323843]/90 dark:bg-[#181B20]/94 dark:shadow-[0_26px_58px_-10px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.06)] lg:hidden ${
+                isMoreOptionsClosing ? 'dhaanya-sheet-up-out pointer-events-none' : 'dhaanya-sheet-up-in'
+              }`}
             >
               <div className="mb-3 flex items-center justify-between gap-2 px-1">
                 <div className="flex items-center gap-2">

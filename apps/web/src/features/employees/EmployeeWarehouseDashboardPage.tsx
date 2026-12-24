@@ -208,12 +208,14 @@ export const EmployeeWarehouseDashboardPage: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => void loadWarehouseStock()}
+                    onClick={() => void loadWarehouseStock(true)}
                     disabled={isLoadingStock}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-[#F7F8F7] dark:bg-[#13161B] text-xs font-semibold text-[#202B36] dark:text-[#ECEEF2] hover:border-[#15548A] dark:hover:border-[#525B6B] transition-colors disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isLoadingStock ? 'animate-spin' : ''}`} />
-                    <span>{t.employeeHome.retryButton}</span>
+                    <span>
+                      {isLoadingStock ? t.workspace.refreshingButton : t.workspace.refreshButton}
+                    </span>
                   </button>
 
                   <Link

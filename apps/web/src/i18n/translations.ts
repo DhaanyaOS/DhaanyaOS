@@ -139,6 +139,10 @@ export const translations: Record<SupportedLanguage, TranslationSchema> = {
       systemOfflineHint: 'Backend server is waking up or offline (click to retry)',
       confirmationTitle: 'Confirmation',
       okButton: 'OK',
+      refreshButton: 'Refresh',
+      refreshingButton: 'Refreshing...',
+      retryButton: 'Retry',
+      retryingButton: 'Retrying...',
     },
     warehouses: {
       pageTitle: 'Warehouses',
@@ -1011,6 +1015,10 @@ export const translations: Record<SupportedLanguage, TranslationSchema> = {
       systemOfflineHint: 'सर्वर चालू हो रहा है या ऑफ़लाइन है (फिर से कोशिश के लिए क्लिक करें)',
       confirmationTitle: 'पुष्टि',
       okButton: 'ठीक है',
+      refreshButton: 'रीफ्रेश करें',
+      refreshingButton: 'रीफ्रेश हो रहा है...',
+      retryButton: 'दोबारा कोशिश करें',
+      retryingButton: 'दोबारा कोशिश हो रही है...',
     },
     warehouses: {
       pageTitle: 'गोदाम',
@@ -1883,6 +1891,10 @@ export const translations: Record<SupportedLanguage, TranslationSchema> = {
       systemOfflineHint: 'सर्व्हर सुरू होत आहे किंवा ऑफलाइन आहे (पुन्हा प्रयत्न करण्यासाठी क्लिक करा)',
       confirmationTitle: 'खात्री',
       okButton: 'ठीक आहे',
+      refreshButton: 'रिफ्रेश करा',
+      refreshingButton: 'रिफ्रेश होत आहे...',
+      retryButton: 'पुन्हा प्रयत्न करा',
+      retryingButton: 'पुन्हा प्रयत्न करत आहे...',
     },
     warehouses: {
       pageTitle: 'गोदामे',

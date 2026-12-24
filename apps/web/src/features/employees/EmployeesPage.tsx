@@ -26,7 +26,9 @@ import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
 import { FloatingSelect } from '../../components/FloatingSelect';
+import { FloatingModalPortal } from '../../components/FloatingModalPortal';
 import { SuccessDialog } from '../../components/SuccessDialog';
+import { useActiveSnapshot } from '../../hooks/useAnimatedPresence';
 import {
   EmployeesPageSkeleton,
   WarehouseAssignmentModalSkeleton,
@@ -93,10 +95,12 @@ export const EmployeesPage: React.FC = () => {
 
   // Success dialog state
   const [invitationResult, setInvitationResult] = useState<EmployeeInvitationResult | null>(null);
+  const activeInvitationResult = useActiveSnapshot(invitationResult, Boolean(invitationResult));
   const [copied, setCopied] = useState(false);
 
   // Assign Warehouse modal state
   const [assigningEmployee, setAssigningEmployee] = useState<ActiveEmployee | null>(null);
+  const activeAssigningEmployee = useActiveSnapshot(assigningEmployee, Boolean(assigningEmployee));
   const [availableWarehouses, setAvailableWarehouses] = useState<Warehouse[]>([]);
   const [isLoadingWarehouses, setIsLoadingWarehouses] = useState(false);
   const [selectedWarehouseIds, setSelectedWarehouseIds] = useState<string[]>([]);
@@ -709,14 +713,16 @@ export const EmployeesPage: React.FC = () => {
       </div>
 
       {/* Assign Warehouse Modal */}
-      {assigningEmployee && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="assign-warehouse-dialog-title"
-        >
-          <div className="w-full max-w-lg bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200 space-y-5">
+      <FloatingModalPortal
+        isOpen={Boolean(assigningEmployee)}
+        onClose={closeAssignDialog}
+        disableBackdropClose={isSavingAssignments}
+        ariaLabelledBy="assign-warehouse-dialog-title"
+        backdropClassName="z-50 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px]"
+        panelClassName="w-full max-w-lg bg-white dark:bg-[#181B20] border border-[#CBD5E1] dark:border-[#383F4B] rounded-2xl p-6 sm:p-7 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15 transition-colors duration-200 space-y-5"
+      >
+            {activeAssigningEmployee && (
+              <>
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
@@ -729,9 +735,9 @@ export const EmployeesPage: React.FC = () => {
                 <p className="mt-1 text-xs sm:text-sm text-[#64748B] dark:text-[#9CA3AF]">
                   {t.employees.assignModalSubtitle}{' '}
                   <span className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
-                    {assigningEmployee.fullName}
+                    {activeAssigningEmployee.fullName}
                   </span>
-                  {assigningEmployee.employeeCode ? ` (${assigningEmployee.employeeCode})` : ''}.
+                  {activeAssigningEmployee.employeeCode ? ` (${activeAssigningEmployee.employeeCode})` : ''}.
                 </p>
               </div>
               <button
@@ -842,19 +848,19 @@ export const EmployeesPage: React.FC = () => {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+              </>
+            )}
+      </FloatingModalPortal>
 
       {/* Invite Employee Dialog */}
-      {inviteDialogOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="invite-employee-dialog-title"
-        >
-          <div className="w-full max-w-md bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200">
+      <FloatingModalPortal
+        isOpen={inviteDialogOpen}
+        onClose={closeInviteDialog}
+        disableBackdropClose={isSubmitting}
+        ariaLabelledBy="invite-employee-dialog-title"
+        backdropClassName="z-50 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px]"
+        panelClassName="w-full max-w-md bg-white dark:bg-[#181B20] border border-[#CBD5E1] dark:border-[#383F4B] rounded-2xl p-6 sm:p-7 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15 transition-colors duration-200"
+      >
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
                 <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
@@ -957,19 +963,18 @@ export const EmployeesPage: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </FloatingModalPortal>
 
       {/* Invitation Success Dialog */}
-      {invitationResult && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="invite-success-dialog-title"
-        >
-          <div className="w-full max-w-lg bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200 space-y-5">
+      <FloatingModalPortal
+        isOpen={Boolean(invitationResult)}
+        onClose={() => setInvitationResult(null)}
+        ariaLabelledBy="invite-success-dialog-title"
+        backdropClassName="z-50 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px]"
+        panelClassName="w-full max-w-lg bg-white dark:bg-[#181B20] border border-[#CBD5E1] dark:border-[#383F4B] rounded-2xl p-6 sm:p-7 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15 transition-colors duration-200 space-y-5"
+      >
+            {activeInvitationResult && (
+              <>
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
@@ -1005,7 +1010,7 @@ export const EmployeesPage: React.FC = () => {
                   <span>{t.employees.employeeNameLabel}</span>
                 </span>
                 <span className="text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
-                  {invitationResult.fullName}
+                  {activeInvitationResult.fullName}
                 </span>
               </div>
 
@@ -1015,7 +1020,7 @@ export const EmployeesPage: React.FC = () => {
                   <span>{t.employees.expiresAtLabel}</span>
                 </span>
                 <span className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
-                  {formatExpiryDate(invitationResult.expiresAt)}
+                  {formatExpiryDate(activeInvitationResult.expiresAt)}
                 </span>
               </div>
 
@@ -1025,7 +1030,7 @@ export const EmployeesPage: React.FC = () => {
                   <span>{t.employees.invitationLinkLabel}</span>
                 </span>
                 <div className="p-2.5 rounded-lg bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] font-mono text-[11px] text-[#202B36] dark:text-[#ECEEF2] break-all select-all">
-                  {invitationResult.invitationUrl}
+                  {activeInvitationResult.invitationUrl}
                 </div>
               </div>
             </div>
@@ -1071,9 +1076,9 @@ export const EmployeesPage: React.FC = () => {
                 {t.employees.doneButton}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+              </>
+            )}
+      </FloatingModalPortal>
     </WorkspaceLayout>
   );
 };

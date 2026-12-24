@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -15,6 +14,7 @@ import {
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
+import { FloatingModalPortal } from '../../components/FloatingModalPortal';
 import { OwnerEmployeeDetailSkeleton } from '../../components/ShimmerSkeletons';
 import { ScopedStockHistorySection } from '../stock/ScopedStockHistorySection';
 import { useTranslation } from '../../i18n/LanguageContext';
@@ -321,22 +321,14 @@ export const OwnerEmployeeDetailsPage: React.FC = () => {
       </div>
 
       {/* Dummy Paycheck Details Modal */}
-      {isPaycheckModalOpen &&
-        employee &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-[2px]"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="employee-paycheck-modal-title"
-            onClick={(event) => {
-              if (event.target === event.currentTarget) {
-                setIsPaycheckModalOpen(false);
-              }
-            }}
-          >
-            <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#E5E9EF] bg-white shadow-2xl dark:border-[#2A2F38] dark:bg-[#181B20]">
+      {employee && (
+        <FloatingModalPortal
+          isOpen={isPaycheckModalOpen}
+          onClose={() => setIsPaycheckModalOpen(false)}
+          ariaLabelledBy="employee-paycheck-modal-title"
+          backdropClassName="z-50 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px]"
+          panelClassName="w-full max-w-md overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
+        >
               <header className="flex items-start justify-between gap-4 border-b border-[#E5E9EF] px-5 py-4 dark:border-[#2A2F38]">
                 <div>
                   <div className="mb-1.5 h-1 w-8 rounded-full bg-[#F4B51B]" />
@@ -410,10 +402,8 @@ export const OwnerEmployeeDetailsPage: React.FC = () => {
                   {t.commodities.cancelButton}
                 </button>
               </footer>
-            </div>
-          </div>,
-          document.body
-        )}
+        </FloatingModalPortal>
+      )}
     </WorkspaceLayout>
   );
 };

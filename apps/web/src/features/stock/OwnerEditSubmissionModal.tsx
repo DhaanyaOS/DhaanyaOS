@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -13,7 +12,9 @@ import {
 } from 'lucide-react';
 import { FloatingCombobox, FloatingComboboxOption } from '../../components/FloatingCombobox';
 import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingSelect';
+import { FloatingModalPortal } from '../../components/FloatingModalPortal';
 import { SkeletonBox } from '../../components/ShimmerSkeletons';
+import { useActiveSnapshot } from '../../hooks/useAnimatedPresence';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   getWarehouseCommodities,
@@ -366,11 +367,13 @@ export const OwnerEditSubmissionModal: React.FC<OwnerEditSubmissionModalProps> =
     return null;
   };
 
-  if (!isOpen || !submission || typeof document === 'undefined') {
+  const activeSubmission = useActiveSnapshot(submission, isOpen);
+
+  if (!activeSubmission) {
     return null;
   }
 
-  const isPending = submission.status === 'PENDING_APPROVAL';
+  const isPending = activeSubmission.status === 'PENDING_APPROVAL';
 
   const updateLine = (key: string, patch: Partial<EditableLine>) => {
     setSaveError(null);
@@ -379,7 +382,7 @@ export const OwnerEditSubmissionModal: React.FC<OwnerEditSubmissionModalProps> =
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (saving || loadingCommodities) return;
+    if (saving || loadingCommodities || !activeSubmission) return;
     const validationError = getFirstValidationError();
     if (validationError) {
       setSaveError(validationError);
@@ -388,8 +391,8 @@ export const OwnerEditSubmissionModal: React.FC<OwnerEditSubmissionModalProps> =
     setSaving(true);
     setSaveError(null);
     try {
-      const result = await ownerEditStockSubmission(submission.id, {
-        expectedUpdatedAt: submission.updated_at,
+      const result = await ownerEditStockSubmission(activeSubmission.id, {
+        expectedUpdatedAt: activeSubmission.updated_at,
         warehouseId,
         transactionType,
         referenceNumber: referenceNumber.trim() || null,
@@ -410,20 +413,15 @@ export const OwnerEditSubmissionModal: React.FC<OwnerEditSubmissionModalProps> =
     }
   };
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[105] flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 dark:bg-slate-950/65 backdrop-blur-[3px] overscroll-contain"
-      onClick={() => {
-        if (!saving) onClose();
-      }}
+  return (
+    <FloatingModalPortal
+      isOpen={Boolean(isOpen && submission)}
+      onClose={onClose}
+      disableBackdropClose={saving}
+      ariaLabelledBy="owner-edit-submission-modal-title"
+      backdropClassName="z-[105] p-3 sm:p-4 bg-slate-900/40 dark:bg-slate-950/65 backdrop-blur-[3px] overscroll-contain"
+      panelClassName="w-full max-w-4xl max-h-[90dvh] flex flex-col rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] overflow-hidden"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="owner-edit-submission-modal-title"
-        onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-4xl max-h-[90dvh] flex flex-col rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] overflow-hidden"
-      >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5E9EF] px-5 py-4 dark:border-[#2A2F38]">
           <div className="min-w-0">
             <div className="mb-1 h-1 w-8 rounded-full bg-[#F4B51B]" aria-hidden="true" />
@@ -471,12 +469,12 @@ export const OwnerEditSubmissionModal: React.FC<OwnerEditSubmissionModalProps> =
             <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-[#202B36] dark:text-[#ECEEF2]">
               <span>
                 <strong className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.date}:</strong>{' '}
-                {submission.transaction_date}
+                {activeSubmission.transaction_date}
               </span>
               <span className="inline-flex items-center gap-1">
                 <Clock className="h-3 w-3 text-[#64748B] dark:text-[#9CA3AF]" aria-hidden="true" />
                 <strong className="text-[#64748B] dark:text-[#9CA3AF]">{approvalsCopy.submittedAt}:</strong>{' '}
-                {new Date(submission.submitted_at).toLocaleString()}
+                {new Date(activeSubmission.submitted_at).toLocaleString()}
               </span>
             </div>
           </div>
@@ -953,8 +951,6 @@ export const OwnerEditSubmissionModal: React.FC<OwnerEditSubmissionModalProps> =
             </button>
           </div>
         </div>
-      </div>
-    </div>,
-    document.body
+    </FloatingModalPortal>
   );
 };

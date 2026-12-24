@@ -31,6 +31,7 @@ export const EmployeeStockMovementPage: React.FC = () => {
 
   const [overview, setOverview] = useState<StockOverviewResponse | null>(null);
   const [stockError, setStockError] = useState<string | null>(null);
+  const [isRetrying, setIsRetrying] = useState(false);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>(
     () => searchParams.get('warehouseId') || ''
   );
@@ -237,14 +238,16 @@ export const EmployeeStockMovementPage: React.FC = () => {
             </div>
             <button
               type="button"
+              disabled={isRetrying}
               onClick={() => {
-                if (accessError) void retryAccess();
-                else void loadOverview();
+                setIsRetrying(true);
+                const task = accessError ? retryAccess() : loadOverview();
+                void Promise.resolve(task).finally(() => setIsRetrying(false));
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm transition-colors disabled:opacity-60"
             >
-              <RefreshCw className="w-4 h-4" />
-              <span>{t.employeeHome.retryButton}</span>
+              <RefreshCw className={`w-4 h-4 ${isRetrying ? 'animate-spin' : ''}`} />
+              <span>{isRetrying ? t.workspace.retryingButton : t.employeeHome.retryButton}</span>
             </button>
           </div>
         ) : (

@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -19,6 +18,7 @@ import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingS
 import { FloatingCombobox, FloatingComboboxOption } from '../../components/FloatingCombobox';
 import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
+import { FloatingModalPortal } from '../../components/FloatingModalPortal';
 import { SuccessDialog } from '../../components/SuccessDialog';
 import {
   buildStockSummaryFromHistoryEntry,
@@ -1585,20 +1585,13 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
       </FloatingDetailModal>
 
       {/* Floating Filters Container for Medium & Small Screens (< lg) */}
-      {isFilterModalOpen &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px] overscroll-contain lg:hidden"
-            onClick={closeFilterModal}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="scoped-history-filters-modal-title"
-              onClick={(event) => event.stopPropagation()}
-              className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
-            >
+      <FloatingModalPortal
+        isOpen={isFilterModalOpen}
+        onClose={closeFilterModal}
+        ariaLabelledBy="scoped-history-filters-modal-title"
+        backdropClassName="z-[90] bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px] overscroll-contain lg:hidden"
+        panelClassName="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
+      >
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5E9EF] px-4 py-3 dark:border-[#2A2F38]">
                 <div className="min-w-0 space-y-1">
                   <div className="h-1 w-7 rounded-full bg-[#F4B51B]" aria-hidden="true" />
@@ -1815,10 +1808,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                   </button>
                 </div>
               </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      </FloatingModalPortal>
 
       <OwnerEditSubmissionModal
         isOpen={Boolean(editTargetDetail)}

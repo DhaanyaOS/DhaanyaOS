@@ -130,9 +130,177 @@ body {
   );
 }
 
+@keyframes dhaanya-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dhaanya-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dhaanya-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dhaanya-modal-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+}
+
+@keyframes dhaanya-sheet-up-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dhaanya-sheet-up-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.96);
+  }
+}
+
+@keyframes dhaanya-popover-down-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dhaanya-popover-down-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.97);
+  }
+}
+
+@keyframes dhaanya-popover-up-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dhaanya-popover-up-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.97);
+  }
+}
+
+.dhaanya-backdrop-in {
+  animation: dhaanya-backdrop-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dhaanya-backdrop-out {
+  animation: dhaanya-backdrop-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.dhaanya-modal-in {
+  will-change: transform, opacity;
+  animation: dhaanya-modal-in 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dhaanya-modal-out {
+  will-change: transform, opacity;
+  animation: dhaanya-modal-out 165ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.dhaanya-sheet-up-in {
+  will-change: transform, opacity;
+  animation: dhaanya-sheet-up-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dhaanya-sheet-up-out {
+  will-change: transform, opacity;
+  animation: dhaanya-sheet-up-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.dhaanya-popover-down-in {
+  transform-origin: top center;
+  will-change: transform, opacity;
+  animation: dhaanya-popover-down-in 165ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dhaanya-popover-down-out {
+  transform-origin: top center;
+  will-change: transform, opacity;
+  animation: dhaanya-popover-down-out 135ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.dhaanya-popover-up-in {
+  transform-origin: bottom center;
+  will-change: transform, opacity;
+  animation: dhaanya-popover-up-in 165ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dhaanya-popover-up-out {
+  transform-origin: bottom center;
+  will-change: transform, opacity;
+  animation: dhaanya-popover-up-out 135ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .dhaanya-shimmer::after {
-    animation: none;
+  .dhaanya-shimmer::after,
+  .dhaanya-backdrop-in,
+  .dhaanya-backdrop-out,
+  .dhaanya-modal-in,
+  .dhaanya-modal-out,
+  .dhaanya-sheet-up-in,
+  .dhaanya-sheet-up-out,
+  .dhaanya-popover-down-in,
+  .dhaanya-popover-down-out,
+  .dhaanya-popover-up-in,
+  .dhaanya-popover-up-out {
+    animation: none !important;
   }
 }
 

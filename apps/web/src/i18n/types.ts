@@ -138,6 +138,10 @@ export interface TranslationSchema {
     systemOfflineHint: string;
     confirmationTitle: string;
     okButton: string;
+    refreshButton: string;
+    refreshingButton: string;
+    retryButton: string;
+    retryingButton: string;
   };
   warehouses: {
     pageTitle: string;

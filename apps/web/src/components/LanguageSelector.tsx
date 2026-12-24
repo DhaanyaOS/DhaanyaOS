@@ -2,10 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Globe } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext';
 import { SupportedLanguage } from '../i18n/types';
+import { POPOVER_EXIT_MS, useAnimatedPresence } from '../hooks/useAnimatedPresence';
 
 export const LanguageSelector: React.FC<{ className?: string }> = React.memo(({ className = '' }) => {
   const { language, setLanguage, t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
+  const { shouldRender: shouldRenderMenu, isClosing: isMenuClosing } = useAnimatedPresence(
+    isOpen,
+    POPOVER_EXIT_MS
+  );
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
   const options: { code: SupportedLanguage; label: string; short: string }[] = useMemo(
@@ -74,11 +79,13 @@ export const LanguageSelector: React.FC<{ className?: string }> = React.memo(({ 
           </button>
         </div>
 
-        {isOpen && (
+        {shouldRenderMenu && (
           <div
             role="menu"
             aria-label={t.language.selectorLabel}
-            className="absolute right-0 mt-2 w-44 rounded-2xl bg-white dark:bg-[#181B20] border border-[#CBD5E1] dark:border-[#383F4B] shadow-[0_14px_34px_-6px_rgba(21,84,138,0.22),0_6px_14px_-4px_rgba(15,23,42,0.12)] ring-1 ring-[#15548A]/10 dark:shadow-[0_18px_38px_-6px_rgba(0,0,0,0.65),0_4px_14px_-2px_rgba(0,0,0,0.45)] dark:ring-[#4B5563]/15 p-1.5 z-50"
+            className={`absolute right-0 mt-2 w-44 rounded-2xl bg-white dark:bg-[#181B20] border border-[#CBD5E1] dark:border-[#383F4B] shadow-[0_14px_34px_-6px_rgba(21,84,138,0.22),0_6px_14px_-4px_rgba(15,23,42,0.12)] ring-1 ring-[#15548A]/10 dark:shadow-[0_18px_38px_-6px_rgba(0,0,0,0.65),0_4px_14px_-2px_rgba(0,0,0,0.45)] dark:ring-[#4B5563]/15 p-1.5 z-50 ${
+              isMenuClosing ? 'dhaanya-popover-down-out pointer-events-none' : 'dhaanya-popover-down-in'
+            }`}
           >
             <div className="space-y-1">
               {options.map((option) => {

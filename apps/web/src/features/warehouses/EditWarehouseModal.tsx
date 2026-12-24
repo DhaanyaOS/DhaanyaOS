@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -15,6 +14,8 @@ import { useTranslation } from '../../i18n/LanguageContext';
 import { FormInput } from '../../components/FormInput';
 import { FloatingSelect } from '../../components/FloatingSelect';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { FloatingModalPortal } from '../../components/FloatingModalPortal';
+import { useActiveSnapshot } from '../../hooks/useAnimatedPresence';
 import {
   CommodityMultiSelect,
   InlineCreateCommodityResult,
@@ -453,26 +454,21 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
     setConfirmSaveOpen(true);
   };
 
-  if (!modalVisible || !warehouse || typeof document === 'undefined') {
+  const activeWarehouse = useActiveSnapshot(warehouse, modalVisible);
+
+  if (!activeWarehouse) {
     return null;
   }
 
   return (
     <>
-      {createPortal(
-        <div
-          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px] overscroll-contain"
-          onClick={() => {
-            if (!isSubmitting && !confirmSaveOpen) onClose();
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="edit-warehouse-modal-title"
-            onClick={(event) => event.stopPropagation()}
-            className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
-          >
+      <FloatingModalPortal
+        isOpen={Boolean(modalVisible && warehouse)}
+        onClose={onClose}
+        disableBackdropClose={isSubmitting || confirmSaveOpen}
+        ariaLabelledBy="edit-warehouse-modal-title"
+        panelClassName="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
+      >
             <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E5E9EF] px-5 py-4 dark:border-[#2A2F38] sm:px-6">
               <div className="min-w-0">
                 <div className="mb-1.5 h-1 w-7 rounded-full bg-[#F4B51B]" aria-hidden="true" />
@@ -504,7 +500,7 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
                 </span>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] text-xs font-mono font-bold text-[#15548A] dark:text-[#E5E7EB]">
                   <Hash className="w-3.5 h-3.5" />
-                  <span>{warehouse.warehouseCode}</span>
+                  <span>{activeWarehouse.warehouseCode}</span>
                 </span>
               </div>
 
@@ -632,7 +628,7 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
                   onChange={setSelectedCommodityIds}
                   isLoading={isLoadingCommodities}
                   error={commoditiesLoadError}
-                  onRetry={() => void loadCommoditiesForWarehouse(warehouse.id)}
+                  onRetry={() => void loadCommoditiesForWarehouse(activeWarehouse.id)}
                   disabled={isSubmitting}
                   onNavigateToCatalogue={() => {
                     onClose();
@@ -672,10 +668,7 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
                 </div>
               </form>
             </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      </FloatingModalPortal>
 
       <ConfirmDialog
         isOpen={confirmSaveOpen}
@@ -684,9 +677,9 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs px-2 py-0.5 rounded bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38]">
-                {warehouse.warehouseCode}
+                {activeWarehouse.warehouseCode}
               </span>
-              <span>{values.name.trim() || warehouse.name}</span>
+              <span>{values.name.trim() || activeWarehouse.name}</span>
             </div>
             <div className="text-xs font-medium text-[#64748B] dark:text-[#9CA3AF]">
               {[

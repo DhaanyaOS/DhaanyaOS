@@ -102,7 +102,7 @@ export const RoleHomeRedirect: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white transition-colors"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Retry</span>
+              <span>{t.workspace.retryButton}</span>
             </button>
             <button
               type="button"

@@ -18,6 +18,7 @@ import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
+import { FloatingModalPortal } from '../../components/FloatingModalPortal';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SuccessDialog } from '../../components/SuccessDialog';
 import { CommoditiesPageSkeleton } from '../../components/ShimmerSkeletons';
@@ -47,6 +48,7 @@ export const CommoditiesPage: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(!(cachedBusiness && cachedCommoditiesRes));
   const [isSearching, setIsSearching] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
   const [business, setBusiness] = useState<BusinessData | null>(cachedBusiness);
   const [commodities, setCommodities] = useState<BusinessCommodity[]>(cachedList);
   const [summaryCounts, setSummaryCounts] = useState({
@@ -377,11 +379,15 @@ export const CommoditiesPage: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => fetchCatalogue(debouncedSearch, false)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200 text-xs font-semibold hover:opacity-90"
+              disabled={isRetrying}
+              onClick={() => {
+                setIsRetrying(true);
+                void fetchCatalogue(debouncedSearch, false).finally(() => setIsRetrying(false));
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200 text-xs font-semibold hover:opacity-90 disabled:opacity-60"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>{t.commodities.retryButton}</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isRetrying ? 'animate-spin' : ''}`} />
+              <span>{isRetrying ? t.workspace.retryingButton : t.commodities.retryButton}</span>
             </button>
           </div>
         )}
@@ -534,14 +540,14 @@ export const CommoditiesPage: React.FC = () => {
       </div>
 
       {/* Add / Edit Commodity Modal */}
-      {formModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="commodity-form-modal-title"
-        >
-          <div className="w-full max-w-md bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-7 shadow-xl transition-colors duration-200">
+      <FloatingModalPortal
+        isOpen={formModalOpen}
+        onClose={closeFormModal}
+        disableBackdropClose={isSubmittingForm}
+        ariaLabelledBy="commodity-form-modal-title"
+        backdropClassName="z-50 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px]"
+        panelClassName="w-full max-w-md bg-white dark:bg-[#181B20] border border-[#CBD5E1] dark:border-[#383F4B] rounded-2xl p-6 sm:p-7 shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15 transition-colors duration-200"
+      >
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
                 <div className="inline-block w-8 h-1 bg-[#F4B51B] rounded-full mb-2" />
@@ -634,9 +640,7 @@ export const CommoditiesPage: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </FloatingModalPortal>
 
       {/* Deactivate Confirmation Modal */}
       <ConfirmDialog

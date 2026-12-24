@@ -10,6 +10,7 @@ import React, {
 import { createPortal } from 'react-dom';
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext';
+import { POPOVER_EXIT_MS, useAnimatedPresence } from '../hooks/useAnimatedPresence';
 
 interface FloatingDatePickerProps {
   id?: string;
@@ -120,6 +121,10 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
   );
 
   const [isOpen, setIsOpen] = useState(false);
+  const { shouldRender: shouldRenderPopover, isClosing: isPopoverClosing } = useAnimatedPresence(
+    isOpen,
+    POPOVER_EXIT_MS
+  );
   const [viewMode, setViewMode] = useState<CalendarViewMode>('days');
   const [viewYear, setViewYear] = useState<number>(
     () => parsedSelected?.year ?? parsedToday.year
@@ -130,9 +135,14 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
   const [yearRangeEnd, setYearRangeEnd] = useState<number>(
     () => parsedEffectiveMax?.year ?? parsedToday.year
   );
-  const [popoverStyle, setPopoverStyle] = useState<{ top: number; left: number }>({
+  const [popoverStyle, setPopoverStyle] = useState<{
+    top: number;
+    left: number;
+    openUpward: boolean;
+  }>({
     top: 0,
     left: 0,
+    openUpward: false,
   });
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -159,7 +169,7 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
       ? Math.max(8, rect.top - measuredHeight - 8)
       : Math.min(window.innerHeight - measuredHeight - 8, rect.bottom + 8);
 
-    setPopoverStyle({ top, left });
+    setPopoverStyle({ top, left, openUpward });
   }, []);
 
   useLayoutEffect(() => {
@@ -463,7 +473,7 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
         )}
       </button>
 
-      {isOpen &&
+      {shouldRenderPopover &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
@@ -476,7 +486,13 @@ export const FloatingDatePicker: React.FC<FloatingDatePickerProps> = ({
               left: `${popoverStyle.left}px`,
               width: `${Math.min(POPOVER_WIDTH, window.innerWidth - 16)}px`,
             }}
-            className="fixed z-[95] rounded-2xl border border-[#CBD5E1] bg-white p-3.5 shadow-[0_18px_42px_-8px_rgba(21,84,138,0.28),0_8px_18px_-4px_rgba(15,23,42,0.14)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_22px_46px_-8px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
+            className={`fixed z-[95] rounded-2xl border border-[#CBD5E1] bg-white p-3.5 shadow-[0_18px_42px_-8px_rgba(21,84,138,0.28),0_8px_18px_-4px_rgba(15,23,42,0.14)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_22px_46px_-8px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15 ${
+              isPopoverClosing
+                ? `${popoverStyle.openUpward ? 'dhaanya-popover-up-out' : 'dhaanya-popover-down-out'} pointer-events-none`
+                : popoverStyle.openUpward
+                  ? 'dhaanya-popover-up-in'
+                  : 'dhaanya-popover-down-in'
+            }`}
           >
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <div className="h-1 w-6 rounded-full bg-[#F4B51B]" aria-hidden="true" />

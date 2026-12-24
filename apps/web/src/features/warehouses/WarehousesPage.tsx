@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Warehouse as WarehouseIcon,
@@ -25,6 +24,7 @@ import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
 import { FloatingSelect } from '../../components/FloatingSelect';
+import { FloatingModalPortal } from '../../components/FloatingModalPortal';
 import { SuccessDialog } from '../../components/SuccessDialog';
 import {
   CurrentStockBarsSkeleton,
@@ -1084,22 +1084,13 @@ export const WarehousesPage: React.FC = () => {
       </div>
 
       {/* Centered Floating Add Warehouse Container (All Screen Sizes) */}
-      {isCreateModalOpen &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/35 dark:bg-slate-950/55 backdrop-blur-[3px] overscroll-contain"
-            onClick={() => {
-              if (!isSubmitting) closeForm();
-            }}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="add-warehouse-modal-title"
-              onClick={(event) => event.stopPropagation()}
-              className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
-            >
+      <FloatingModalPortal
+        isOpen={isCreateModalOpen}
+        onClose={closeForm}
+        disableBackdropClose={isSubmitting}
+        ariaLabelledBy="add-warehouse-modal-title"
+        panelClassName="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_20px_50px_-10px_rgba(21,84,138,0.28),0_8px_20px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_24px_54px_-10px_rgba(0,0,0,0.75)] dark:ring-[#4B5563]/15"
+      >
               <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E5E9EF] px-5 py-4 dark:border-[#2A2F38] sm:px-6">
                 <div className="min-w-0">
                   <div className="mb-1.5 h-1 w-7 rounded-full bg-[#F4B51B]" aria-hidden="true" />
@@ -1127,10 +1118,7 @@ export const WarehousesPage: React.FC = () => {
               <div className="dashboard-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6">
                 {renderWarehouseFormBody()}
               </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      </FloatingModalPortal>
 
       {/* Centered Floating Edit Warehouse Container (All Screen Sizes) */}
       <EditWarehouseModal

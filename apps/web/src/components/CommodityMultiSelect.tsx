@@ -8,6 +8,7 @@ import {
   Package,
   ArrowRight,
   RotateCcw,
+  RefreshCw,
   Plus,
   CheckCircle2,
 } from 'lucide-react';
@@ -32,7 +33,7 @@ interface CommodityMultiSelectProps {
   onChange: (nextIds: string[]) => void;
   isLoading?: boolean;
   error?: string | null;
-  onRetry?: () => void;
+  onRetry?: () => void | Promise<unknown>;
   disabled?: boolean;
   onNavigateToCatalogue?: () => void;
   canCreateInline?: boolean;
@@ -66,6 +67,17 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
     message: string;
   } | null>(null);
   const [isRetryingAssign, setIsRetryingAssign] = useState(false);
+  const [isRetryingLoad, setIsRetryingLoad] = useState(false);
+
+  const handleRetryLoad = async () => {
+    if (!onRetry || disabled || isRetryingLoad) return;
+    setIsRetryingLoad(true);
+    try {
+      await onRetry();
+    } finally {
+      setIsRetryingLoad(false);
+    }
+  };
 
   // Only active commodities can be newly selected
   const activeCommodities = useMemo(
@@ -348,11 +360,13 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
               className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#181B20] border border-amber-300 dark:border-amber-700 font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100/60 dark:hover:bg-amber-950/60 shrink-0 disabled:opacity-50"
             >
               {isRetryingAssign ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <RotateCcw className="w-3.5 h-3.5" />
               )}
-              <span>{t.warehouses.retryAssignmentBtn}</span>
+              <span>
+                {isRetryingAssign ? t.workspace.retryingButton : t.warehouses.retryAssignmentBtn}
+              </span>
             </button>
           )}
         </div>
@@ -414,12 +428,18 @@ export const CommodityMultiSelect: React.FC<CommodityMultiSelectProps> = ({
           {onRetry && (
             <button
               type="button"
-              disabled={disabled}
-              onClick={onRetry}
-              className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#181B20] border border-red-200 dark:border-red-800 font-semibold hover:bg-red-50 dark:hover:bg-red-950/60 transition-colors shrink-0"
+              disabled={disabled || isRetryingLoad}
+              onClick={() => void handleRetryLoad()}
+              className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#181B20] border border-red-200 dark:border-red-800 font-semibold hover:bg-red-50 dark:hover:bg-red-950/60 transition-colors shrink-0 disabled:opacity-60"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>{t.warehouses.retryLoadCommodities}</span>
+              {isRetryingLoad ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <RotateCcw className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {isRetryingLoad ? t.workspace.retryingButton : t.warehouses.retryLoadCommodities}
+              </span>
             </button>
           )}
         </div>

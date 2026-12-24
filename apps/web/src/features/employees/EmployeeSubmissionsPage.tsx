@@ -172,6 +172,8 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   const [offset, setOffset] = useState(cachedInitialSubmissions?.submissions.length || 0);
   const [submissionsLoaded, setSubmissionsLoaded] = useState(Boolean(cachedInitialSubmissions));
   const [listLoading, setListLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -817,20 +819,49 @@ export const EmployeeSubmissionsPage: React.FC = () => {
     []
   );
 
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await loadSubmissions(0, false, true);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [loadSubmissions]);
+
+  const handleRetry = useCallback(async () => {
+    setIsRetrying(true);
+    try {
+      if (accessError) await retryAccess();
+      else await loadMetadata();
+    } finally {
+      setIsRetrying(false);
+    }
+  }, [accessError, loadMetadata, retryAccess]);
+
   const headerActions = useMemo(
     () =>
       !combinedError ? (
         <button
           type="button"
-          disabled={listLoading || isInitialLoading}
-          onClick={() => void loadSubmissions(0, false)}
+          disabled={isRefreshing || listLoading || isInitialLoading}
+          onClick={() => void handleRefresh()}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] text-xs font-semibold text-[#202B36] dark:text-[#ECEEF2] hover:border-[#15548A] dark:hover:border-[#525B6B] transition-colors disabled:opacity-50"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${listLoading ? 'animate-spin' : ''}`} />
-          <span>{copy.refreshHistory}</span>
+          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing || listLoading ? 'animate-spin' : ''}`} />
+          <span>
+            {isRefreshing || listLoading ? t.workspace.refreshingButton : copy.refreshHistory}
+          </span>
         </button>
       ) : null,
-    [combinedError, copy.refreshHistory, isInitialLoading, listLoading, loadSubmissions]
+    [
+      combinedError,
+      copy.refreshHistory,
+      handleRefresh,
+      isInitialLoading,
+      isRefreshing,
+      listLoading,
+      t.workspace.refreshingButton,
+    ]
   );
 
   return (
@@ -858,14 +889,12 @@ export const EmployeeSubmissionsPage: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => {
-                if (accessError) void retryAccess();
-                else void loadMetadata();
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm transition-colors"
+              disabled={isRetrying}
+              onClick={() => void handleRetry()}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#15548A] hover:bg-[#10426e] dark:bg-[#2C313A] dark:hover:bg-[#363C47] text-white font-semibold text-xs sm:text-sm transition-colors disabled:opacity-60"
             >
-              <RefreshCw className="w-4 h-4" />
-              <span>{t.employeeHome.retryButton}</span>
+              <RefreshCw className={`w-4 h-4 ${isRetrying ? 'animate-spin' : ''}`} />
+              <span>{isRetrying ? t.workspace.retryingButton : t.employeeHome.retryButton}</span>
             </button>
           </div>
         ) : (

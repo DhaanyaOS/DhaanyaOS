@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
+import { POPOVER_EXIT_MS, useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { FloatingSelectOption } from './FloatingSelect';
 import { useTranslation } from '../i18n/LanguageContext';
 
@@ -68,6 +69,10 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
   );
 
   const [isOpen, setIsOpen] = useState(false);
+  const { shouldRender: shouldRenderMenu, isClosing: isMenuClosing } = useAnimatedPresence(
+    isOpen,
+    POPOVER_EXIT_MS
+  );
   const [isFiltering, setIsFiltering] = useState(false);
   const [draftText, setDraftText] = useState(() => selectedOption?.label ?? searchValue ?? '');
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
@@ -346,13 +351,19 @@ export const FloatingCombobox: React.FC<FloatingComboboxProps> = ({
         )}
       </div>
 
-      {isOpen && (
+      {shouldRenderMenu && (
         <div
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
           className={`absolute z-50 min-w-full w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-[#CBD5E1] bg-white p-1.5 shadow-[0_14px_34px_-6px_rgba(21,84,138,0.22),0_6px_14px_-4px_rgba(15,23,42,0.12)] ring-1 ring-[#15548A]/10 dark:border-[#383F4B] dark:bg-[#181B20] dark:shadow-[0_18px_38px_-6px_rgba(0,0,0,0.65),0_4px_14px_-2px_rgba(0,0,0,0.45)] dark:ring-[#4B5563]/15 ${openUpward ? 'bottom-full mb-2' : 'top-full mt-2'
-            } ${alignRight ? 'right-0' : 'left-0'} ${menuClassName}`}
+            } ${alignRight ? 'right-0' : 'left-0'} ${
+            isMenuClosing
+              ? `${openUpward ? 'dhaanya-popover-up-out' : 'dhaanya-popover-down-out'} pointer-events-none`
+              : openUpward
+                ? 'dhaanya-popover-up-in'
+                : 'dhaanya-popover-down-in'
+          } ${menuClassName}`}
         >
           <div className="max-h-60 space-y-1 overflow-y-auto overscroll-contain">
             {visibleOptions.length === 0 ? (
