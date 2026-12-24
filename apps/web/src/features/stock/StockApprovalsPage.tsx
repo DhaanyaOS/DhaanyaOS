@@ -13,6 +13,11 @@ import { FloatingSelect, FloatingSelectOption } from '../../components/FloatingS
 import { FloatingCombobox, FloatingComboboxOption } from '../../components/FloatingCombobox';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
 import { SuccessDialog } from '../../components/SuccessDialog';
+import {
+  buildStockSummaryFromSubmission,
+  StockActionSummaryCard,
+  StockActionSummaryData,
+} from './StockActionSummaryCard';
 import { useAutoLoadMore } from '../../hooks/useAutoLoadMore';
 import {
   SubmissionDetailSkeleton,
@@ -241,7 +246,12 @@ export const StockApprovalsPage: React.FC = () => {
   const [approvalRemark, setApprovalRemark] = useState('');
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<{
+    title: string;
+    message: string;
+    tone?: 'success' | 'warning' | 'danger';
+    summary: StockActionSummaryData;
+  } | null>(null);
   const [confirmedPrices, setConfirmedPrices] = useState<Record<string, {
     pricePerUnit: string;
     priceUnit: StockPriceUnit | '';
@@ -435,6 +445,7 @@ export const StockApprovalsPage: React.FC = () => {
     setActionError(null);
     setActionSuccess(null);
     try {
+      const commodityNameMap = new Map(commodities.map((c) => [c.id, c.name]));
       if (nextAction === 'approve') {
         const priceOverrides = (detail?.items || []).map((item) => {
           const current = confirmedPrices[item.id] || { pricePerUnit: '', priceUnit: '', actualWeight: '', actualWeightUnit: '' };
@@ -448,10 +459,70 @@ export const StockApprovalsPage: React.FC = () => {
             actualWeightUnit: actualWeight ? current.actualWeightUnit || null : null,
           };
         });
-        await approveStockSubmission(selectedId, priceOverrides, approvalRemark.trim() || null);
+        const trimmedRemark = approvalRemark.trim();
+        const result = await approveStockSubmission(selectedId, priceOverrides, trimmedRemark || null);
+        const targetSub = result?.submission || detail?.submission;
+        const resolvedItems =
+          Array.isArray(result?.items) && result.items.length > 0
+            ? result.items
+            : detail?.items || [];
+        if (targetSub) {
+          setActionSuccess({
+            title: copy.actionAlertTitles.APPROVED,
+            message: copy.approveSuccess,
+            tone: 'success',
+            summary: buildStockSummaryFromSubmission({
+              actionLabel: copy.reviewEventLabels.APPROVED,
+              actionBadgeTone: 'emerald',
+              submission: targetSub,
+              items: resolvedItems,
+              warehouseName: warehouseNames.get(targetSub.warehouse_id) || targetSub.warehouse_id.slice(0, 8),
+              commodityNames: commodityNameMap,
+              actorName: employeeNames.get(targetSub.submitted_by) || targetSub.submitted_by.slice(0, 8),
+              documentNumber: result?.transaction?.document_number || null,
+              noteOrReasonLabel: trimmedRemark ? copy.ownerRemarkLabel : copy.notes,
+              noteOrReasonText: trimmedRemark || targetSub.notes,
+              noteOrReasonTone: trimmedRemark ? 'amber' : 'neutral',
+              partyLabels: {
+                supplierLabel: copy.supplierName,
+                customerLabel: copy.customerName,
+              },
+            }),
+          });
+        }
       }
-      if (nextAction === 'reject') await rejectStockSubmission(selectedId, rejectionReason.trim());
-      setActionSuccess(nextAction === 'approve' ? copy.approveSuccess : copy.rejectSuccess);
+      if (nextAction === 'reject') {
+        const trimmedReason = rejectionReason.trim();
+        const result = await rejectStockSubmission(selectedId, trimmedReason);
+        const targetSub = result?.submission || detail?.submission;
+        const resolvedItems =
+          Array.isArray(result?.items) && result.items.length > 0
+            ? result.items
+            : detail?.items || [];
+        if (targetSub) {
+          setActionSuccess({
+            title: copy.actionAlertTitles.REJECTED,
+            message: copy.rejectSuccess,
+            tone: 'danger',
+            summary: buildStockSummaryFromSubmission({
+              actionLabel: copy.reviewEventLabels.REJECTED,
+              actionBadgeTone: 'rose',
+              submission: targetSub,
+              items: resolvedItems,
+              warehouseName: warehouseNames.get(targetSub.warehouse_id) || targetSub.warehouse_id.slice(0, 8),
+              commodityNames: commodityNameMap,
+              actorName: employeeNames.get(targetSub.submitted_by) || targetSub.submitted_by.slice(0, 8),
+              noteOrReasonLabel: copy.rejectionReason,
+              noteOrReasonText: trimmedReason,
+              noteOrReasonTone: 'rose',
+              partyLabels: {
+                supplierLabel: copy.supplierName,
+                customerLabel: copy.customerName,
+              },
+            }),
+          });
+        }
+      }
       setRejecting(false);
       setRejectionReason('');
       setApprovalRemark('');
@@ -1035,8 +1106,14 @@ export const StockApprovalsPage: React.FC = () => {
 
             <SuccessDialog
               isOpen={Boolean(actionSuccess)}
-              title={copy.title}
-              message={actionSuccess}
+              title={actionSuccess?.title || copy.title}
+              tone={actionSuccess?.tone || 'success'}
+              message={actionSuccess?.message || null}
+              summary={
+                actionSuccess?.summary ? (
+                  <StockActionSummaryCard data={actionSuccess.summary} />
+                ) : null
+              }
               onClose={() => setActionSuccess(null)}
             />
 
@@ -1126,10 +1203,38 @@ export const StockApprovalsPage: React.FC = () => {
               }
               warehouses={warehouses}
               onClose={() => setIsEditModalOpen(false)}
-              onSaved={async () => {
+              onSaved={async (result) => {
                 setIsEditModalOpen(false);
                 setApprovalRemark('');
-                setActionSuccess(copy.ownerEditVerifiedSuccess);
+                const commodityNameMap = new Map(commodities.map((c) => [c.id, c.name]));
+                setActionSuccess({
+                  title: copy.actionAlertTitles.OWNER_EDITED,
+                  message: copy.ownerEditVerifiedSuccess,
+                  tone: 'success',
+                  summary: buildStockSummaryFromSubmission({
+                    actionLabel: copy.reviewEventLabels.OWNER_EDITED,
+                    actionBadgeTone: 'emerald',
+                    submission: result.submission,
+                    items: Array.isArray(result.items) && result.items.length > 0 ? result.items : detail?.items || [],
+                    warehouseName:
+                      warehouseNames.get(result.submission.warehouse_id) ||
+                      result.submission.warehouse_id.slice(0, 8),
+                    commodityNames: commodityNameMap,
+                    actorName:
+                      employeeNames.get(result.submission.submitted_by) ||
+                      result.submission.submitted_by.slice(0, 8),
+                    documentNumber: result.transaction?.document_number || null,
+                    noteOrReasonLabel: result.submission.owner_remark
+                      ? copy.ownerRemarkLabel
+                      : copy.notes,
+                    noteOrReasonText: result.submission.owner_remark || result.submission.notes,
+                    noteOrReasonTone: result.submission.owner_remark ? 'amber' : 'neutral',
+                    partyLabels: {
+                      supplierLabel: copy.supplierName,
+                      customerLabel: copy.customerName,
+                    },
+                  }),
+                });
                 await refreshAfterAction();
               }}
             />

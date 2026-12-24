@@ -24,6 +24,12 @@ import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
 import { SuccessDialog } from '../../components/SuccessDialog';
 import {
+  buildStockSummaryFromHistoryEntry,
+  buildStockSummaryFromSubmission,
+  StockActionSummaryCard,
+  StockActionSummaryData,
+} from './StockActionSummaryCard';
+import {
   ReviewHistoryRowsSkeleton,
   StockHistoryPageSkeleton,
   SubmissionListRowsSkeleton,
@@ -194,7 +200,11 @@ export const StockHistoryPage: React.FC = () => {
   const [loadingEditTarget, setLoadingEditTarget] = useState(false);
   const [editTargetDetail, setEditTargetDetail] = useState<StockSubmissionDetail | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<{
+    title: string;
+    message: string;
+    summary: StockActionSummaryData;
+  } | null>(null);
 
   const [isExporting, setIsExporting] = useState<'xlsx' | 'pdf' | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -375,17 +385,29 @@ export const StockHistoryPage: React.FC = () => {
   };
 
   const handleRestoreRejected = async () => {
-    if (!selectedEntry?.submissionId) return;
+    const submissionId = selectedEntry?.submissionId;
+    if (!submissionId || !selectedEntry) return;
+    const targetEntry = selectedEntry;
     setRestoring(true);
     setActionError(null);
     setActionSuccess(null);
     try {
-      await restoreStockSubmission(selectedEntry.submissionId);
-      setActionSuccess(approvalsCopy.restoreSuccess);
+      await restoreStockSubmission(submissionId);
+      setActionSuccess({
+        title: approvalsCopy.actionAlertTitles.RESTORED,
+        message: approvalsCopy.restoreSuccess,
+        summary: buildStockSummaryFromHistoryEntry({
+          actionLabel: approvalsCopy.reviewEventLabels.RESTORED,
+          actionBadgeTone: 'sky',
+          entry: targetEntry,
+          partyLabels: {
+            supplierLabel: approvalsCopy.supplierName,
+            customerLabel: approvalsCopy.customerName,
+          },
+        }),
+      });
       await loadHistory();
-      if (selectedEntry) {
-        void loadReviewsForEntry(selectedEntry);
-      }
+      void loadReviewsForEntry(targetEntry);
     } catch (error) {
       const apiError = error as Error & { code?: string; status?: number };
       setActionError(
@@ -1443,8 +1465,13 @@ export const StockHistoryPage: React.FC = () => {
 
             <SuccessDialog
               isOpen={Boolean(actionSuccess)}
-              title={copy.title}
-              message={actionSuccess}
+              title={actionSuccess?.title || copy.title}
+              message={actionSuccess?.message || null}
+              summary={
+                actionSuccess?.summary ? (
+                  <StockActionSummaryCard data={actionSuccess.summary} />
+                ) : null
+              }
               onClose={() => setActionSuccess(null)}
             />
 
@@ -1881,12 +1908,40 @@ export const StockHistoryPage: React.FC = () => {
               onClose={() => setEditTargetDetail(null)}
               onSaved={async (result) => {
                 const wasPending = editTargetDetail?.submission.status === 'PENDING_APPROVAL';
+                const actorName = selectedEntry?.actorName || null;
                 setEditTargetDetail(null);
-                setActionSuccess(
-                  wasPending
+                const warehouseNameMap = new Map(warehouses.map((w) => [w.id, w.name]));
+                const commodityNameMap = new Map(commodities.map((c) => [c.id, c.name]));
+                setActionSuccess({
+                  title: wasPending
+                    ? approvalsCopy.actionAlertTitles.OWNER_EDITED
+                    : approvalsCopy.actionAlertTitles.OWNER_EDIT_SAVED,
+                  message: wasPending
                     ? approvalsCopy.ownerEditVerifiedSuccess
-                    : approvalsCopy.ownerEditSavedSuccess
-                );
+                    : approvalsCopy.ownerEditSavedSuccess,
+                  summary: buildStockSummaryFromSubmission({
+                    actionLabel: approvalsCopy.reviewEventLabels.OWNER_EDITED,
+                    actionBadgeTone: 'emerald',
+                    submission: result.submission,
+                    items: result.items || [],
+                    warehouseName:
+                      warehouseNameMap.get(result.submission.warehouse_id) ||
+                      result.submission.warehouse_id.slice(0, 8),
+                    commodityNames: commodityNameMap,
+                    actorName,
+                    documentNumber: result.transaction?.document_number || null,
+                    noteOrReasonLabel: result.submission.owner_remark
+                      ? approvalsCopy.ownerRemarkLabel
+                      : approvalsCopy.notes,
+                    noteOrReasonText:
+                      result.submission.owner_remark || result.submission.notes,
+                    noteOrReasonTone: result.submission.owner_remark ? 'amber' : 'neutral',
+                    partyLabels: {
+                      supplierLabel: approvalsCopy.supplierName,
+                      customerLabel: approvalsCopy.customerName,
+                    },
+                  }),
+                });
                 await loadHistory(true);
                 if (selectedEntry) {
                   void loadReviewsForEntry({

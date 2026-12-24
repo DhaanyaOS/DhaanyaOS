@@ -15,6 +15,11 @@ import { FloatingCombobox, FloatingComboboxOption } from '../../components/Float
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FloatingDetailModal } from '../../components/FloatingDetailModal';
 import { SuccessDialog } from '../../components/SuccessDialog';
+import {
+  buildStockSummaryFromSubmission,
+  StockActionSummaryCard,
+  StockActionSummaryData,
+} from '../stock/StockActionSummaryCard';
 import { CommodityLinesDetailList } from '../stock/CommodityLinesDetailList';
 import { EditedByOwnerTag, OwnerFieldDiff, OwnerRemarkBox } from '../stock/OwnerEditBadge';
 import {
@@ -182,7 +187,10 @@ export const EmployeeSubmissionsPage: React.FC = () => {
   const [withdrawing, setWithdrawing] = useState(false);
   const [pendingWithdraw, setPendingWithdraw] = useState<StockTransactionSubmission | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<{
+    message: string;
+    summary: StockActionSummaryData;
+  } | null>(null);
 
   const loadMetadata = useCallback(async (silent = false) => {
     if (!silent) {
@@ -330,7 +338,29 @@ export const EmployeeSubmissionsPage: React.FC = () => {
     setActionSuccess(null);
     try {
       await withdrawStockTransactionSubmission(targetSubmission.id);
-      setActionSuccess(copy.withdrawSuccess);
+      const resolvedItems =
+        detail?.submission.id === targetSubmission.id
+          ? detail.items
+          : targetSubmission.items || [];
+      const summary = buildStockSummaryFromSubmission({
+        actionLabel: t.stockApprovals.reviewEventLabels.WITHDRAWN,
+        actionBadgeTone: 'amber',
+        submission: targetSubmission,
+        items: resolvedItems,
+        warehouseName:
+          warehouseMap.get(targetSubmission.warehouse_id)?.name ||
+          targetSubmission.warehouse_id.slice(0, 8),
+        commodityNames: new Map(
+          Array.from(commodityMap.entries()).map(([id, c]) => [id, c.name])
+        ),
+        noteOrReasonLabel: t.stockApprovals.notes,
+        noteOrReasonText: targetSubmission.notes,
+        partyLabels: {
+          supplierLabel: t.stockApprovals.supplierName,
+          customerLabel: t.stockApprovals.customerName,
+        },
+      });
+      setActionSuccess({ message: copy.withdrawSuccess, summary });
       await loadSubmissions(0, false);
       await loadDetail(targetSubmission.id);
     } catch (err) {
@@ -869,8 +899,14 @@ export const EmployeeSubmissionsPage: React.FC = () => {
             )}
             <SuccessDialog
               isOpen={Boolean(actionSuccess)}
-              title={portal.mySubmissionsTitle}
-              message={actionSuccess}
+              title={t.stockApprovals.actionAlertTitles.WITHDRAWN}
+              tone="warning"
+              message={actionSuccess?.message || null}
+              summary={
+                actionSuccess?.summary ? (
+                  <StockActionSummaryCard data={actionSuccess.summary} />
+                ) : null
+              }
               onClose={() => setActionSuccess(null)}
             />
 

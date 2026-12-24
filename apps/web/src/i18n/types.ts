@@ -632,6 +632,17 @@ export interface TranslationSchema {
       REJECTED: string;
       RESTORED: string;
     };
+    actionAlertTitles: {
+      SUBMITTED: string;
+      EDITED: string;
+      WITHDRAWN: string;
+      APPROVED: string;
+      REJECTED: string;
+      OWNER_EDITED: string;
+      OWNER_EDIT_SAVED: string;
+      RESTORED: string;
+      DIRECT_POSTED: string;
+    };
   };
   stockHistory: {
     eyebrow: string;

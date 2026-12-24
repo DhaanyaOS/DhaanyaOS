@@ -15,6 +15,11 @@ import { FloatingCombobox } from '../../components/FloatingCombobox';
 import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { SuccessDialog } from '../../components/SuccessDialog';
 import {
+  buildStockSummaryFromFormLines,
+  StockActionSummaryCard,
+  StockActionSummaryData,
+} from '../stock/StockActionSummaryCard';
+import {
   editStockTransactionSubmission,
   getStockSubmission,
   StockActualWeightUnit,
@@ -150,6 +155,7 @@ function mapLinesToInput(lines: SubmissionLine[]): StockSubmissionItemInput[] {
 export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
   businessId,
   warehouseId,
+  warehouseName,
   warehouseSelector,
   assignedCommodities,
   initialEditSubmissionId,
@@ -177,7 +183,12 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
   const [editing, setEditing] = useState<EditingSubmission | null>(null);
   const [operation, setOperation] = useState<Operation>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successFeedback, setSuccessFeedback] = useState<{ message: string; submissionId: string } | null>(null);
+  const [successFeedback, setSuccessFeedback] = useState<{
+    title: string;
+    message: string;
+    submissionId: string;
+    summary: StockActionSummaryData;
+  } | null>(null);
   const [pendingIdempotency, setPendingIdempotency] = useState<{ payload: string; key: string } | null>(null);
 
   useEffect(() => {
@@ -316,6 +327,32 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
     if (!editing) setPendingIdempotency({ payload: payloadKey, key: idempotencyKey });
 
     try {
+      const commodityNamesMap = new Map(
+        assignedCommodities.map((commodity) => [commodity.commodityId, commodity.name])
+      );
+      const summary = buildStockSummaryFromFormLines({
+        actionLabel: editing
+          ? t.stockApprovals.reviewEventLabels.EDITED
+          : t.stockApprovals.reviewEventLabels.SUBMITTED,
+        actionBadgeTone: editing ? 'sky' : 'emerald',
+        transactionType,
+        transactionDate,
+        warehouseName: warehouseName || warehouseId.slice(0, 8),
+        referenceNumber,
+        senderName,
+        senderCity,
+        receiverName,
+        receiverCity,
+        vehicleNumber,
+        noteOrReasonLabel: t.stockApprovals.notes,
+        noteOrReasonText: notes,
+        lines,
+        commodityNames: commodityNamesMap,
+        partyLabels: {
+          supplierLabel: t.stockApprovals.supplierName,
+          customerLabel: t.stockApprovals.customerName,
+        },
+      });
       if (editing) {
         const result = await editStockTransactionSubmission(editing.id, {
           expectedUpdatedAt: editing.updatedAt,
@@ -330,8 +367,10 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
           items: mapLinesToInput(lines),
         });
         setSuccessFeedback({
+          title: t.stockApprovals.actionAlertTitles.EDITED,
           message: copy.editSuccess,
-          submissionId: result.submission?.id || editing.id,
+          submissionId: result?.submission?.id || editing.id,
+          summary,
         });
       } else {
         const result = await submitStockTransactionSubmission({
@@ -350,8 +389,10 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
           items: mapLinesToInput(lines),
         });
         setSuccessFeedback({
+          title: t.stockApprovals.actionAlertTitles.SUBMITTED,
           message: copy.submitSuccess,
-          submissionId: result.submission?.id || '',
+          submissionId: result?.submission?.id || '',
+          summary,
         });
       }
       resetForm();
@@ -386,8 +427,13 @@ export const EmployeeStockEntry: React.FC<EmployeeStockEntryProps> = ({
 
         <SuccessDialog
           isOpen={Boolean(successFeedback)}
-          title={copy.entryTitle}
+          title={successFeedback?.title || copy.entryTitle}
           message={successFeedback?.message ?? null}
+          summary={
+            successFeedback?.summary ? (
+              <StockActionSummaryCard data={successFeedback.summary} />
+            ) : null
+          }
           secondaryActionLabel={successFeedback?.submissionId ? copy.viewSubmissionButton : undefined}
           onSecondaryAction={
             successFeedback?.submissionId

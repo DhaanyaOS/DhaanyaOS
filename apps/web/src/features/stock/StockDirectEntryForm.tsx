@@ -5,6 +5,11 @@ import { FloatingCombobox } from '../../components/FloatingCombobox';
 import { FloatingDatePicker } from '../../components/FloatingDatePicker';
 import { ChipRowSkeleton } from '../../components/ShimmerSkeletons';
 import { SuccessDialog } from '../../components/SuccessDialog';
+import {
+  buildStockSummaryFromFormLines,
+  StockActionSummaryCard,
+  StockActionSummaryData,
+} from './StockActionSummaryCard';
 import { useTranslation } from '../../i18n/LanguageContext';
 import {
   BusinessCommodity,
@@ -113,7 +118,10 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
   const [lines, setLines] = useState<DirectLine[]>([createLine()]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successConfirmation, setSuccessConfirmation] = useState<{ message: string; documentNumber?: string } | null>(null);
+  const [successConfirmation, setSuccessConfirmation] = useState<{
+    message: string;
+    summary: StockActionSummaryData;
+  } | null>(null);
   const pendingRequest = useRef<{ payload: string; key: string } | null>(null);
 
   useEffect(() => {
@@ -261,9 +269,38 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
 
     try {
       const result = await postDirectStockTransaction({ ...payload, idempotencyKey: key });
+      const selectedWarehouse = activeWarehouses.find((w) => w.id === warehouseId);
+      const commodityNameLookup = new Map<string, string>(activeCommodities);
+      for (const item of selectableCommodities) {
+        if (!commodityNameLookup.has(item.commodityId)) {
+          commodityNameLookup.set(item.commodityId, item.name);
+        }
+      }
+      const summary = buildStockSummaryFromFormLines({
+        actionLabel: t.stockHistory.statusLabels.POSTED,
+        actionBadgeTone: 'emerald',
+        transactionType,
+        transactionDate,
+        warehouseName: selectedWarehouse?.name || warehouseId.slice(0, 8),
+        documentNumber: result.transaction.document_number,
+        referenceNumber,
+        senderName,
+        senderCity,
+        receiverName,
+        receiverCity,
+        vehicleNumber,
+        noteOrReasonLabel: copy.notes,
+        noteOrReasonText: notes,
+        lines,
+        commodityNames: commodityNameLookup,
+        partyLabels: {
+          supplierLabel: copy.supplierName,
+          customerLabel: copy.customerName,
+        },
+      });
       setSuccessConfirmation({
         message: copy.directEntrySuccess,
-        documentNumber: result.transaction.document_number,
+        summary,
       });
       reset();
       onSubmitted?.();
@@ -287,9 +324,13 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
       )}
       <SuccessDialog
         isOpen={Boolean(successConfirmation)}
-        title={copy.directEntryTitle}
+        title={copy.actionAlertTitles.DIRECT_POSTED}
         message={successConfirmation?.message || null}
-        detail={successConfirmation?.documentNumber || null}
+        summary={
+          successConfirmation?.summary ? (
+            <StockActionSummaryCard data={successConfirmation.summary} />
+          ) : null
+        }
         onClose={() => setSuccessConfirmation(null)}
       />
       <form onSubmit={submit} className="space-y-4">
