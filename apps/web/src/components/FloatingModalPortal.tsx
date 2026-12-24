@@ -38,7 +38,7 @@ export const FloatingModalPortal: React.FC<FloatingModalPortalProps> = ({
   return createPortal(
     <div
       className={`fixed inset-0 flex items-center justify-center p-4 ${backdropClassName} ${
-        isClosing ? 'dhaanya-backdrop-out pointer-events-none' : 'dhaanya-backdrop-in'
+        isClosing ? 'dhaanya-backdrop-out' : 'dhaanya-backdrop-in'
       }`}
       onClick={() => {
         if (!isClosing && !disableBackdropClose && onClose) {
@@ -52,7 +52,9 @@ export const FloatingModalPortal: React.FC<FloatingModalPortalProps> = ({
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         onClick={(event) => event.stopPropagation()}
-        className={`${panelClassName} ${isClosing ? 'dhaanya-modal-out' : 'dhaanya-modal-in'}`}
+        className={`${panelClassName} ${
+          isClosing ? 'dhaanya-modal-out pointer-events-none' : 'dhaanya-modal-in'
+        }`}
       >
         {children}
       </div>

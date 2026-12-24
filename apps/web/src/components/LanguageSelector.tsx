@@ -83,7 +83,7 @@ export const LanguageSelector: React.FC<{ className?: string }> = React.memo(({ 
           <div
             role="menu"
             aria-label={t.language.selectorLabel}
-            className={`absolute right-0 mt-2 w-44 rounded-2xl bg-white dark:bg-[#181B20] border border-[#CBD5E1] dark:border-[#383F4B] shadow-[0_14px_34px_-6px_rgba(21,84,138,0.22),0_6px_14px_-4px_rgba(15,23,42,0.12)] ring-1 ring-[#15548A]/10 dark:shadow-[0_18px_38px_-6px_rgba(0,0,0,0.65),0_4px_14px_-2px_rgba(0,0,0,0.45)] dark:ring-[#4B5563]/15 p-1.5 z-50 ${
+            className={`absolute right-0 mt-2 w-44 rounded-2xl bg-white dark:bg-[#181B20] border border-[#CBD5E1] dark:border-[#383F4B] shadow-[0_14px_34px_-6px_rgba(21,84,138,0.22),0_6px_14px_-4px_rgba(15,23,42,0.12)] ring-1 ring-[#15548A]/10 dark:shadow-[0_18px_38px_-6px_rgba(0,0,0,0.65),0_4px_14px_-2px_rgba(0,0,0,0.45)] dark:ring-[#4B5563]/15 p-1.5 z-50 dhaanya-origin-top-right ${
               isMenuClosing ? 'dhaanya-popover-down-out pointer-events-none' : 'dhaanya-popover-down-in'
             }`}
           >

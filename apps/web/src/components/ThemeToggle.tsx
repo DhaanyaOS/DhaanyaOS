@@ -16,8 +16,9 @@ export const ThemeToggle: React.FC<{ className?: string }> = React.memo(({ class
         {/* Sliding active backdrop pill + gold indicator */}
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-md shadow-xs transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none flex items-end justify-center ${
-            isDark ? 'translate-x-full bg-[#2C313A]' : 'translate-x-0 bg-[#15548A]'
+          style={{ transform: isDark ? 'translateX(100%)' : 'translateX(0%)' }}
+          className={`pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-md shadow-xs will-change-transform transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none flex items-end justify-center ${
+            isDark ? 'bg-[#2C313A]' : 'bg-[#15548A]'
           }`}
         >
           <span className="mb-0.5 h-0.5 w-2 rounded-full bg-[#F4B51B]" />

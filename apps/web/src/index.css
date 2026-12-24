@@ -299,15 +299,27 @@ body {
   animation: dhaanya-popover-up-out 135ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
+.dhaanya-origin-top-right {
+  transform-origin: top right;
+}
+
+.dhaanya-origin-sheet {
+  transform-origin: bottom center;
+}
+
+@media (min-width: 640px) {
+  .dhaanya-origin-sheet {
+    transform-origin: bottom right;
+  }
+}
+
 .dhaanya-page-enter {
   animation: dhaanya-page-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 html.dhaanya-theme-transition,
-html.dhaanya-theme-transition *,
-html.dhaanya-theme-transition *::before,
-html.dhaanya-theme-transition *::after {
-  transition-property: background-color, border-color, color, fill, stroke, transform !important;
+html.dhaanya-theme-transition * {
+  transition-property: background-color, border-color, color, fill, stroke, transform, translate, scale, rotate !important;
   transition-duration: 280ms !important;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
   transition-delay: 0ms !important;
