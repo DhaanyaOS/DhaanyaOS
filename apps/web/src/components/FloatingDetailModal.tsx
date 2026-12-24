@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useTranslation } from '../i18n/LanguageContext';
 
 interface FloatingDetailModalProps {
   isOpen: boolean;
@@ -18,11 +19,13 @@ interface FloatingDetailModalProps {
 export const FloatingDetailModal: React.FC<FloatingDetailModalProps> = ({
   isOpen,
   title,
-  closeLabel = 'Close',
+  closeLabel,
   disableEscape = false,
   onClose,
   children,
 }) => {
+  const { t } = useTranslation();
+  const resolvedCloseLabel = closeLabel || t.workspace.closeDialog;
   const titleId = useId();
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const [isMobileOrMedium, setIsMobileOrMedium] = useState<boolean>(() =>
@@ -87,8 +90,8 @@ export const FloatingDetailModal: React.FC<FloatingDetailModalProps> = ({
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            aria-label={closeLabel}
-            title={closeLabel}
+            aria-label={resolvedCloseLabel}
+            title={resolvedCloseLabel}
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#9CA3AF] dark:hover:bg-[#282D37] dark:hover:text-[#ECEEF2] dark:focus:ring-[#38BDF8]/30"
           >
             <X className="h-4 w-4" aria-hidden="true" />

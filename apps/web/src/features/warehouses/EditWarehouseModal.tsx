@@ -59,6 +59,22 @@ export function parseCapacityInputToKg(
   return { valid: true, capacityKg: normalizedKg };
 }
 
+export function formatCapacityKgForInput(
+  capacityKg: number | null | undefined
+): { value: string; unit: CapacityUnit } {
+  if (capacityKg === null || capacityKg === undefined || !Number.isFinite(capacityKg) || capacityKg <= 0) {
+    return { value: '', unit: 'KG' };
+  }
+  const milliKg = Math.round(capacityKg * 1000);
+  if (milliKg % 1_000_000 === 0) {
+    return { value: String(milliKg / 1_000_000), unit: 'METRIC_TONNE' };
+  }
+  if (milliKg % 100_000 === 0) {
+    return { value: String(milliKg / 100_000), unit: 'QUINTAL' };
+  }
+  return { value: String(capacityKg), unit: 'KG' };
+}
+
 interface WarehouseEditValues {
   name: string;
   address: string;
@@ -183,17 +199,15 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
   useEffect(() => {
     if (!isOpen || !warehouse) return;
 
+    const formattedCapacity = formatCapacityKgForInput(warehouse.totalCapacityKg);
     setValues({
       name: warehouse.name || '',
       address: warehouse.address || '',
       city: warehouse.city || '',
       state: warehouse.state || '',
       storageFocus: warehouse.storageFocus || '',
-      totalCapacity:
-        warehouse.totalCapacityKg !== null && warehouse.totalCapacityKg !== undefined
-          ? String(warehouse.totalCapacityKg)
-          : '',
-      capacityUnit: 'KG',
+      totalCapacity: formattedCapacity.value,
+      capacityUnit: formattedCapacity.unit,
     });
     setTouchedName(false);
     setErrors({});
@@ -476,7 +490,7 @@ export const EditWarehouseModal: React.FC<EditWarehouseModalProps> = ({
                 type="button"
                 disabled={isSubmitting}
                 onClick={onClose}
-                aria-label={t.warehouses.cancelButton}
+                aria-label={t.workspace.closeDialog}
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#9CA3AF] dark:hover:bg-[#282D37] dark:hover:text-[#ECEEF2] dark:focus:ring-[#38BDF8]/30"
               >
                 <X className="h-4 w-4" aria-hidden="true" />

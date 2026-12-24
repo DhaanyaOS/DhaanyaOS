@@ -1050,7 +1050,7 @@ export const EmployeeSubmissionsPage: React.FC = () => {
             <FloatingDetailModal
               isOpen={Boolean(selectedId)}
               title={t.stockApprovals.detailsTitle}
-              closeLabel={t.workspace.closeMenu}
+              closeLabel={t.workspace.closeDialog}
               disableEscape={Boolean(pendingWithdraw)}
               onClose={handleCloseDetail}
             >

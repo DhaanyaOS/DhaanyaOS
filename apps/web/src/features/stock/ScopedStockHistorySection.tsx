@@ -1566,7 +1566,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
       <FloatingDetailModal
         isOpen={Boolean(selectedId)}
         title={copy.detailsTitle}
-        closeLabel={t.workspace.closeMenu}
+        closeLabel={t.workspace.closeDialog}
         onClose={handleCloseDetail}
       >
         {detailContent}
@@ -1600,7 +1600,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                 <button
                   type="button"
                   onClick={closeFilterModal}
-                  aria-label={t.workspace.closeMenu}
+                  aria-label={t.workspace.closeDialog}
                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#9CA3AF] dark:hover:bg-[#282D37] dark:hover:text-[#ECEEF2]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />

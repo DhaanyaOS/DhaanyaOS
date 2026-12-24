@@ -280,7 +280,7 @@ export const CommodityStockOverview: React.FC<CommodityStockOverviewProps> = ({ 
           <FloatingDetailModal
             isOpen={Boolean(modalCommodity)}
             title={t.workspace.warehouseDistributionTitle}
-            closeLabel={t.workspace.closeMenu}
+            closeLabel={t.workspace.closeDialog}
             onClose={handleCloseModal}
           >
             {modalCommodity && (

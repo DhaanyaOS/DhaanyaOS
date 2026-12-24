@@ -244,7 +244,7 @@ export const OwnerEmployeeDetailsPage: React.FC = () => {
 
                 <div className="rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-4 py-3 dark:border-[#2A2F38] dark:bg-[#13161B]">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF]">
-                    {t.employees.phoneLabel}
+                    {t.auth.phoneLabel}
                   </p>
                   <p className="mt-1 flex items-center gap-2 font-mono text-sm font-bold text-[#202B36] dark:text-[#ECEEF2]">
                     <Phone className="h-4 w-4 shrink-0 text-[#258DB1]" />
@@ -353,7 +353,7 @@ export const OwnerEmployeeDetailsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsPaycheckModalOpen(false)}
-                  aria-label={t.commodities.cancelButton}
+                  aria-label={t.workspace.closeDialog}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:border-[#15548A] hover:text-[#15548A] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#9CA3AF] dark:hover:border-[#525B6B] dark:hover:text-white"
                 >
                   <X className="h-4 w-4" />
@@ -373,7 +373,7 @@ export const OwnerEmployeeDetailsPage: React.FC = () => {
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-3">
-                    <dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.employees.phoneLabel}</dt>
+                    <dt className="text-[#64748B] dark:text-[#9CA3AF]">{t.auth.phoneLabel}</dt>
                     <dd className="font-mono font-semibold text-[#202B36] dark:text-[#ECEEF2]">
                       {employee.phone || t.employees.noPhoneLabel}
                     </dd>

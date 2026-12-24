@@ -15,6 +15,7 @@ import {
   Package,
   Info,
   Users,
+  Search,
 } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n/LanguageContext';
@@ -117,6 +118,8 @@ export const WarehousesPage: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [partialWarning, setPartialWarning] = useState<string | null>(null);
+  const [searchInput, setSearchInput] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
 
   // Commodity assignment state inside inline Create form
   const [availableCommodities, setAvailableCommodities] = useState<BusinessCommodity[]>([]);
@@ -676,6 +679,49 @@ export const WarehousesPage: React.FC = () => {
     </>
   );
 
+  const summaryCounts = useMemo(() => {
+    let active = 0;
+    let inactive = 0;
+    for (const wh of warehouses) {
+      if ((wh.status || '').toUpperCase() === 'ACTIVE') active += 1;
+      else inactive += 1;
+    }
+    return { total: warehouses.length, active, inactive };
+  }, [warehouses]);
+
+  const filteredWarehouses = useMemo(() => {
+    const query = searchInput.trim().toLowerCase();
+    return warehouses.filter((wh) => {
+      const upperStatus = (wh.status || '').toUpperCase();
+      if (statusFilter === 'ACTIVE' && upperStatus !== 'ACTIVE') return false;
+      if (statusFilter === 'INACTIVE' && upperStatus === 'ACTIVE') return false;
+      if (!query) return true;
+      const haystack = [
+        wh.name,
+        wh.warehouseCode,
+        wh.city,
+        wh.state,
+        wh.address,
+        wh.storageFocus,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(query);
+    });
+  }, [searchInput, statusFilter, warehouses]);
+
+  const hasActiveFilter = Boolean(searchInput.trim()) || statusFilter !== 'ALL';
+
+  const statusOptions = useMemo(
+    () => [
+      { value: 'ALL', label: t.warehouses.statusAll },
+      { value: 'ACTIVE', label: t.warehouses.statusActive },
+      { value: 'INACTIVE', label: t.warehouses.statusInactive },
+    ],
+    [t.warehouses.statusActive, t.warehouses.statusInactive, t.warehouses.statusAll]
+  );
+
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role || userRole}>
       <div className="space-y-6">
@@ -685,6 +731,70 @@ export const WarehousesPage: React.FC = () => {
           subtitle={t.warehouses.pageSubtitle}
           actions={headerActions}
         />
+
+        {/* Summary Counts + Quick Search / Status Filter Bar */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <span className="px-3 py-1.5 rounded-full bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] text-[#202B36] dark:text-[#ECEEF2]">
+              {t.commodities.totalCount}: {isLoading ? '—' : summaryCounts.total}
+            </span>
+            <span className="px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+              {t.commodities.activeCount}: {isLoading ? '—' : summaryCounts.active}
+            </span>
+            <span className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+              {t.commodities.inactiveCount}: {isLoading ? '—' : summaryCounts.inactive}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+            <div className="relative flex-1 min-w-52 sm:w-72 sm:flex-initial">
+              <Search className="w-4 h-4 text-[#64748B] dark:text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={t.warehouses.searchPlaceholder}
+                aria-label={t.warehouses.searchPlaceholder}
+                className="w-full h-10 pl-10 pr-9 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] text-sm text-[#202B36] dark:text-[#ECEEF2] placeholder-[#64748B]/70 dark:placeholder-[#AAB5C2]/60 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#38BDF8]/30 focus:border-[#15548A] dark:focus:border-[#38BDF8]"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput('')}
+                  aria-label={t.warehouses.clearSearch}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2]"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <FloatingSelect
+              ariaLabel={t.warehouses.statusFilterLabel}
+              value={statusFilter}
+              onChange={(nextValue) =>
+                setStatusFilter(nextValue as 'ALL' | 'ACTIVE' | 'INACTIVE')
+              }
+              options={statusOptions}
+              className="w-40"
+              triggerClassName="h-10 rounded-xl text-xs"
+            />
+
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setStatusFilter('ALL');
+                }}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-red-300 bg-red-50/70 px-3 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100/80 dark:border-red-800/70 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/50"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>{t.warehouseHistory.clearFilters}</span>
+              </button>
+            )}
+          </div>
+        </div>
 
         <SuccessDialog
           isOpen={Boolean(successMessage)}
@@ -764,9 +874,34 @@ export const WarehousesPage: React.FC = () => {
               </button>
             )}
           </div>
+        ) : filteredWarehouses.length === 0 ? (
+          <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#2A2F38] flex items-center justify-center text-[#15548A] dark:text-[#E5E7EB]">
+              <Search className="w-7 h-7" />
+            </div>
+            <div className="max-w-md space-y-1.5">
+              <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
+                {t.warehouses.emptySearchTitle}
+              </h2>
+              <p className="text-sm text-[#64748B] dark:text-[#9CA3AF]">
+                {t.warehouses.emptySearchDesc}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput('');
+                setStatusFilter('ALL');
+              }}
+              className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-red-300 bg-red-50/70 text-xs sm:text-sm font-semibold text-red-700 hover:bg-red-100/80 dark:border-red-800/70 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/50"
+            >
+              <X className="w-4 h-4" />
+              <span>{t.warehouseHistory.clearFilters}</span>
+            </button>
+          </div>
         ) : (
           <div className="space-y-4">
-            {warehouses.map((warehouse) => {
+            {filteredWarehouses.map((warehouse) => {
               const locationParts = [warehouse.city, warehouse.state].filter(Boolean);
               const locationText =
                 locationParts.length > 0 ? locationParts.join(', ') : t.warehouses.noLocation;
@@ -982,7 +1117,7 @@ export const WarehousesPage: React.FC = () => {
                   type="button"
                   disabled={isSubmitting}
                   onClick={closeForm}
-                  aria-label={t.warehouses.cancelButton}
+                  aria-label={t.workspace.closeDialog}
                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] text-[#64748B] transition-colors hover:bg-[#E5E9EF]/60 hover:text-[#202B36] focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 disabled:opacity-50 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#9CA3AF] dark:hover:bg-[#282D37] dark:hover:text-[#ECEEF2] dark:focus:ring-[#38BDF8]/30"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />

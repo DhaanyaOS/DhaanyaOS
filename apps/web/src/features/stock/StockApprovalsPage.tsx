@@ -1185,7 +1185,7 @@ export const StockApprovalsPage: React.FC = () => {
             <FloatingDetailModal
               isOpen={Boolean(selectedId)}
               title={copy.detailsTitle}
-              closeLabel={t.workspace.closeMenu}
+              closeLabel={t.workspace.closeDialog}
               onClose={handleCloseDetail}
             >
               {submissionDetailContent}

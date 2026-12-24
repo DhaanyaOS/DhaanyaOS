@@ -124,6 +124,7 @@ export interface TranslationSchema {
     expandSidebar: string;
     openMenu: string;
     closeMenu: string;
+    closeDialog: string;
     systemOnline: string;
     systemOffline: string;
     systemOnlineHint: string;
@@ -225,6 +226,12 @@ export interface TranslationSchema {
     totalEmptyLabel: string;
     saveConfirmTitle: string;
     saveConfirmDesc: string;
+    searchPlaceholder: string;
+    clearSearch: string;
+    statusFilterLabel: string;
+    statusAll: string;
+    emptySearchTitle: string;
+    emptySearchDesc: string;
   };
   employees: {
     pageTitle: string;
@@ -286,6 +293,16 @@ export interface TranslationSchema {
     paycheckTitle: string;
     paycheckSubtitle: string;
     paycheckComingSoon: string;
+    searchPlaceholder: string;
+    clearSearch: string;
+    filterLabel: string;
+    filterAll: string;
+    filterActive: string;
+    filterPending: string;
+    filterUnassigned: string;
+    totalCount: string;
+    emptySearchTitle: string;
+    emptySearchDesc: string;
   };
   acceptInvitation: {
     title: string;

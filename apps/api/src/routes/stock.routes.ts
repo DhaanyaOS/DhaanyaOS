@@ -686,6 +686,8 @@ stockRouter.get('/overview', requireAuth, async (req: Request, res: Response): P
         totalEmptyCapacityKgSum = roundKg(
           totalEmptyCapacityKgSum + capacityStats.emptyCapacityKg
         );
+      } else if (whTotalKg > 0) {
+        totalCapacityKgSum = roundKg(totalCapacityKgSum + whTotalKg);
       }
 
       return {
@@ -731,7 +733,10 @@ stockRouter.get('/overview', requireAuth, async (req: Request, res: Response): P
           commoditiesWithStockCount: commoditySummary.filter((c) => c.totalQuantityKg > 0).length,
           totalInwardKg,
           totalOutwardKg,
-          totalCapacityKg: warehousesWithCapacityCount > 0 ? totalCapacityKgSum : null,
+          totalCapacityKg:
+            warehousesWithCapacityCount > 0 || totalCapacityKgSum > 0
+              ? totalCapacityKgSum
+              : null,
           totalEmptyCapacityKg: warehousesWithCapacityCount > 0 ? totalEmptyCapacityKgSum : null,
           warehousesWithCapacityCount,
         },

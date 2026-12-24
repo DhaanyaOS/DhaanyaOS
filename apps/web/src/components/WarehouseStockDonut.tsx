@@ -53,6 +53,63 @@ export function resolveEffectiveWarehouseCapacity(
   };
 }
 
+/**
+ * Aggregates overall storage capacity across a list of warehouses:
+ * explicit capacities add both totalCapacityKg and emptyCapacityKg, while
+ * unconfigured (blank-capacity) warehouses contribute their effective stored stock
+ * to totalCapacityKg (0 empty space) so Total Capacity matches stored + empty space.
+ */
+export function resolveAggregateWarehouseCapacity(
+  warehouses: Array<{
+    totalStockKg: number;
+    totalCapacityKg: number | null | undefined;
+    emptyCapacityKg?: number | null | undefined;
+  }>,
+  fallbackTotals?: {
+    totalCapacityKg?: number | null;
+    totalEmptyCapacityKg?: number | null;
+  }
+): {
+  totalCapacityKg: number | null;
+  totalEmptyCapacityKg: number | null;
+} {
+  if (warehouses.length === 0) {
+    return {
+      totalCapacityKg: fallbackTotals?.totalCapacityKg ?? null,
+      totalEmptyCapacityKg: fallbackTotals?.totalEmptyCapacityKg ?? null,
+    };
+  }
+
+  let totalCapacityKg = 0;
+  let totalEmptyCapacityKg = 0;
+  let hasAnyExplicitCapacity = false;
+  let hasAnyEffectiveCapacity = false;
+
+  for (const wh of warehouses) {
+    const storedKg = Math.max(0, Number.isFinite(wh.totalStockKg) ? wh.totalStockKg : 0);
+    if (wh.totalCapacityKg !== null && wh.totalCapacityKg !== undefined && wh.totalCapacityKg > 0) {
+      hasAnyExplicitCapacity = true;
+      hasAnyEffectiveCapacity = true;
+      const emptyKg =
+        wh.emptyCapacityKg !== null && wh.emptyCapacityKg !== undefined
+          ? Math.max(0, wh.emptyCapacityKg)
+          : Math.max(0, wh.totalCapacityKg - storedKg);
+      totalCapacityKg += wh.totalCapacityKg;
+      totalEmptyCapacityKg += emptyKg;
+    } else if (storedKg > 0) {
+      hasAnyEffectiveCapacity = true;
+      totalCapacityKg += storedKg;
+    }
+  }
+
+  return {
+    totalCapacityKg: hasAnyEffectiveCapacity ? Math.round(totalCapacityKg * 1000) / 1000 : null,
+    totalEmptyCapacityKg: hasAnyExplicitCapacity
+      ? Math.round(totalEmptyCapacityKg * 1000) / 1000
+      : null,
+  };
+}
+
 interface WarehouseStockDonutProps {
   storedKg: number;
   totalCapacityKg: number | null | undefined;

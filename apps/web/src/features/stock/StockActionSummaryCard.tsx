@@ -377,7 +377,6 @@ function actionBadgeClasses(tone: StockActionBadgeTone = 'emerald'): string {
 export const StockActionSummaryCard: React.FC<{ data: StockActionSummaryData }> = ({ data }) => {
   const { t } = useTranslation();
   const approvalsCopy = t.stockApprovals;
-  const entryCopy = t.employeeWarehouse;
 
   const movementLabel =
     data.transactionType === 'INWARD' ? approvalsCopy.inward : approvalsCopy.outward;
@@ -480,7 +479,7 @@ export const StockActionSummaryCard: React.FC<{ data: StockActionSummaryData }> 
                     {qtyBase}
                     {bagSuffix}
                     {hasActual && weightLabel
-                      ? ` · ${entryCopy.actualWeightLabel}: ${weightLabel}`
+                      ? ` · ${approvalsCopy.actualWeight}: ${weightLabel}`
                       : ''}
                   </p>
                 </div>

@@ -1040,7 +1040,7 @@ export const StockReportsPage: React.FC = () => {
             <FloatingDetailModal
               isOpen={Boolean(selectedReportId)}
               title={copy.detailsTitle}
-              closeLabel={t.workspace.closeMenu}
+              closeLabel={t.workspace.closeDialog}
               onClose={handleCloseDetail}
             >
               {renderDetailContent()}

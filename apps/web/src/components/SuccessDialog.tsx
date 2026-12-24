@@ -42,7 +42,7 @@ export const SuccessDialog: React.FC<SuccessDialogProps> = ({
 
   const resolvedTitle = title || t.workspace.confirmationTitle;
   const resolvedOkLabel = okLabel || t.workspace.okButton;
-  const resolvedCloseLabel = closeLabel || t.workspace.closeMenu;
+  const resolvedCloseLabel = closeLabel || t.workspace.closeDialog;
 
   const toneStyles =
     tone === 'danger'

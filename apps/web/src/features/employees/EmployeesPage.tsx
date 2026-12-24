@@ -18,12 +18,14 @@ import {
   Clock,
   Hash,
   Warehouse as WarehouseIcon,
+  Search,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
 import { FormInput } from '../../components/FormInput';
+import { FloatingSelect } from '../../components/FloatingSelect';
 import { SuccessDialog } from '../../components/SuccessDialog';
 import {
   EmployeesPageSkeleton,
@@ -102,6 +104,8 @@ export const EmployeesPage: React.FC = () => {
   const [isSavingAssignments, setIsSavingAssignments] = useState(false);
   const [assignError, setAssignError] = useState<string | null>(null);
   const [assignSuccessMessage, setAssignSuccessMessage] = useState<string | null>(null);
+  const [searchInput, setSearchInput] = useState('');
+  const [staffFilter, setStaffFilter] = useState<'ALL' | 'ACTIVE' | 'PENDING' | 'UNASSIGNED'>('ALL');
 
   const loadBusinessContext = useCallback(async (silent = false) => {
     try {
@@ -349,6 +353,50 @@ export const EmployeesPage: React.FC = () => {
     [canInviteEmployees, loadError, openInviteDialog, t.employees.addEmployee]
   );
 
+  const filteredEmployees = useMemo(() => {
+    if (staffFilter === 'PENDING') return [];
+    const query = searchInput.trim().toLowerCase();
+    return employees.filter((emp) => {
+      if (staffFilter === 'UNASSIGNED' && emp.warehouses.length > 0) return false;
+      if (!query) return true;
+      const warehouseText = emp.warehouses
+        .map((w) => `${w.name} ${w.warehouseCode}`)
+        .join(' ');
+      const haystack = [emp.fullName, emp.phone, emp.employeeCode, warehouseText]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(query);
+    });
+  }, [employees, searchInput, staffFilter]);
+
+  const filteredPending = useMemo(() => {
+    if (staffFilter === 'ACTIVE' || staffFilter === 'UNASSIGNED') return [];
+    const query = searchInput.trim().toLowerCase();
+    if (!query) return pendingInvitations;
+    return pendingInvitations.filter((inv) => {
+      const haystack = [inv.fullName, inv.phone].filter(Boolean).join(' ').toLowerCase();
+      return haystack.includes(query);
+    });
+  }, [pendingInvitations, searchInput, staffFilter]);
+
+  const hasActiveFilter = Boolean(searchInput.trim()) || staffFilter !== 'ALL';
+
+  const staffFilterOptions = useMemo(
+    () => [
+      { value: 'ALL', label: t.employees.filterAll },
+      { value: 'ACTIVE', label: t.employees.filterActive },
+      { value: 'PENDING', label: t.employees.filterPending },
+      { value: 'UNASSIGNED', label: t.employees.filterUnassigned },
+    ],
+    [
+      t.employees.filterActive,
+      t.employees.filterAll,
+      t.employees.filterPending,
+      t.employees.filterUnassigned,
+    ]
+  );
+
   return (
     <WorkspaceLayout businessName={business?.name} role={business?.role}>
       <div className="space-y-6">
@@ -358,6 +406,70 @@ export const EmployeesPage: React.FC = () => {
           subtitle={t.employees.pageSubtitle}
           actions={headerActions}
         />
+
+        {/* Summary Counts + Quick Search / Staff Filter Bar */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <span className="px-3 py-1.5 rounded-full bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] text-[#202B36] dark:text-[#ECEEF2]">
+              {t.employees.totalCount}: {isLoading ? '—' : employees.length + pendingInvitations.length}
+            </span>
+            <span className="px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+              {t.employees.statusActive}: {isLoading ? '—' : employees.length}
+            </span>
+            <span className="px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200">
+              {t.employees.statusPending}: {isLoading ? '—' : pendingInvitations.length}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+            <div className="relative flex-1 min-w-52 sm:w-72 sm:flex-initial">
+              <Search className="w-4 h-4 text-[#64748B] dark:text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={t.employees.searchPlaceholder}
+                aria-label={t.employees.searchPlaceholder}
+                className="w-full h-10 pl-10 pr-9 rounded-xl border border-[#E5E9EF] dark:border-[#2A2F38] bg-white dark:bg-[#181B20] text-sm text-[#202B36] dark:text-[#ECEEF2] placeholder-[#64748B]/70 dark:placeholder-[#AAB5C2]/60 focus:outline-hidden focus:ring-2 focus:ring-[#15548A]/30 dark:focus:ring-[#38BDF8]/30 focus:border-[#15548A] dark:focus:border-[#38BDF8]"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput('')}
+                  aria-label={t.employees.clearSearch}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#64748B] dark:text-[#9CA3AF] hover:text-[#202B36] dark:hover:text-[#ECEEF2]"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <FloatingSelect
+              ariaLabel={t.employees.filterLabel}
+              value={staffFilter}
+              onChange={(nextValue) =>
+                setStaffFilter(nextValue as 'ALL' | 'ACTIVE' | 'PENDING' | 'UNASSIGNED')
+              }
+              options={staffFilterOptions}
+              className="w-48"
+              triggerClassName="h-10 rounded-xl text-xs"
+            />
+
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setStaffFilter('ALL');
+                }}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-red-300 bg-red-50/70 px-3 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100/80 dark:border-red-800/70 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/50"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>{t.warehouseHistory.clearFilters}</span>
+              </button>
+            )}
+          </div>
+        </div>
 
         <SuccessDialog
           isOpen={Boolean(assignSuccessMessage)}
@@ -408,26 +520,52 @@ export const EmployeesPage: React.FC = () => {
               </p>
             )}
           </div>
+        ) : filteredEmployees.length === 0 && filteredPending.length === 0 ? (
+          <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-10 sm:p-14 shadow-xs text-center flex flex-col items-center justify-center gap-4 transition-colors duration-200">
+            <div className="w-14 h-14 rounded-2xl bg-[#15548A]/10 dark:bg-[#2A2F38] flex items-center justify-center text-[#15548A] dark:text-[#E5E7EB]">
+              <Search className="w-7 h-7" />
+            </div>
+            <div className="max-w-md space-y-1.5">
+              <h2 className="text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
+                {t.employees.emptySearchTitle}
+              </h2>
+              <p className="text-sm text-[#64748B] dark:text-[#9CA3AF] leading-relaxed">
+                {t.employees.emptySearchDesc}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput('');
+                setStaffFilter('ALL');
+              }}
+              className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-red-300 bg-red-50/70 text-xs sm:text-sm font-semibold text-red-700 hover:bg-red-100/80 dark:border-red-800/70 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/50"
+            >
+              <X className="w-4 h-4" />
+              <span>{t.warehouseHistory.clearFilters}</span>
+            </button>
+          </div>
         ) : (
           <div className="space-y-8">
             {/* Active Employees Section */}
-            <section className="space-y-3" aria-label={t.employees.activeEmployeesTitle}>
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-base sm:text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
-                  {t.employees.activeEmployeesTitle}
-                </h2>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#2A2F38] text-[#15548A] dark:text-[#E5E7EB]">
-                  {employees.length}
-                </span>
-              </div>
-
-              {employees.length === 0 ? (
-                <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">
-                  {t.employees.emptyDesc}
+            {staffFilter !== 'PENDING' && (
+              <section className="space-y-3" aria-label={t.employees.activeEmployeesTitle}>
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-base sm:text-lg font-bold text-[#202B36] dark:text-[#ECEEF2]">
+                    {t.employees.activeEmployeesTitle}
+                  </h2>
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#15548A]/10 dark:bg-[#2A2F38] text-[#15548A] dark:text-[#E5E7EB]">
+                    {filteredEmployees.length}
+                  </span>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {employees.map((emp) => (
+
+                {filteredEmployees.length === 0 ? (
+                  <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 text-sm text-[#64748B] dark:text-[#9CA3AF]">
+                    {hasActiveFilter ? t.employees.emptySearchDesc : t.employees.emptyDesc}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {filteredEmployees.map((emp) => (
                     <article
                       key={emp.membershipId}
                       className="group relative bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl shadow-xs flex flex-col justify-between transition-[border-color,box-shadow] duration-200 hover:border-[#15548A]/45 hover:shadow-sm dark:hover:border-[#525B6B]/45"
@@ -508,11 +646,12 @@ export const EmployeesPage: React.FC = () => {
                     </article>
                   ))}
                 </div>
-              )}
-            </section>
+                )}
+              </section>
+            )}
 
             {/* Pending Invitations Section (strictly separate from active employees) */}
-            {pendingInvitations.length > 0 && (
+            {filteredPending.length > 0 && (
               <section className="space-y-3" aria-label={t.employees.pendingInvitationsTitle}>
                 <div>
                   <div className="flex items-center gap-2.5">
@@ -520,7 +659,7 @@ export const EmployeesPage: React.FC = () => {
                       {t.employees.pendingInvitationsTitle}
                     </h2>
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800">
-                      {pendingInvitations.length}
+                      {filteredPending.length}
                     </span>
                   </div>
                   <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-0.5">
@@ -529,7 +668,7 @@ export const EmployeesPage: React.FC = () => {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {pendingInvitations.map((inv) => (
+                  {filteredPending.map((inv) => (
                     <div
                       key={inv.id}
                       className="bg-white dark:bg-[#181B20] border border-dashed border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 transition-colors duration-200"

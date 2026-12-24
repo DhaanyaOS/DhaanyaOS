@@ -19,7 +19,10 @@ import {
 } from 'lucide-react';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
 import { PageHeader } from '../../components/PageHeader';
-import { WarehouseStockDonut } from '../../components/WarehouseStockDonut';
+import {
+  resolveAggregateWarehouseCapacity,
+  WarehouseStockDonut,
+} from '../../components/WarehouseStockDonut';
 import { EmployeeDashboardSkeleton } from '../../components/ShimmerSkeletons';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { useQueryTagSync } from '../../hooks/useQueryTagSync';
@@ -78,6 +81,14 @@ export const EmployeeLandingPage: React.FC = () => {
 
   const totals = overview?.totals;
   const totalStockKg = totals?.totalStockKg || 0;
+  const capacityTotals = useMemo(
+    () =>
+      resolveAggregateWarehouseCapacity(overview?.warehouseSummary || [], {
+        totalCapacityKg: totals?.totalCapacityKg,
+        totalEmptyCapacityKg: totals?.totalEmptyCapacityKg,
+      }),
+    [overview?.warehouseSummary, totals?.totalCapacityKg, totals?.totalEmptyCapacityKg]
+  );
 
   const headerIcon = useMemo(
     () => <LayoutDashboard className="w-7 h-7 text-[#15548A] dark:text-[#E5E7EB]" />,
@@ -213,7 +224,7 @@ export const EmployeeLandingPage: React.FC = () => {
                   </h2>
                 </div>
 
-                <div className={`grid grid-cols-1 sm:grid-cols-2 ${totals?.totalEmptyCapacityKg !== null && totals?.totalEmptyCapacityKg !== undefined ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4`}>
+                <div className={`grid grid-cols-1 sm:grid-cols-2 ${capacityTotals.totalEmptyCapacityKg !== null ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4`}>
                   <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-5 shadow-xs space-y-1.5">
                     <span className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                       {portal.totalStockAcrossWarehouses}
@@ -223,17 +234,17 @@ export const EmployeeLandingPage: React.FC = () => {
                     </p>
                   </div>
 
-                  {totals?.totalEmptyCapacityKg !== null && totals?.totalEmptyCapacityKg !== undefined && (
+                  {capacityTotals.totalEmptyCapacityKg !== null && (
                     <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-5 shadow-xs space-y-1.5">
                       <span className="text-xs font-semibold text-[#64748B] dark:text-[#9CA3AF]">
                         {portal.emptyCapacityLabel}
                       </span>
                       <p className="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-[#D4A039]">
-                        {formatStockTonnes(totals.totalEmptyCapacityKg)}
+                        {formatStockTonnes(capacityTotals.totalEmptyCapacityKg)}
                       </p>
-                      {totals.totalCapacityKg !== null && (
+                      {capacityTotals.totalCapacityKg !== null && (
                         <p className="text-[11px] text-[#64748B] dark:text-[#9CA3AF]">
-                          {portal.totalCapacityLabel}: {formatStockTonnes(totals.totalCapacityKg)}
+                          {portal.totalCapacityLabel}: {formatStockTonnes(capacityTotals.totalCapacityKg)}
                         </p>
                       )}
                     </div>
