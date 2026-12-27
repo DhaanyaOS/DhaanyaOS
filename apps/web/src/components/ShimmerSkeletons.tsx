@@ -979,13 +979,13 @@ export const WorkspaceLoadingScreen: React.FC<{ label?: string }> = ({ label }) 
           className="absolute inset-0 h-full w-full animate-spin"
         >
           <defs>
-            <linearGradient id={lightGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#15548A" />
-              <stop offset="100%" stopColor="#258DB1" />
+            <linearGradient id={lightGradId} x1="0%" y1="50%" x2="100%" y2="50%">
+              <stop offset="0%" stopColor="#258DB1" />
+              <stop offset="100%" stopColor="#15548A" />
             </linearGradient>
-            <linearGradient id={darkGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#F4C452" />
-              <stop offset="100%" stopColor="#D4A039" />
+            <linearGradient id={darkGradId} x1="0%" y1="50%" x2="100%" y2="50%">
+              <stop offset="0%" stopColor="#D4A039" />
+              <stop offset="100%" stopColor="#F4C452" />
             </linearGradient>
           </defs>
           <circle
