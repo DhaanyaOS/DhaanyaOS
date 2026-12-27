@@ -1,6 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from './supabase.js';
 import { scrubPii } from './pii-scrubber.js';
+import { getActiveSupportContext } from './support-context.js';
 import {
   type ActualWeightUnit,
   computeEffectiveWeightKg,
@@ -967,7 +968,7 @@ async function fetchStoredReports(
 }
 
 async function persistReports(reports: StockReportDetail[], windowBySlug: Map<string, ReportPeriodWindow>): Promise<void> {
-  if (reports.length === 0) return;
+  if (reports.length === 0 || getActiveSupportContext()) return;
 
   for (const report of reports) {
     memoryReportCache.set(

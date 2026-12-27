@@ -35,6 +35,7 @@ import {
   InlineCreateCommodityResult,
 } from '../../components/CommodityMultiSelect';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
+import { useSupportView } from '../../lib/supportMode';
 import {
   getCurrentBusiness,
   getWarehouses,
@@ -210,8 +211,9 @@ export const WarehousesPage: React.FC = () => {
     { enabled: Boolean(business), pollIntervalMs: 25_000 }
   );
 
+  const { isSupportView } = useSupportView();
   const canManageWarehouses =
-    userRole.toUpperCase() === 'OWNER' || userRole.toUpperCase() === 'ADMIN';
+    !isSupportView && (userRole.toUpperCase() === 'OWNER' || userRole.toUpperCase() === 'ADMIN');
 
   const validateForm = (formVals: WarehouseFormValues): WarehouseFormErrors => {
     const nextErrors: WarehouseFormErrors = {};

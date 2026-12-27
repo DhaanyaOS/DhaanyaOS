@@ -145,3 +145,38 @@ test('requireSupportConsent enforces read-only GET method before hitting DB', as
     );
   }
 });
+
+test('maskSupportSensitiveData strips tokens, hashes, and invitation URL secrets cleanly', async () => {
+  const { maskSupportSensitiveData } = await import('../src/lib/support-context.js');
+
+  const masked = maskSupportSensitiveData({
+    success: true,
+    data: {
+      invitationUrl: 'https://dhaanyaos.netlify.app/accept-invitation?token=secret_abc123',
+      whatsappUrl: 'https://wa.me/919876543210?text=https%3A%2F%2Fapp%2Faccept-invitation%3Ftoken%3Dxyz',
+      password_hash: 'hash_val',
+      pin_hash: '1234',
+      token_hash: 'deadbeef',
+      note: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.abc12345.def67890 leaked here',
+      warehouseName: 'Main Godown',
+    },
+  }) as { data: Record<string, unknown> };
+
+  assert.equal(masked.data.invitationUrl, 'https://dhaanyaos.netlify.app/accept-invitation?token=[REDACTED]');
+  assert.equal(masked.data.password_hash, '[REDACTED]');
+  assert.equal(masked.data.pin_hash, '[REDACTED]');
+  assert.equal(masked.data.token_hash, '[REDACTED]');
+  assert.equal(String(masked.data.note).includes('eyJhbGciOiJIUzI1NiIs'), false);
+  assert.ok(String(masked.data.note).includes('Bearer [REDACTED]'));
+  assert.equal(masked.data.warehouseName, 'Main Godown');
+});
+
+test('isSupportConsentFlagEnabled defaults open unless supportConsentToggle is explicitly false', async () => {
+  const { isSupportConsentFlagEnabled } = await import('../src/lib/support-context.js');
+
+  assert.equal(isSupportConsentFlagEnabled(undefined), true);
+  assert.equal(isSupportConsentFlagEnabled(null), true);
+  assert.equal(isSupportConsentFlagEnabled({}), true);
+  assert.equal(isSupportConsentFlagEnabled({ clientFeedback: false, supportConsentToggle: true }), true);
+  assert.equal(isSupportConsentFlagEnabled({ clientFeedback: true, supportConsentToggle: false }), false);
+});

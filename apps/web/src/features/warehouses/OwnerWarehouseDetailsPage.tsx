@@ -24,6 +24,7 @@ import { useTranslation } from '../../i18n/LanguageContext';
 import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { getStockLevelColors } from '../../lib/colorPalette';
 import { ROUTES } from '../../lib/routes';
+import { useSupportView } from '../../lib/supportMode';
 import {
   BusinessData,
   Warehouse,
@@ -43,6 +44,7 @@ import { EditWarehouseModal } from './EditWarehouseModal';
 
 export const OwnerWarehouseDetailsPage: React.FC = () => {
   const { warehouseId } = useParams<{ warehouseId: string }>();
+  const { isSupportView } = useSupportView();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const { t } = useTranslation();
@@ -248,18 +250,20 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
                         </p>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditSuccessMessage(null);
-                        setIsEditModalOpen(true);
-                      }}
-                      aria-label={`${t.warehouses.editWarehouse} ${warehouse.name}`}
-                      title={t.warehouses.editWarehouse}
-                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E5E9EF] bg-white text-[#202B36] transition-colors hover:border-[#15548A] hover:text-[#15548A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#258DB1] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#ECEEF2] dark:hover:border-[#525B6B] dark:hover:text-white"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
+                    {!isSupportView && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditSuccessMessage(null);
+                          setIsEditModalOpen(true);
+                        }}
+                        aria-label={`${t.warehouses.editWarehouse} ${warehouse.name}`}
+                        title={t.warehouses.editWarehouse}
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E5E9EF] bg-white text-[#202B36] transition-colors hover:border-[#15548A] hover:text-[#15548A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#258DB1] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#ECEEF2] dark:hover:border-[#525B6B] dark:hover:text-white"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
 
                   <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E5E9EF] pt-4 dark:border-[#2A2F38] sm:grid-cols-2">
@@ -483,7 +487,7 @@ export const OwnerWarehouseDetailsPage: React.FC = () => {
 
       <EditWarehouseModal
         warehouse={warehouse}
-        isOpen={isEditModalOpen}
+        isOpen={isEditModalOpen && !isSupportView}
         onClose={() => setIsEditModalOpen(false)}
         onPartialUpdate={refreshWarehouseAfterEdit}
         onSaved={async (message) => {

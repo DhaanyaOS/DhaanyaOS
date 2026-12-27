@@ -45,7 +45,10 @@ const TARGET_TYPE_OPTIONS = [
 
 const ACTION_FILTER_OPTIONS = [
   { value: '', label: 'All actions' },
-  { value: 'SUPPORT_VIEW_READ', label: 'Support View Read' },
+  { value: 'SUPPORT_VIEW_STARTED', label: 'Support View Started' },
+  { value: 'SUPPORT_VIEW_ENDED', label: 'Support View Ended' },
+  { value: 'SUPPORT_VIEW_REVOKED', label: 'Support View Revoked' },
+  { value: 'SUPPORT_VIEW_READ', label: 'Support View Read (Legacy)' },
   { value: 'BUSINESS_STATUS_CHANGE', label: 'Business Status Change' },
   { value: 'BUSINESS_NOTES_UPDATE', label: 'Business Notes Update' },
   { value: 'BUSINESS_FLAGS_UPDATE', label: 'Business Feature Flags' },

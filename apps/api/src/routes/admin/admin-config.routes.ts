@@ -2,7 +2,8 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { requirePlatformAdmin, requireSuperAdmin } from '../../middleware/platform-admin.js';
 import { supabaseAdmin } from '../../lib/supabase.js';
-import { recordPlatformAudit } from '../../lib/platform-audit.js';
+import { extractClientIp, recordPlatformAudit } from '../../lib/platform-audit.js';
+import { formatIstTimestamp, isSupportConsentFlagEnabled } from '../../lib/support-context.js';
 
 export const adminConfigRouter = Router();
 
@@ -135,15 +136,77 @@ adminConfigRouter.put('/:key', requireSuperAdmin, async (req: Request, res: Resp
       return;
     }
 
+    let revokedConsentCount = 0;
+    if (typedKey === 'global_feature_flags' && !isSupportConsentFlagEnabled(parsed.data)) {
+      const nowIso = new Date().toISOString();
+      const { data: activeGrants } = await supabaseAdmin
+        .from('support_inspection_grants')
+        .select('id, business_id, expires_at')
+        .is('revoked_at', null);
+
+      const grantsToRevoke = (activeGrants || []) as Array<{
+        id: string;
+        business_id: string;
+        expires_at: string;
+      }>;
+
+      if (grantsToRevoke.length > 0) {
+        const { error: revokeError } = await supabaseAdmin
+          .from('support_inspection_grants')
+          .update({ revoked_at: nowIso })
+          .is('revoked_at', null);
+
+        if (revokeError) {
+          res.status(500).json({
+            success: false,
+            error: {
+              message: revokeError.message || 'Failed to revoke active support consent grants.',
+              code: 'SUPPORT_REVOKE_FAILED',
+            },
+          });
+          return;
+        }
+
+        const unexpiredGrants = grantsToRevoke.filter((g) => g.expires_at > nowIso);
+        revokedConsentCount = unexpiredGrants.length;
+
+        const clientIp = extractClientIp(req);
+        const timestampIst = formatIstTimestamp(nowIso);
+        for (const grant of unexpiredGrants) {
+          await recordPlatformAudit(req, {
+            action: 'SUPPORT_VIEW_REVOKED',
+            targetType: 'BUSINESS',
+            targetId: grant.business_id,
+            targetBusinessId: grant.business_id,
+            reason: 'Support inspection disabled globally via Platform Config',
+            diffJson: {
+              admin_id: req.platformAdmin!.id,
+              admin_role: req.platformAdmin!.role,
+              business_id: grant.business_id,
+              consent_id: grant.id,
+              ip_address: clientIp,
+              timestamp_ist: timestampIst,
+              trigger: 'GLOBAL_FLAG_DISABLED',
+            },
+            strict: true,
+          });
+        }
+      }
+    }
+
     await recordPlatformAudit(req, {
       action: 'PLATFORM_SETTING_UPDATE',
       targetType: 'SETTING',
       targetId: typedKey,
-      diffJson: { before: prev?.value_json ?? null, after: parsed.data },
+      diffJson: {
+        before: prev?.value_json ?? null,
+        after: parsed.data,
+        ...(revokedConsentCount > 0 ? { revokedConsentCount } : {}),
+      },
       strict: true,
     });
 
-    res.status(200).json({ success: true, data: { setting: updated } });
+    res.status(200).json({ success: true, data: { setting: updated, revokedConsentCount } });
   } catch (err) {
     console.error('[Admin Config] Update failed:', err);
     res.status(500).json({ success: false, error: { message: 'Failed to update setting.', code: 'CONFIG_UPDATE_ERROR' } });

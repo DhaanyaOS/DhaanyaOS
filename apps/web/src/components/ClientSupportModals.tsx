@@ -20,6 +20,7 @@ import {
   submitClientFeedback,
   SupportConsentGrant,
 } from '../lib/adminApi';
+import { notifyOwnerConsentChanged } from '../lib/supportMode';
 
 interface ModalProps {
   isOpen: boolean;
@@ -59,6 +60,7 @@ export const SupportConsentModal: React.FC<ModalProps> = ({ isOpen, onClose }) =
       });
       setGrant(res.activeGrant);
       setReason('');
+      notifyOwnerConsentChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not enable support inspection.');
     } finally {
@@ -72,6 +74,7 @@ export const SupportConsentModal: React.FC<ModalProps> = ({ isOpen, onClose }) =
     try {
       await revokeOwnerSupportConsent();
       setGrant(null);
+      notifyOwnerConsentChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not revoke support inspection.');
     } finally {

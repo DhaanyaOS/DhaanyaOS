@@ -2,7 +2,11 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/auth.js';
 import { createUserSupabaseClient, supabaseAdmin } from '../lib/supabase.js';
-import { hasActiveWarehouseAssignment, isOwnerOrAdminRole } from '../lib/membership.js';
+import {
+  hasActiveWarehouseAssignment,
+  isOwnerOrAdminRole,
+  resolveCallerActiveMembership,
+} from '../lib/membership.js';
 
 export const warehouseRouter = Router();
 
@@ -89,62 +93,14 @@ function mapWarehouse(row: WarehouseRow) {
 }
 
 /**
- * Resolves the authenticated user's single unambiguous active business membership.
- * Returns 409 Conflict if multiple active memberships exist, or 403 if none exist.
+ * Shared membership resolver supporting active support inspection context cleanly.
  */
 async function resolveSingleBusinessMembership(
   token: string,
   userId: string,
   res: Response
 ): Promise<{ businessId: string; role: string } | null> {
-  const userClient = createUserSupabaseClient(token);
-
-  const { data: memberships, error } = await userClient
-    .from('business_memberships')
-    .select('id, business_id, role, status, created_at')
-    .eq('user_id', userId)
-    .eq('status', 'ACTIVE')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('[Warehouse Route] Membership lookup error:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        message: error.message || 'Failed to verify business membership.',
-        code: 'MEMBERSHIP_LOOKUP_FAILED',
-      },
-    });
-    return null;
-  }
-
-  if (!memberships || memberships.length === 0) {
-    res.status(403).json({
-      success: false,
-      error: {
-        message: 'No active business membership found. Please complete business onboarding first.',
-        code: 'NO_ACTIVE_BUSINESS',
-      },
-    });
-    return null;
-  }
-
-  if (memberships.length > 1) {
-    res.status(409).json({
-      success: false,
-      error: {
-        message:
-          'Multiple active business memberships found. An unambiguous current business cannot be determined.',
-        code: 'AMBIGUOUS_BUSINESS_MEMBERSHIP',
-      },
-    });
-    return null;
-  }
-
-  return {
-    businessId: memberships[0].business_id,
-    role: memberships[0].role,
-  };
+  return resolveCallerActiveMembership(token, userId, res);
 }
 
 /**

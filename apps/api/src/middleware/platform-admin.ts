@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { requireAuth } from './auth.js';
 import { supabaseAdmin } from '../lib/supabase.js';
-import { recordPlatformAudit } from '../lib/platform-audit.js';
+import { isSupportConsentGloballyEnabled } from '../lib/support-context.js';
 
 export type PlatformAdminRole = 'SUPER_ADMIN' | 'PLATFORM_ADMIN';
 
@@ -166,6 +166,18 @@ export function requireSupportConsent(businessIdParam = 'id') {
     }
 
     try {
+      const globallyEnabled = await isSupportConsentGloballyEnabled(supabaseAdmin);
+      if (!globallyEnabled) {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: 'Owner support inspection is currently disabled by Platform Config.',
+            code: 'SUPPORT_CONSENT_REQUIRED',
+          },
+        });
+        return;
+      }
+
       const nowIso = new Date().toISOString();
       const { data: grant, error } = await supabaseAdmin
         .from('support_inspection_grants')
@@ -189,15 +201,6 @@ export function requireSupportConsent(businessIdParam = 'id') {
       }
 
       req.supportConsentGrantId = grant.id;
-      await recordPlatformAudit(req, {
-        action: 'SUPPORT_VIEW_READ',
-        targetType: 'BUSINESS',
-        targetId: businessId,
-        targetBusinessId: businessId,
-        diffJson: { grantId: grant.id, expiresAt: grant.expires_at },
-        strict: true,
-      });
-
       next();
     } catch (err) {
       console.error('[Support Consent Middleware] Failed:', err);

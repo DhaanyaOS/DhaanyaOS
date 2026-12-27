@@ -34,6 +34,7 @@ import {
   WarehouseAssignmentModalSkeleton,
 } from '../../components/ShimmerSkeletons';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
+import { useSupportView } from '../../lib/supportMode';
 import {
   getCurrentBusiness,
   getEmployees,
@@ -154,8 +155,9 @@ export const EmployeesPage: React.FC = () => {
     { enabled: Boolean(business) }
   );
 
+  const { isSupportView } = useSupportView();
   const canInviteEmployees =
-    userRole.toUpperCase() === 'OWNER' || userRole.toUpperCase() === 'ADMIN';
+    !isSupportView && (userRole.toUpperCase() === 'OWNER' || userRole.toUpperCase() === 'ADMIN');
 
   const validateForm = (formVals: InviteFormValues): InviteFormErrors => {
     const nextErrors: InviteFormErrors = {};

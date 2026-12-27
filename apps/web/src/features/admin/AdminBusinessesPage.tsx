@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Building2,
   Search,
@@ -7,6 +8,7 @@ import {
   Download,
   Trash2,
   Eye,
+  ExternalLink,
   UserCheck,
   Loader2,
 } from 'lucide-react';
@@ -17,6 +19,9 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SuccessDialog } from '../../components/SuccessDialog';
 import { AdminSectionSkeleton } from '../../components/ShimmerSkeletons';
 import { useCurrentAdminRole } from './useCurrentAdminRole';
+import { ROUTES } from '../../lib/routes';
+import { getPlatformNotice } from '../../lib/api';
+import { consumeSupportTerminationNotice, setSupportSession } from '../../lib/supportMode';
 import {
   AdminBusinessDetailResponse,
   AdminBusinessListItem,
@@ -25,6 +30,7 @@ import {
   getAdminOffboardingExport,
   getAdminSupportInspect,
   purgeAdminBusinessWorkspace,
+  startSupportViewSession,
   SupportInspectResponse,
   transferAdminBusinessOwner,
   updateAdminBusinessNotes,
@@ -32,6 +38,7 @@ import {
 } from '../../lib/adminApi';
 
 export const AdminBusinessesPage: React.FC = () => {
+  const navigate = useNavigate();
   const { isSuperAdmin } = useCurrentAdminRole();
   const [businesses, setBusinesses] = useState<AdminBusinessListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,7 +46,12 @@ export const AdminBusinessesPage: React.FC = () => {
   const [searchInput, setSearchInput] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [sandboxOnly, setSandboxOnly] = useState(false);
+  const [supportConsentGloballyEnabled, setSupportConsentGloballyEnabled] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [supportTerminationNotice, setSupportTerminationNotice] = useState<string | null>(() =>
+    consumeSupportTerminationNotice()
+  );
+  const [launchingWorkspace, setLaunchingWorkspace] = useState(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<AdminBusinessDetailResponse | null>(null);
@@ -65,12 +77,18 @@ export const AdminBusinessesPage: React.FC = () => {
     else setLoading(true);
     setError(null);
     try {
-      const res = await getAdminBusinesses({
-        q: searchInput.trim() || undefined,
-        status: statusFilter || undefined,
-        sandbox: sandboxOnly || undefined,
-      });
+      const [res, notice] = await Promise.all([
+        getAdminBusinesses({
+          q: searchInput.trim() || undefined,
+          status: statusFilter || undefined,
+          sandbox: sandboxOnly || undefined,
+        }),
+        getPlatformNotice().catch(() => null),
+      ]);
       setBusinesses(res.businesses);
+      if (notice) {
+        setSupportConsentGloballyEnabled(notice.globalFlags?.supportConsentToggle !== false);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load client businesses.');
     } finally {
@@ -153,6 +171,23 @@ export const AdminBusinessesPage: React.FC = () => {
       setInspectError(err instanceof Error ? err.message : 'Support inspection denied.');
     }
   };
+
+  const handleLaunchReadOnlyWorkspace = useCallback(async () => {
+    if (!selectedId || !detail?.activeSupportConsent) return;
+    setLaunchingWorkspace(true);
+    setInspectError(null);
+    try {
+      const session = await startSupportViewSession(selectedId);
+      setSupportSession(session);
+      navigate(ROUTES.OWNER.DASHBOARD);
+    } catch (err) {
+      setInspectError(
+        err instanceof Error ? err.message : 'Could not launch Consented Read-Only Workspace.'
+      );
+    } finally {
+      setLaunchingWorkspace(false);
+    }
+  }, [detail?.activeSupportConsent, navigate, selectedId]);
 
   const handleOffboardingExport = async () => {
     if (!selectedId || !detail) return;
@@ -314,23 +349,44 @@ export const AdminBusinessesPage: React.FC = () => {
         </div>
 
         {/* Consented Read-Only Support Inspection */}
-        <div className="rounded-xl border border-[#E5E9EF] p-3.5 space-y-2 dark:border-[#2A2F38]">
+        <div className="rounded-xl border border-[#E5E9EF] p-3.5 space-y-2.5 dark:border-[#2A2F38]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-bold">Consented Read-Only Inspection</p>
-            <button
-              type="button"
-              disabled={!detail.activeSupportConsent}
-              onClick={() => void handleSupportInspect()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#15548A] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40 dark:bg-[#2C313A]"
-            >
-              <Eye className="h-3.5 w-3.5" />
-              <span>Open Diagnostic Snapshot</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={
+                  !supportConsentGloballyEnabled ||
+                  !detail.activeSupportConsent ||
+                  launchingWorkspace
+                }
+                onClick={() => void handleLaunchReadOnlyWorkspace()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-40 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/60"
+              >
+                {launchingWorkspace ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ExternalLink className="h-3.5 w-3.5" />
+                )}
+                <span>Launch Read-Only Workspace</span>
+              </button>
+              <button
+                type="button"
+                disabled={!supportConsentGloballyEnabled || !detail.activeSupportConsent}
+                onClick={() => void handleSupportInspect()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#15548A] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40 dark:bg-[#2C313A]"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                <span>Open Diagnostic Snapshot</span>
+              </button>
+            </div>
           </div>
           <p className="text-[11px] text-[#64748B] dark:text-[#9CA3AF]">
-            {detail.activeSupportConsent
-              ? `Owner granted active consent until ${new Date(detail.activeSupportConsent.expires_at).toLocaleString()}.`
-              : 'Disabled until Business Owner enables "Support Access (2h)" inside their workspace.'}
+            {!supportConsentGloballyEnabled
+              ? 'Disabled globally in Platform Config (/admin/config).'
+              : detail.activeSupportConsent
+                ? `Owner granted active consent until ${new Date(detail.activeSupportConsent.expires_at).toLocaleString()}.`
+                : 'Disabled until Business Owner enables "Support Access (2h)" inside their workspace.'}
           </p>
           {inspectError && <p className="text-xs text-red-600">{inspectError}</p>}
           {inspectData && (
@@ -417,9 +473,11 @@ export const AdminBusinessesPage: React.FC = () => {
   }, [
     detail,
     detailLoading,
+    handleLaunchReadOnlyWorkspace,
     inspectData,
     inspectError,
     isSuperAdmin,
+    launchingWorkspace,
     notesDraft,
     sandboxDraft,
     savingAction,
@@ -454,6 +512,22 @@ export const AdminBusinessesPage: React.FC = () => {
         message={successMsg}
         onClose={() => setSuccessMsg(null)}
       />
+
+      {supportTerminationNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-200"
+        >
+          <span>{supportTerminationNotice}</span>
+          <button
+            type="button"
+            onClick={() => setSupportTerminationNotice(null)}
+            className="font-bold underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {error && (
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">

@@ -63,6 +63,7 @@ import {
   SubmissionReviewTimeline,
 } from './SubmissionAuditPanels';
 import { computeOwnerEditDiffSummary, getOwnerEditEligibility } from './ownerEditDiff';
+import { useSupportView } from '../../lib/supportMode';
 
 const PAGE_SIZE = 10;
 
@@ -197,6 +198,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [reviewsError, setReviewsError] = useState<string | null>(null);
 
+  const { isSupportView } = useSupportView();
   const [restoring, setRestoring] = useState(false);
   const [loadingEditTarget, setLoadingEditTarget] = useState(false);
   const [editTargetDetail, setEditTargetDetail] = useState<StockSubmissionDetail | null>(null);
@@ -1048,7 +1050,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              {editEligibility?.editable && (
+              {!isSupportView && editEligibility?.editable && (
                 <button
                   type="button"
                   disabled={loadingEditTarget || restoring}
@@ -1068,7 +1070,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
                 </button>
               )}
 
-              {selectedEntry.status === 'REJECTED' && (
+              {!isSupportView && selectedEntry.status === 'REJECTED' && (
                 <button
                   type="button"
                   disabled={restoring}
@@ -1818,7 +1820,7 @@ export const ScopedStockHistorySection: React.FC<ScopedStockHistorySectionProps>
       </FloatingModalPortal>
 
       <OwnerEditSubmissionModal
-        isOpen={Boolean(editTargetDetail)}
+        isOpen={Boolean(editTargetDetail) && !isSupportView}
         submission={editTargetDetail?.submission || null}
         items={editTargetDetail?.items || []}
         employeeName={selectedEntry?.actorName || ''}

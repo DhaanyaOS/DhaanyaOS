@@ -11,6 +11,7 @@ import {
   StockActionSummaryData,
 } from './StockActionSummaryCard';
 import { useTranslation } from '../../i18n/LanguageContext';
+import { useSupportView } from '../../lib/supportMode';
 import {
   BusinessCommodity,
   DirectStockTransactionPayload,
@@ -96,6 +97,7 @@ interface StockDirectEntryFormProps {
 
 export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ warehouses, commodities, onSubmitted }) => {
   const { t } = useTranslation();
+  const { isSupportView } = useSupportView();
   const copy = t.stockApprovals;
   const activeWarehouses = useMemo(() => warehouses.filter((warehouse) => warehouse.status.toUpperCase() === 'ACTIVE'), [warehouses]);
   const activeCommodities = useMemo(() => new Map(
@@ -537,10 +539,16 @@ export const StockDirectEntryForm: React.FC<StockDirectEntryFormProps> = ({ ware
             </p>
           </div>
         </div>
-        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">{copy.notesLabel}<textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} className="resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
-        <button type="submit" disabled={!warehouseId || !linesValid || submitting || assignmentLoading || Boolean(assignmentError)} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#15548A] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#2C313A]">
-          {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{submitting ? copy.directEntrySubmitting : copy.directEntrySubmit}
-        </button>
+        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">{copy.notesLabel}<textarea rows={2} value={notes} disabled={isSupportView} onChange={(event) => setNotes(event.target.value)} className="resize-y rounded-md border border-[#D7DEE7] bg-white px-3 py-2 text-sm font-normal text-[#202B36] disabled:opacity-60 dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-white" /></label>
+        {isSupportView ? (
+          <p className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
+            Read-only support mode: direct stock entry posting is disabled.
+          </p>
+        ) : (
+          <button type="submit" disabled={!warehouseId || !linesValid || submitting || assignmentLoading || Boolean(assignmentError)} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#15548A] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#2C313A]">
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{submitting ? copy.directEntrySubmitting : copy.directEntrySubmit}
+          </button>
+        )}
       </form>
     </section>
   );

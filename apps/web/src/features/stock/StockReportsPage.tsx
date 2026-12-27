@@ -22,6 +22,7 @@ import {
 import { useTranslation } from '../../i18n/LanguageContext';
 import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
+import { useSupportView } from '../../lib/supportMode';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
 import { resolveItemWeights } from './stock-weights';
 import {
@@ -67,6 +68,7 @@ function sourceBadgeClasses(source: MovementSourceType): string {
 
 export const StockReportsPage: React.FC = () => {
   const { t } = useTranslation();
+  const { isSupportView } = useSupportView();
   const copy = t.stockReports;
   const approvalsCopy = t.stockApprovals;
   const historyCopy = t.warehouseHistory;
@@ -330,7 +332,7 @@ export const StockReportsPage: React.FC = () => {
 
   const headerActions = useMemo(
     () =>
-      !pageLoading && !pageError ? (
+      !pageLoading && !pageError && !isSupportView ? (
         <button
           type="button"
           onClick={() => void handleGenerateLive()}
@@ -345,7 +347,7 @@ export const StockReportsPage: React.FC = () => {
           <span>{isGeneratingLive ? copy.generatingLive : copy.generateLiveButton}</span>
         </button>
       ) : null,
-    [copy.generateLiveButton, copy.generatingLive, handleGenerateLive, isGeneratingLive, pageError, pageLoading]
+    [copy.generateLiveButton, copy.generatingLive, handleGenerateLive, isGeneratingLive, isSupportView, pageError, pageLoading]
   );
 
   const renderDetailContent = () => {

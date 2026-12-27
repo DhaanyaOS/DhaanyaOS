@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/auth.js';
+import { resolveCallerActiveMembership } from '../lib/membership.js';
 import { createUserSupabaseClient } from '../lib/supabase.js';
 
 export const employeeRouter = Router();
@@ -9,65 +10,6 @@ const uuidSchema = z.string().uuid('Invalid user ID.');
 const updateWarehousesSchema = z.object({
   warehouseIds: z.array(z.string().uuid('Invalid warehouse ID.')),
 });
-
-/**
- * Resolves the authenticated user's single unambiguous ACTIVE business membership.
- * Always filters by user_id = authenticated JWT user ID and status = 'ACTIVE'.
- */
-async function resolveCallerActiveMembership(
-  token: string,
-  userId: string,
-  res: Response
-): Promise<{ businessId: string; role: string } | null> {
-  const userClient = createUserSupabaseClient(token);
-
-  const { data: memberships, error } = await userClient
-    .from('business_memberships')
-    .select('id, business_id, role, status, created_at')
-    .eq('user_id', userId)
-    .eq('status', 'ACTIVE')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('[Employee Route] Membership lookup error:', error.message);
-    res.status(500).json({
-      success: false,
-      error: {
-        message: error.message || 'Failed to verify business membership.',
-        code: 'MEMBERSHIP_LOOKUP_FAILED',
-      },
-    });
-    return null;
-  }
-
-  if (!memberships || memberships.length === 0) {
-    res.status(403).json({
-      success: false,
-      error: {
-        message: 'No active business membership found.',
-        code: 'NO_ACTIVE_BUSINESS',
-      },
-    });
-    return null;
-  }
-
-  if (memberships.length > 1) {
-    res.status(409).json({
-      success: false,
-      error: {
-        message:
-          'Multiple active business memberships found. An unambiguous current business cannot be determined.',
-        code: 'AMBIGUOUS_BUSINESS_MEMBERSHIP',
-      },
-    });
-    return null;
-  }
-
-  return {
-    businessId: memberships[0].business_id,
-    role: memberships[0].role,
-  };
-}
 
 /**
  * GET /api/employees

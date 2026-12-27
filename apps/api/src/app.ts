@@ -24,6 +24,7 @@ import { adminTeamRouter } from './routes/admin/admin-team.routes.js';
 import { adminConfigRouter } from './routes/admin/admin-config.routes.js';
 import { adminBillingRouter } from './routes/admin/admin-billing.routes.js';
 import { adminSecurityRouter } from './routes/admin/admin-security.routes.js';
+import { supportInspectionMiddleware } from './middleware/support-inspection.js';
 import { notFoundHandler } from './middleware/not-found.js';
 import { errorHandler } from './middleware/error-handler.js';
 
@@ -45,7 +46,7 @@ export function createApp(): Express {
       },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Support-Business-Id'],
     })
   );
 
@@ -68,6 +69,9 @@ export function createApp(): Express {
       next();
     });
   }
+
+  // Consented Read-Only Support Inspection enforcement on tenant `/api/*` requests
+  app.use('/api', supportInspectionMiddleware);
 
   // Root & Health Routes
   app.use('/', healthRouter);

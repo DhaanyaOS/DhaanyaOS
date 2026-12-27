@@ -178,6 +178,32 @@ export async function updateAdminBusinessNotes(
   });
 }
 
+export interface SupportViewSessionStartResponse {
+  grantId: string;
+  businessId: string;
+  businessName: string;
+  expiresAt: string;
+  startedAt: string;
+}
+
+export async function startSupportViewSession(
+  businessId: string
+): Promise<SupportViewSessionStartResponse> {
+  return adminRequest(`/api/admin/businesses/${businessId}/support-view/start`, {
+    method: 'POST',
+  });
+}
+
+export async function endSupportViewSession(
+  businessId: string,
+  grantId?: string | null
+): Promise<void> {
+  await adminRequest(`/api/admin/businesses/${businessId}/support-view/end`, {
+    method: 'POST',
+    body: JSON.stringify({ grantId: grantId ?? null }),
+  });
+}
+
 export async function getAdminSupportInspect(businessId: string): Promise<SupportInspectResponse> {
   return adminRequest(`/api/admin/businesses/${businessId}/support-inspect`);
 }

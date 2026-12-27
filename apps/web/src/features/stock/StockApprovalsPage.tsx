@@ -27,6 +27,7 @@ import {
 import { useTranslation } from '../../i18n/LanguageContext';
 import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
+import { useSupportView } from '../../lib/supportMode';
 import { formatStockTonnes } from '../employees/useEmployeeWorkspace';
 import { CommodityLineDetailCard } from './CommodityLinesDetailList';
 import { EditedByOwnerTag, OwnerFieldDiff, OwnerRemarkBox } from './OwnerEditBadge';
@@ -196,6 +197,7 @@ function getApprovedPriceChanges(review: StockTransactionReview): Array<{
 
 export const StockApprovalsPage: React.FC = () => {
   const { t } = useTranslation();
+  const { isSupportView } = useSupportView();
   const copy = t.stockApprovals;
   const navigate = useNavigate();
 
@@ -969,6 +971,11 @@ export const StockApprovalsPage: React.FC = () => {
       <div className="space-y-3 p-4">
         {actionError && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{actionError}</p>}
         {selectedSubmission.status === 'PENDING_APPROVAL' && (
+          isSupportView ? (
+            <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
+              Read-only support mode: approval, edit, and rejection actions are disabled.
+            </p>
+          ) : (
           <>
             <label className="block text-xs font-semibold text-[#475569] dark:text-[#D1D5DB]">
               {copy.ownerRemarkOptionalLabel}
@@ -1004,6 +1011,7 @@ export const StockApprovalsPage: React.FC = () => {
               </form>
             )}
           </>
+          )
         )}
       </div>
 
@@ -1210,7 +1218,7 @@ export const StockApprovalsPage: React.FC = () => {
             </FloatingDetailModal>
 
             <OwnerEditSubmissionModal
-              isOpen={isEditModalOpen && Boolean(detail)}
+              isOpen={isEditModalOpen && !isSupportView && Boolean(detail)}
               submission={detail?.submission || null}
               items={detail?.items || []}
               employeeName={

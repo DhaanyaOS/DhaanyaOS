@@ -23,6 +23,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SuccessDialog } from '../../components/SuccessDialog';
 import { CommoditiesPageSkeleton } from '../../components/ShimmerSkeletons';
 import { ROUTES, getRoleHomeRoute } from '../../lib/routes';
+import { useSupportView } from '../../lib/supportMode';
 import {
   getCurrentBusiness,
   getCommodities,
@@ -38,6 +39,7 @@ export const CommoditiesPage: React.FC = () => {
   const { user } = useAuth();
   const { t, language } = useTranslation();
   const navigate = useNavigate();
+  const { isSupportView } = useSupportView();
 
   const cachedBusinessRes = peekCachedCurrentBusiness();
   const cachedBusiness =
@@ -297,7 +299,7 @@ export const CommoditiesPage: React.FC = () => {
 
   const headerActions = useMemo(
     () =>
-      !loadError ? (
+      !loadError && !isSupportView ? (
         <button
           type="button"
           onClick={openAddModal}
@@ -307,7 +309,7 @@ export const CommoditiesPage: React.FC = () => {
           <span>{t.commodities.addCommodity}</span>
         </button>
       ) : null,
-    [loadError, openAddModal, t.commodities.addCommodity]
+    [isSupportView, loadError, openAddModal, t.commodities.addCommodity]
   );
 
   return (
@@ -495,43 +497,45 @@ export const CommoditiesPage: React.FC = () => {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(commodity)}
-                          disabled={isToggling}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E5E9EF] dark:border-[#2A2F38] bg-[#F7F8F7] dark:bg-[#13161B] text-[#202B36] dark:text-[#ECEEF2] hover:border-[#15548A] dark:hover:border-[#525B6B] hover:text-[#15548A] dark:hover:text-white transition-colors disabled:opacity-50"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                          <span>{t.commodities.editAction}</span>
-                        </button>
+                      {!isSupportView && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(commodity)}
+                            disabled={isToggling}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E5E9EF] dark:border-[#2A2F38] bg-[#F7F8F7] dark:bg-[#13161B] text-[#202B36] dark:text-[#ECEEF2] hover:border-[#15548A] dark:hover:border-[#525B6B] hover:text-[#15548A] dark:hover:text-white transition-colors disabled:opacity-50"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>{t.commodities.editAction}</span>
+                          </button>
 
-                        {commodity.isActive ? (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeactivateTarget(commodity)}
-                            disabled={isToggling}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-200 dark:border-amber-600/80 bg-amber-50/70 dark:bg-transparent text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/16 transition-colors disabled:opacity-50"
-                          >
-                            <Power className="w-3.5 h-3.5" />
-                            <span>{t.commodities.deactivateAction}</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleActivate(commodity)}
-                            disabled={isToggling}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 dark:border-emerald-600/80 bg-emerald-50 dark:bg-transparent text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/16 transition-colors disabled:opacity-50"
-                          >
-                            {isToggling ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
+                          {commodity.isActive ? (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeactivateTarget(commodity)}
+                              disabled={isToggling}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-200 dark:border-amber-600/80 bg-amber-50/70 dark:bg-transparent text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/16 transition-colors disabled:opacity-50"
+                            >
                               <Power className="w-3.5 h-3.5" />
-                            )}
-                            <span>{t.commodities.activateAction}</span>
-                          </button>
-                        )}
-                      </div>
+                              <span>{t.commodities.deactivateAction}</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleActivate(commodity)}
+                              disabled={isToggling}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 dark:border-emerald-600/80 bg-emerald-50 dark:bg-transparent text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/16 transition-colors disabled:opacity-50"
+                            >
+                              {isToggling ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Power className="w-3.5 h-3.5" />
+                              )}
+                              <span>{t.commodities.activateAction}</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </article>
                 );
@@ -545,7 +549,7 @@ export const CommoditiesPage: React.FC = () => {
 
       {/* Add / Edit Commodity Modal */}
       <FloatingModalPortal
-        isOpen={formModalOpen}
+        isOpen={formModalOpen && !isSupportView}
         onClose={closeFormModal}
         disableBackdropClose={isSubmittingForm}
         ariaLabelledBy="commodity-form-modal-title"

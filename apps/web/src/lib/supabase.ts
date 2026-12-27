@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { clearQueryCache } from './queryCache';
+import { clearSupportSession } from './supportMode';
 
 function sanitizeSupabaseUrl(url?: string): string {
   if (!url) return '';
@@ -66,6 +67,7 @@ export function isInvalidAuthSessionError(message?: string | null): boolean {
  * Clears dead local auth tokens without failing on a missing server session and notifies AuthContext.
  */
 export async function clearLocalAuthSession(): Promise<void> {
+  clearSupportSession();
   clearQueryCache();
   try {
     await supabase.auth.signOut({ scope: 'local' });

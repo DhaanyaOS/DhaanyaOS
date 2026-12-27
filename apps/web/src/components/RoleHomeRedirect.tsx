@@ -6,6 +6,7 @@ import { useTranslation } from '../i18n/LanguageContext';
 import { getCurrentBusiness, peekCachedCurrentBusiness } from '../lib/api';
 import { ROUTES, getRoleHomeRoute } from '../lib/routes';
 import { onSessionInvalidated } from '../lib/supabase';
+import { getSupportSession } from '../lib/supportMode';
 import { WorkspaceLoadingScreen } from './ShimmerSkeletons';
 
 const cachedRoleByUser = new Map<string, string>();
@@ -35,9 +36,14 @@ export const RoleHomeRedirect: React.FC = () => {
     }
 
     // Only skip the business fetch if the top navbar & bottom bar identity is already cached
+    const supportSession = getSupportSession();
     const cachedBusinessRes = peekCachedCurrentBusiness();
     const cachedRole = cachedRoleByUser.get(user.id);
-    if (cachedBusinessRes?.platformAdmin?.role) {
+    if (supportSession && cachedBusinessRes?.hasBusiness && cachedBusinessRes.business) {
+      setTargetRoute(ROUTES.OWNER.DASHBOARD);
+      return;
+    }
+    if (!supportSession && cachedBusinessRes?.platformAdmin?.role) {
       cachedRoleByUser.set(user.id, cachedBusinessRes.platformAdmin.role);
       setTargetRoute(getRoleHomeRoute(cachedBusinessRes.platformAdmin.role));
       return;
@@ -55,6 +61,11 @@ export const RoleHomeRedirect: React.FC = () => {
       try {
         const result = await getCurrentBusiness();
         if (!isMounted) return;
+
+        if (result?.isSupportInspection && result.hasBusiness && result.business) {
+          setTargetRoute(ROUTES.OWNER.DASHBOARD);
+          return;
+        }
 
         if (result?.platformAdmin?.role) {
           cachedRoleByUser.set(user!.id, result.platformAdmin.role);

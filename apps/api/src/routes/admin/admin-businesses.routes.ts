@@ -6,7 +6,8 @@ import {
   requireSupportConsent,
 } from '../../middleware/platform-admin.js';
 import { supabaseAdmin } from '../../lib/supabase.js';
-import { recordPlatformAudit } from '../../lib/platform-audit.js';
+import { extractClientIp, recordPlatformAudit } from '../../lib/platform-audit.js';
+import { formatIstTimestamp, isSupportConsentGloballyEnabled } from '../../lib/support-context.js';
 
 export const adminBusinessesRouter = Router();
 
@@ -91,7 +92,7 @@ adminBusinessesRouter.get('/', async (req: Request, res: Response): Promise<void
     }
 
     const nowIso = new Date().toISOString();
-    const [membershipsRes, warehousesRes, commoditiesRes, submissionsRes, reportsRes, grantsRes] =
+    const [membershipsRes, warehousesRes, commoditiesRes, submissionsRes, reportsRes, grantsRes, supportGlobalEnabled] =
       await Promise.all([
         supabaseAdmin
           .from('business_memberships')
@@ -111,6 +112,7 @@ adminBusinessesRouter.get('/', async (req: Request, res: Response): Promise<void
           .in('business_id', bizIds)
           .is('revoked_at', null)
           .gt('expires_at', nowIso),
+        isSupportConsentGloballyEnabled(supabaseAdmin),
       ]);
 
     const countByBiz = (rows: Array<{ business_id: string }> | null | undefined) => {
@@ -190,7 +192,7 @@ adminBusinessesRouter.get('/', async (req: Request, res: Response): Promise<void
             submissions: subCounts.get(biz.id) || 0,
             reports: reportCounts.get(biz.id) || 0,
           },
-          supportConsentExpiresAt: activeGrantByBiz.get(biz.id) ?? null,
+          supportConsentExpiresAt: supportGlobalEnabled ? activeGrantByBiz.get(biz.id) ?? null : null,
         };
       })
       .filter((item) => {
@@ -231,7 +233,7 @@ adminBusinessesRouter.get('/:id', async (req: Request, res: Response): Promise<v
 
   try {
     const nowIso = new Date().toISOString();
-    const [bizRes, membershipsRes, subRes, flagsRes, quotasRes, grantRes, invitesRes] =
+    const [bizRes, membershipsRes, subRes, flagsRes, quotasRes, grantRes, invitesRes, supportGlobalEnabled] =
       await Promise.all([
         supabaseAdmin.from('businesses').select('*').eq('id', businessId).maybeSingle(),
         supabaseAdmin
@@ -259,6 +261,7 @@ adminBusinessesRouter.get('/:id', async (req: Request, res: Response): Promise<v
           .select('id, status')
           .eq('business_id', businessId)
           .eq('status', 'PENDING'),
+        isSupportConsentGloballyEnabled(supabaseAdmin),
       ]);
 
     if (bizRes.error || !bizRes.data) {
@@ -308,7 +311,7 @@ adminBusinessesRouter.get('/:id', async (req: Request, res: Response): Promise<v
         subscription: subRes.data ?? null,
         featureFlags: flagsRes.data || [],
         quotas: quotasRes.data ?? null,
-        activeSupportConsent: grantRes.data ?? null,
+        activeSupportConsent: supportGlobalEnabled ? grantRes.data ?? null : null,
       },
     });
   } catch (err) {
@@ -438,6 +441,169 @@ adminBusinessesRouter.patch('/:id/notes', async (req: Request, res: Response): P
     });
   }
 });
+
+/**
+ * POST /api/admin/businesses/:id/support-view/start
+ * Validates an active Owner consent grant and logs SUPPORT_VIEW_STARTED boundary event.
+ */
+adminBusinessesRouter.post(
+  '/:id/support-view/start',
+  async (req: Request, res: Response): Promise<void> => {
+    const businessId = getParamId(req);
+    if (!businessId) {
+      res.status(400).json({ success: false, error: { message: 'Business ID is required.', code: 'VALIDATION_ERROR' } });
+      return;
+    }
+
+    try {
+      const globallyEnabled = await isSupportConsentGloballyEnabled(supabaseAdmin);
+      if (!globallyEnabled) {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: 'Owner support inspection is currently disabled by Platform Config.',
+            code: 'SUPPORT_CONSENT_REQUIRED',
+          },
+        });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const [bizRes, grantRes] = await Promise.all([
+        supabaseAdmin
+          .from('businesses')
+          .select('id, name')
+          .eq('id', businessId)
+          .maybeSingle(),
+        supabaseAdmin
+          .from('support_inspection_grants')
+          .select('id, business_id, expires_at')
+          .eq('business_id', businessId)
+          .is('revoked_at', null)
+          .gt('expires_at', nowIso)
+          .order('expires_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      if (bizRes.error || !bizRes.data) {
+        res.status(404).json({ success: false, error: { message: 'Business not found.', code: 'NOT_FOUND' } });
+        return;
+      }
+
+      if (grantRes.error || !grantRes.data) {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: 'An active Business Owner support consent grant is required to launch Read-Only Workspace.',
+            code: 'SUPPORT_CONSENT_REQUIRED',
+          },
+        });
+        return;
+      }
+
+      const clientIp = extractClientIp(req);
+      const timestampIst = formatIstTimestamp(nowIso);
+
+      await recordPlatformAudit(req, {
+        action: 'SUPPORT_VIEW_STARTED',
+        targetType: 'BUSINESS',
+        targetId: businessId,
+        targetBusinessId: businessId,
+        reason: `Launched Consented Read-Only Workspace for ${bizRes.data.name}`,
+        diffJson: {
+          admin_id: req.platformAdmin!.id,
+          admin_role: req.platformAdmin!.role,
+          business_id: businessId,
+          consent_id: grantRes.data.id,
+          ip_address: clientIp,
+          timestamp_ist: timestampIst,
+          expires_at: grantRes.data.expires_at,
+        },
+        strict: true,
+      });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          grantId: grantRes.data.id,
+          businessId: bizRes.data.id,
+          businessName: bizRes.data.name,
+          expiresAt: grantRes.data.expires_at,
+          startedAt: nowIso,
+        },
+      });
+    } catch (err) {
+      console.error('[Admin Businesses] Support view start failed:', err);
+      res.status(500).json({
+        success: false,
+        error: { message: 'Failed to start consented read-only workspace.', code: 'SUPPORT_VIEW_START_FAILED' },
+      });
+    }
+  }
+);
+
+/**
+ * POST /api/admin/businesses/:id/support-view/end
+ * Logs SUPPORT_VIEW_ENDED boundary event when an operator exits Consented Read-Only Workspace.
+ */
+adminBusinessesRouter.post(
+  '/:id/support-view/end',
+  async (req: Request, res: Response): Promise<void> => {
+    const businessId = getParamId(req);
+    const consentId =
+      typeof req.body?.grantId === 'string' && req.body.grantId.trim()
+        ? req.body.grantId.trim()
+        : null;
+    if (!businessId) {
+      res.status(400).json({ success: false, error: { message: 'Business ID is required.', code: 'VALIDATION_ERROR' } });
+      return;
+    }
+
+    try {
+      const globallyEnabled = await isSupportConsentGloballyEnabled(supabaseAdmin);
+      if (!globallyEnabled) {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: 'Owner support inspection is currently disabled by Platform Config.',
+            code: 'SUPPORT_CONSENT_REQUIRED',
+          },
+        });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const clientIp = extractClientIp(req);
+      const timestampIst = formatIstTimestamp(nowIso);
+
+      await recordPlatformAudit(req, {
+        action: 'SUPPORT_VIEW_ENDED',
+        targetType: 'BUSINESS',
+        targetId: businessId,
+        targetBusinessId: businessId,
+        reason: 'Operator exited Consented Read-Only Workspace',
+        diffJson: {
+          admin_id: req.platformAdmin!.id,
+          admin_role: req.platformAdmin!.role,
+          business_id: businessId,
+          consent_id: consentId,
+          ip_address: clientIp,
+          timestamp_ist: timestampIst,
+        },
+        strict: true,
+      });
+
+      res.status(200).json({ success: true, data: { ended: true } });
+    } catch (err) {
+      console.error('[Admin Businesses] Support view end failed:', err);
+      res.status(500).json({
+        success: false,
+        error: { message: 'Failed to record support view exit.', code: 'SUPPORT_VIEW_END_FAILED' },
+      });
+    }
+  }
+);
 
 /**
  * GET /api/admin/businesses/:id/support-inspect
