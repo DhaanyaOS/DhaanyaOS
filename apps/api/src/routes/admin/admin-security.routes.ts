@@ -36,21 +36,32 @@ const announcementSchema = z.object({
   endsAt: z.string().datetime().nullable().optional(),
 });
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_REGEX.test(value.trim());
+}
+
 /**
  * GET /api/admin/security/audit-logs
  * SUPER_ADMIN sees full platform logs; PLATFORM_ADMIN sees only their own audit trail.
+ * Supports server-side pagination (default limit=10) and enriches actor/target metadata.
  */
 adminSecurityRouter.get('/audit-logs', async (req: Request, res: Response): Promise<void> => {
   try {
     const action = typeof req.query.action === 'string' ? req.query.action.trim() : '';
+    const targetType = typeof req.query.targetType === 'string' ? req.query.targetType.trim().toUpperCase() : '';
     const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : '';
-    const limit = Math.min(300, Math.max(10, Number(req.query.limit || 100)));
+    const parsedLimit = Number(req.query.limit ?? 10);
+    const parsedOffset = Number(req.query.offset ?? 0);
+    const limit = Number.isFinite(parsedLimit) ? Math.min(100, Math.max(1, Math.floor(parsedLimit))) : 10;
+    const offset = Number.isFinite(parsedOffset) ? Math.max(0, Math.floor(parsedOffset)) : 0;
 
     let query = supabaseAdmin
       .from('platform_admin_audit_logs')
-      .select('*')
+      .select('*', { count: 'exact' })
       .order('created_at', { ascending: false })
-      .limit(limit);
+      .range(offset, offset + limit - 1);
 
     if (req.platformAdmin!.role !== 'SUPER_ADMIN') {
       query = query.eq('actor_user_id', req.platformAdmin!.userId);
@@ -58,20 +69,143 @@ adminSecurityRouter.get('/audit-logs', async (req: Request, res: Response): Prom
     if (action) {
       query = query.eq('action', action);
     }
+    if (targetType) {
+      query = query.eq('target_type', targetType);
+    }
     if (businessId) {
       query = query.eq('target_business_id', businessId);
     }
 
-    const { data, error } = await query;
+    const { data, error, count } = await query;
     if (error) {
       res.status(500).json({ success: false, error: { message: error.message, code: 'AUDIT_LOGS_FAILED' } });
       return;
     }
 
+    const rows = (data || []) as Array<{
+      id: string;
+      actor_user_id: string;
+      actor_role: string;
+      action: string;
+      target_type: string;
+      target_id: string | null;
+      target_business_id: string | null;
+      reason: string | null;
+      diff_json: unknown;
+      ip_address: string | null;
+      user_agent: string | null;
+      created_at: string;
+    }>;
+
+    // Resolve actor names/emails & target business/admin labels cleanly in batched queries
+    const actorUserIds = Array.from(new Set(rows.map((r) => r.actor_user_id).filter(isUuid)));
+    const targetBusinessIds = Array.from(
+      new Set(
+        rows
+          .flatMap((r) => [
+            r.target_business_id,
+            r.target_type === 'BUSINESS' ? r.target_id : null,
+          ])
+          .filter(isUuid)
+      )
+    );
+    const targetAdminRowIds = Array.from(
+      new Set(
+        rows
+          .filter((r) => r.target_type === 'PLATFORM_ADMIN' && isUuid(r.target_id))
+          .map((r) => r.target_id as string)
+      )
+    );
+
+    const [actorsRes, businessesRes, targetAdminsRes] = await Promise.all([
+      actorUserIds.length > 0
+        ? supabaseAdmin
+            .from('platform_admins')
+            .select('id, user_id, email, full_name, role')
+            .in('user_id', actorUserIds)
+        : Promise.resolve({ data: [], error: null }),
+      targetBusinessIds.length > 0
+        ? supabaseAdmin
+            .from('businesses')
+            .select('id, name, business_type, account_status')
+            .in('id', targetBusinessIds)
+        : Promise.resolve({ data: [], error: null }),
+      targetAdminRowIds.length > 0
+        ? supabaseAdmin
+            .from('platform_admins')
+            .select('id, user_id, email, full_name, role')
+            .in('id', targetAdminRowIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+
+    const actorMap = new Map<
+      string,
+      { full_name: string; email: string | null; role: string }
+    >();
+    for (const a of (actorsRes.data || []) as Array<{
+      user_id: string;
+      email: string | null;
+      full_name: string;
+      role: string;
+    }>) {
+      actorMap.set(a.user_id, { full_name: a.full_name, email: a.email, role: a.role });
+    }
+
+    const bizMap = new Map<
+      string,
+      { id: string; name: string; business_type: string; account_status: string }
+    >();
+    for (const b of (businessesRes.data || []) as Array<{
+      id: string;
+      name: string;
+      business_type: string;
+      account_status: string;
+    }>) {
+      bizMap.set(b.id, b);
+    }
+
+    const targetAdminMap = new Map<
+      string,
+      { id: string; full_name: string; email: string | null; role: string }
+    >();
+    for (const pa of (targetAdminsRes.data || []) as Array<{
+      id: string;
+      email: string | null;
+      full_name: string;
+      role: string;
+    }>) {
+      targetAdminMap.set(pa.id, pa);
+    }
+
+    const enrichedLogs = rows.map((row) => {
+      const actor = actorMap.get(row.actor_user_id);
+      const bizId = row.target_business_id || (row.target_type === 'BUSINESS' ? row.target_id : null);
+      const biz = bizId ? bizMap.get(bizId) : undefined;
+      const targetAdmin =
+        row.target_type === 'PLATFORM_ADMIN' && row.target_id
+          ? targetAdminMap.get(row.target_id)
+          : undefined;
+
+      return {
+        ...row,
+        actor_name: actor?.full_name ?? null,
+        actor_email: actor?.email ?? null,
+        target_business_name: biz?.name ?? null,
+        target_business_type: biz?.business_type ?? null,
+        target_business_status: biz?.account_status ?? null,
+        target_admin_name: targetAdmin?.full_name ?? null,
+        target_admin_email: targetAdmin?.email ?? null,
+        target_admin_role: targetAdmin?.role ?? null,
+      };
+    });
+
     res.status(200).json({
       success: true,
       data: {
-        logs: data || [],
+        logs: enrichedLogs,
+        totalCount: count ?? enrichedLogs.length,
+        limit,
+        offset,
         retentionMinimumDays: 365,
       },
     });

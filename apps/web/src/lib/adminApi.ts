@@ -427,13 +427,50 @@ export async function createAdminInvoice(payload: {
   });
 }
 
+export interface AdminAuditLogEntry {
+  id: string;
+  actor_user_id: string;
+  actor_role: 'SUPER_ADMIN' | 'PLATFORM_ADMIN' | string;
+  actor_name: string | null;
+  actor_email: string | null;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  target_business_id: string | null;
+  target_business_name: string | null;
+  target_business_type: string | null;
+  target_business_status: string | null;
+  target_admin_name: string | null;
+  target_admin_email: string | null;
+  target_admin_role: string | null;
+  reason: string | null;
+  diff_json: unknown;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
+}
+
+export interface AdminAuditLogsResponse {
+  logs: AdminAuditLogEntry[];
+  totalCount: number;
+  limit: number;
+  offset: number;
+  retentionMinimumDays: number;
+}
+
 export async function getAdminAuditLogs(params?: {
   action?: string;
+  targetType?: string;
+  businessId?: string;
   limit?: number;
-}): Promise<{ logs: Array<Record<string, unknown>>; retentionMinimumDays: number }> {
+  offset?: number;
+}): Promise<AdminAuditLogsResponse> {
   const qs = new URLSearchParams();
   if (params?.action) qs.set('action', params.action);
-  if (params?.limit) qs.set('limit', String(params.limit));
+  if (params?.targetType) qs.set('targetType', params.targetType);
+  if (params?.businessId) qs.set('businessId', params.businessId);
+  if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+  if (params?.offset !== undefined) qs.set('offset', String(params.offset));
   const query = qs.toString();
   return adminRequest(`/api/admin/security/audit-logs${query ? `?${query}` : ''}`);
 }
