@@ -26,6 +26,7 @@ import {
   PanelLeftOpen,
   Building2,
   CircleEllipsis,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../i18n/LanguageContext';
@@ -33,6 +34,7 @@ import { LanguageSelector } from './LanguageSelector';
 import { ThemeToggle } from './ThemeToggle';
 import { SystemStatusBadge } from './SystemStatusBadge';
 import { BrandLogo } from './BrandLogo';
+import { LegalComplianceModal } from './LegalComplianceModal';
 import { FloatingSelect, FloatingSelectOption } from './FloatingSelect';
 import { WorkspaceLoadingScreen } from './ShimmerSkeletons';
 import { MODAL_EXIT_MS, useAnimatedPresence } from '../hooks/useAnimatedPresence';
@@ -126,6 +128,7 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
   });
   const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [legalModalOpen, setLegalModalOpen] = useState(false);
   const { shouldRender: shouldRenderAccountMenu, isClosing: isAccountMenuClosing } =
     useAnimatedPresence(accountMenuOpen, MODAL_EXIT_MS);
   const { shouldRender: shouldRenderMoreOptions, isClosing: isMoreOptionsClosing } =
@@ -587,6 +590,20 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                       triggerClassName="h-8 rounded-lg px-2.5 text-xs font-semibold"
                     />
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setLegalModalOpen(true);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 text-left text-xs font-semibold text-[#15548A] transition-colors hover:bg-white dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229] dark:hover:text-[#F4C452]"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{t.footer.legalLink}</span>
+                    </span>
+                  </button>
                 </div>
                   </div>
                 </div>,
@@ -632,9 +649,9 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
             })}
           </div>
 
-          {/* Bottom Controls: Collapse Toggle (blue box) + User Profile Card (orange box) */}
+          {/* Bottom Controls: Collapse Toggle (blue box) + Legal Link + User Profile Card (orange box) */}
           <div className="shrink-0">
-            <div className="p-3 border-t border-[#E5E9EF] dark:border-[#2A2F38]">
+            <div className="p-3 border-t border-[#E5E9EF] dark:border-[#2A2F38] space-y-1">
               <button
                 type="button"
                 onClick={toggleCollapse}
@@ -652,6 +669,19 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                     <span className="truncate">{t.workspace.collapseSidebar}</span>
                   </>
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLegalModalOpen(true)}
+                aria-label={t.footer.legalLink}
+                title={t.footer.legalLink}
+                className={`w-full flex items-center gap-2.5 rounded-xl py-1.5 text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#15548A] dark:hover:text-[#F4C452] transition-colors ${
+                  isCollapsed ? 'justify-center px-2' : 'px-3'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                {!isCollapsed && <span className="truncate">{t.footer.legalLink}</span>}
               </button>
             </div>
 
@@ -852,6 +882,11 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
           </nav>
         </>
       )}
+
+      <LegalComplianceModal
+        isOpen={legalModalOpen}
+        onClose={() => setLegalModalOpen(false)}
+      />
     </div>
   );
 };

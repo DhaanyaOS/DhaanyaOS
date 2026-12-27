@@ -19,6 +19,7 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import { SystemStatusBadge } from '../../components/SystemStatusBadge';
 import { BrandLogo } from '../../components/BrandLogo';
 import { FormInput } from '../../components/FormInput';
+import { LegalComplianceLink } from '../../components/LegalComplianceModal';
 import { WorkspaceLoadingScreen } from '../../components/ShimmerSkeletons';
 import {
   BusinessType,
@@ -443,6 +444,10 @@ export const OnboardingPage: React.FC = () => {
               </button>
             </div>
           </form>
+
+          <div className="mt-5 pt-4 border-t border-[#E5E9EF] dark:border-[#2A2F38] text-center">
+            <LegalComplianceLink />
+          </div>
         </div>
       </main>
     </div>

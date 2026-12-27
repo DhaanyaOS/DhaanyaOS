@@ -855,6 +855,57 @@ export interface TranslationSchema {
   footer: {
     copyright: string;
     securityNote: string;
+    legalLink: string;
+  };
+  legal: {
+    modalTitle: string;
+    modalSubtitle: string;
+    draftNotice: string;
+    defaultOfficerName: string;
+    defaultOfficerEmail: string;
+    tabs: {
+      privacy: string;
+      dpa: string;
+      terms: string;
+      grievance: string;
+    };
+    privacy: {
+      scopeTitle: string;
+      scopeBody: string;
+      dataCollectedTitle: string;
+      dataCollectedBody: string;
+      retentionTitle: string;
+      retentionBody: string;
+      securityTitle: string;
+      securityBody: string;
+    };
+    dpa: {
+      rolesTitle: string;
+      rolesBody: string;
+      instructionsTitle: string;
+      instructionsBody: string;
+      ledgerIntegrityTitle: string;
+      ledgerIntegrityBody: string;
+      offboardingTitle: string;
+      offboardingBody: string;
+    };
+    terms: {
+      usageTitle: string;
+      usageBody: string;
+      subProcessorsTitle: string;
+      subProcessorSupabase: string;
+      subProcessorRender: string;
+      subProcessorEdge: string;
+      breachNoticeTitle: string;
+      breachNoticeBody: string;
+    };
+    grievance: {
+      cardTitle: string;
+      cardDesc: string;
+      officerNameLabel: string;
+      officerEmailLabel: string;
+      timelineNote: string;
+    };
   };
   language: {
     selectorLabel: string;

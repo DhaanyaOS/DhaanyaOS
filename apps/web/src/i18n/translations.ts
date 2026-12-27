@@ -856,6 +856,70 @@ export const translations: Record<SupportedLanguage, TranslationSchema> = {
     footer: {
       copyright: '© 2026 DhaanyaOS. All rights reserved.',
       securityNote: 'Enterprise-grade security for Indian Dal Mills & Commodity Traders',
+      legalLink: 'Privacy, DPA & Grievance Officer',
+    },
+    legal: {
+      modalTitle: 'Privacy Policy, DPA & Grievance Redressal',
+      modalSubtitle: 'Aligned with India IT Act (SPDI Rules, 2011) and DPDP Act, 2023',
+      draftNotice:
+        'Draft compliance summary for pilot testing — to be reviewed by legal counsel prior to formal commercial rollout.',
+      defaultOfficerName: 'Platform Founder — DhaanyaOS (To be finalized in Admin Config)',
+      defaultOfficerEmail: 'grievance@dhaanyaos.in (configurable in /admin/config)',
+      tabs: {
+        privacy: 'Privacy Policy',
+        dpa: 'Data Processing (DPA)',
+        terms: 'Terms & Sub-processors',
+        grievance: 'Grievance Officer',
+      },
+      privacy: {
+        scopeTitle: '1. Scope & Lawful Purpose',
+        scopeBody:
+          'DhaanyaOS processes account and operational inventory records strictly to run multi-warehouse stock tracking, approvals, and scheduled reports for your business workspace.',
+        dataCollectedTitle: '2. Information Processed',
+        dataCollectedBody:
+          'We process business profile details, owner/employee names, work emails or phone numbers used for login and invitations, warehouse/commodity master records, and stock movement entries. Diagnostic error logs automatically mask tokens, passwords, emails, and phone numbers.',
+        retentionTitle: '3. Data Retention Windows',
+        retentionBody:
+          'Operational business records remain available for your active workspace duration. Security and admin access audit logs are retained for at least 1 year (365 days) under DPDP Rules, 2025. Commercial GST/billing records are retained for 8 years to comply with Indian tax laws.',
+        securityTitle: '4. Security & Support Consent',
+        securityBody:
+          'All traffic uses encrypted HTTPS/TLS and role-based access controls. Platform support cannot inspect your business setup unless an Owner explicitly grants time-limited (2-hour), read-only support consent.',
+      },
+      dpa: {
+        rolesTitle: '1. Data Fiduciary & Data Processor Roles',
+        rolesBody:
+          'Under India’s Digital Personal Data Protection (DPDP) Act, 2023, the subscribing mill or trading firm is the Data Fiduciary for its employees’ and operational records. DhaanyaOS acts strictly as the Data Processor for workspace operations (and Data Fiduciary only for direct platform account credentials).',
+        instructionsTitle: '2. Processing on Client Instructions',
+        instructionsBody:
+          'DhaanyaOS processes business data solely to provide ERP features configured by the Business Owner and never sells or shares mill trade quantities or pricing across tenants.',
+        ledgerIntegrityTitle: '3. Strict Read-Only Ledger Integrity',
+        ledgerIntegrityBody:
+          'Platform operators have no permission to insert, edit, or delete any business’s stock submissions or stock ledger entries.',
+        offboardingTitle: '4. Export & Erasure on Termination',
+        offboardingBody:
+          'Upon account closure or verified Owner erasure request, workspace operational data and personal identifiers are permanently purged after delivering an offboarding export, while statutory GST invoices and anonymized security logs remain retained as required by Indian law.',
+      },
+      terms: {
+        usageTitle: '1. Authorized Business Use',
+        usageBody:
+          'Business Owners are responsible for inviting authorized staff, assigning warehouses accurately, reviewing employee stock entries, and keeping login credentials secure.',
+        subProcessorsTitle: '2. Disclosed Infrastructure Sub-Processors',
+        subProcessorSupabase: 'Supabase — PostgreSQL database storage and authentication services.',
+        subProcessorRender: 'Render — Backend API runtime and automated IST stock report scheduling.',
+        subProcessorEdge: 'Cloudflare / Netlify — Encrypted static web application and PWA edge delivery.',
+        breachNoticeTitle: '3. Security Incident Notification (72-Hour Rule)',
+        breachNoticeBody:
+          'In the event of an unauthorized personal data breach affecting a workspace, DhaanyaOS maintains an incident workflow to notify affected Business Owners promptly and support statutory 72-hour reporting obligations.',
+      },
+      grievance: {
+        cardTitle: 'Designated Grievance Officer (SPDI Rule 5(9) & DPDP Sec 13)',
+        cardDesc:
+          'For data correction requests, workspace erasure requests, or privacy/security grievances, please contact the officer below:',
+        officerNameLabel: 'Grievance Officer',
+        officerEmailLabel: 'Contact Email',
+        timelineNote:
+          'All valid grievances are acknowledged promptly and resolved within statutory timelines under Indian law (within 30 days under SPDI Rules).',
+      },
     },
     language: {
       selectorLabel: 'Language',
@@ -1732,6 +1796,70 @@ export const translations: Record<SupportedLanguage, TranslationSchema> = {
     footer: {
       copyright: '© 2026 DhaanyaOS. सर्वाधिकार सुरक्षित।',
       securityNote: 'भारतीय दाल मिलों और अनाज व्यापारियों के लिए सुरक्षित बिज़नेस सिस्टम',
+      legalLink: 'प्राइवेसी, DPA और शिकायत अधिकारी',
+    },
+    legal: {
+      modalTitle: 'प्राइवेसी पॉलिसी, DPA और शिकायत निवारण',
+      modalSubtitle: 'भारत के IT Act (SPDI Rules, 2011) और DPDP Act, 2023 के अनुसार',
+      draftNotice:
+        'यह पायलट टेस्टिंग के लिए ड्राफ्ट पॉलिसी है — कमर्शियल लॉन्च से पहले लीगल सलाह से अंतिम रूप दिया जाएगा।',
+      defaultOfficerName: 'प्लेटफ़ॉर्म फ़ाउंडर — DhaanyaOS (Admin Config से सेट होगा)',
+      defaultOfficerEmail: 'grievance@dhaanyaos.in (/admin/config से बदलें)',
+      tabs: {
+        privacy: 'प्राइवेसी पॉलिसी',
+        dpa: 'डेटा प्रोसेसिंग (DPA)',
+        terms: 'नियम और सब-प्रोसेसर',
+        grievance: 'शिकायत अधिकारी',
+      },
+      privacy: {
+        scopeTitle: '1. उपयोग का दायरा',
+        scopeBody:
+          'DhaanyaOS आपके बिज़नेस का गोदाम स्टॉक, अप्रूवल और ऑटोमेटेड रिपोर्ट चलाने के लिए ही अकाउंट और स्टॉक डेटा प्रोसेस करता है।',
+        dataCollectedTitle: '2. कौन सा डेटा लिया जाता है',
+        dataCollectedBody:
+          'लॉगिन और स्टाफ़ इनवाइट के लिए बिज़नेस प्रोफ़ाइल, मालिक/कर्मचारी का नाम, ईमेल या मोबाइल नंबर, गोदाम/कमोडिटी रिकॉर्ड और स्टॉक एंट्री। एरर लॉग्स में पासवर्ड, टोकन, ईमेल और मोबाइल नंबर अपने-आप छिपाए जाते हैं।',
+        retentionTitle: '3. डेटा रखने की अवधि',
+        retentionBody:
+          'जब तक आपका वर्कस्पेस चालू है, बिज़नेस डेटा सुरक्षित रहता है। DPDP Rules 2025 के तहत सुरक्षा और एडमिन एक्सेस लॉग कम से कम 1 साल (365 दिन) रखे जाते हैं, और भारतीय टैक्स कानून के तहत GST बिलिंग रिकॉर्ड 8 साल तक सुरक्षित रहते हैं।',
+        securityTitle: '4. सुरक्षा और सपोर्ट सहमति',
+        securityBody:
+          'सभी डेटा एन्क्रिप्टेड HTTPS/TLS से जाता है। जब तक बिज़नेस मालिक खुद 2 घंटे की रीड-ओनली सपोर्ट अनुमति न दे, तब तक सपोर्ट टीम आपका सेटअप नहीं देख सकती।',
+      },
+      dpa: {
+        rolesTitle: '1. Data Fiduciary और Data Processor की भूमिका',
+        rolesBody:
+          'DPDP Act, 2023 के तहत आपकी दाल मिल या व्यापार फर्म अपने कर्मचारियों व स्टॉक रिकॉर्ड के लिए Data Fiduciary है, और DhaanyaOS केवल आपके निर्देश पर काम करने वाला Data Processor है।',
+        instructionsTitle: '2. सिर्फ़ मालिक के निर्देश पर प्रोसेसिंग',
+        instructionsBody:
+          'आपका व्यापार डेटा किसी और के साथ साझा या बेचा नहीं जाता और केवल आपके ERP कामकाज के लिए उपयोग होता है।',
+        ledgerIntegrityTitle: '3. स्टॉक लेज़र में कोई बदलाव नहीं',
+        ledgerIntegrityBody:
+          'प्लेटफ़ॉर्म एडमिन किसी भी बिज़नेस की स्टॉक एंट्री या स्टॉक लेज़र को जोड़, बदल या मिटा नहीं सकते।',
+        offboardingTitle: '4. खाता बंद करने पर डेटा डिलीशन',
+        offboardingBody:
+          'खाता बंद करने या मालिक के अनुरोध पर डेटा एक्सपोर्ट देने के बाद वर्कस्पेस व पर्सनल डेटा स्थायी रूप से हटा दिया जाता है, जबकि कानूनी GST इनवॉइस और एनोनिमाइज़्ड सुरक्षा लॉग नियम के तहत सुरक्षित रहते हैं।',
+      },
+      terms: {
+        usageTitle: '1. सही बिज़नेस उपयोग',
+        usageBody:
+          'सही कर्मचारियों को जोड़ना, गोदाम अनुमति तय करना, स्टॉक एंट्री की जांच करना और लॉगिन सुरक्षा बनाए रखना बिज़नेस मालिक की ज़िम्मेदारी है।',
+        subProcessorsTitle: '2. उपयोग होने वाले तकनीकी सब-प्रोसेसर',
+        subProcessorSupabase: 'Supabase — सुरक्षित PostgreSQL डेटाबेस और लॉगिन सिस्टम।',
+        subProcessorRender: 'Render — बैकएंड API और रोज़ रात की स्टॉक रिपोर्ट शेड्यूलिंग।',
+        subProcessorEdge: 'Cloudflare / Netlify — तेज़ और एन्क्रिप्टेड वेब ऐप डिलीवरी।',
+        breachNoticeTitle: '3. डेटा सुरक्षा सूचना (72-घंटे का नियम)',
+        breachNoticeBody:
+          'किसी भी अनधिकृत डेटा सुरक्षा घटना की स्थिति में प्रभावित बिज़नेस मालिकों को तुरंत सूचित करने और 72 घंटे के कानूनी नियमों के पालन का पूरा सिस्टम मौजूद है।',
+      },
+      grievance: {
+        cardTitle: 'नियुक्त शिकायत अधिकारी (SPDI Rule 5(9) व DPDP Sec 13)',
+        cardDesc:
+          'डेटा सुधार, खाता हटाने या प्राइवेसी/सुरक्षा से जुड़ी किसी भी शिकायत के लिए नीचे संपर्क करें:',
+        officerNameLabel: 'शिकायत अधिकारी',
+        officerEmailLabel: 'संपर्क ईमेल',
+        timelineNote:
+          'सभी शिकायतों की तुरंत जांच की जाती है और भारतीय कानून (SPDI नियमों के तहत 30 दिनों के भीतर) समाधान किया जाता है।',
+      },
     },
     language: {
       selectorLabel: 'भाषा',
@@ -2608,6 +2736,70 @@ export const translations: Record<SupportedLanguage, TranslationSchema> = {
     footer: {
       copyright: '© 2026 DhaanyaOS. सर्व हक्क राखीव.',
       securityNote: 'भारतीय डाळ मिल्स आणि धान्य व्यापाऱ्यांसाठी सुरक्षित बिझनेस सिस्टीम',
+      legalLink: 'प्रायव्हसी, DPA आणि तक्रार निवारण अधिकारी',
+    },
+    legal: {
+      modalTitle: 'प्रायव्हसी पॉलिसी, DPA आणि तक्रार निवारण',
+      modalSubtitle: 'भारताच्या IT Act (SPDI Rules, 2011) आणि DPDP Act, 2023 नुसार',
+      draftNotice:
+        'ही पायलट टेस्टिंगसाठी ड्राफ्ट माहिती आहे — कमर्शियल लाँचपूर्वी कायदेशीर सल्ल्यानुसार अंतिम केली जाईल.',
+      defaultOfficerName: 'प्लॅटफॉर्म फाउंडर — DhaanyaOS (Admin Config मधून सेट करा)',
+      defaultOfficerEmail: 'grievance@dhaanyaos.in (/admin/config मधून बदला)',
+      tabs: {
+        privacy: 'प्रायव्हसी पॉलिसी',
+        dpa: 'डेटा प्रोसेसिंग (DPA)',
+        terms: 'नियम आणि सब-प्रोसेसर',
+        grievance: 'तक्रार अधिकारी',
+      },
+      privacy: {
+        scopeTitle: '1. वापराची व्याप्ती',
+        scopeBody:
+          'DhaanyaOS तुमच्या बिझनेससाठी गोदाम स्टॉक व्यवस्थापन, मंजुरी आणि ऑटोमॅटिक रिपोर्ट तयार करण्यासाठीच खाते व स्टॉक डेटा प्रोसेस करते.',
+        dataCollectedTitle: '2. कोणती माहिती वापरली जाते',
+        dataCollectedBody:
+          'लॉगिन व स्टाफ इनव्हाईटसाठी बिझनेस तपशील, मालक/कर्मचाऱ्यांचे नाव, ईमेल किंवा मोबाईल नंबर, गोदाम/कमोडिटी माहिती आणि स्टॉक नोंदी. एरर लॉग्समधून पासवर्ड, टोकन, ईमेल आणि मोबाईल नंबर आपोआप लपवले जातात.',
+        retentionTitle: '3. डेटा जतन कालावधी',
+        retentionBody:
+          'तुमचे वर्कस्पेस चालू असेपर्यंत बिझनेस डेटा जतन केला जातो. DPDP Rules 2025 नुसार सुरक्षा व ॲडमिन अ‍ॅक्सेस लॉग किमान 1 वर्ष (365 दिवस) आणि भारतीय कर कायद्यानुसार GST बिलिंग नोंदी 8 वर्षांसाठी सुरक्षित ठेवल्या जातात.',
+        securityTitle: '4. सुरक्षा आणि सपोर्ट संमती',
+        securityBody:
+          'सर्व डेटा एन्क्रिप्टेड HTTPS/TLS द्वारे पाठवला जातो. बिझनेस मालकाने स्वतः 2 तासांची रीड-ऑनली सपोर्ट परवानगी दिल्याशिवाय सपोर्ट टीम तुमचा सेटअप पाहू शकत नाही.',
+      },
+      dpa: {
+        rolesTitle: '1. Data Fiduciary आणि Data Processor जबाबदारी',
+        rolesBody:
+          'DPDP Act, 2023 नुसार तुमची डाळ मिल किंवा व्यापार संस्था कर्मचाऱ्यांच्या व स्टॉक डेटाची Data Fiduciary आहे, आणि DhaanyaOS केवळ तुमच्या सूचनेनुसार काम करणारा Data Processor आहे.',
+        instructionsTitle: '2. केवळ मालकाच्या सूचनेनुसार वापर',
+        instructionsBody:
+          'तुमच्या व्यवसायातील दर किंवा स्टॉक माहिती कोणासोबतही शेअर वा विकली जात नाही.',
+        ledgerIntegrityTitle: '3. स्टॉक लेजरमध्ये कोणताही बदल नाही',
+        ledgerIntegrityBody:
+          'प्लॅटफॉर्म ॲडमिन कोणत्याही व्यवसायाच्या स्टॉक नोंदी किंवा स्टॉक लेजरमध्ये बदल, भर किंवा डिलीट करू शकत नाहीत.',
+        offboardingTitle: '4. खाते बंद करताना डेटा हटवणे',
+        offboardingBody:
+          'खाते बंद केल्यावर किंवा मालकाच्या विनंतीनुसार डेटा एक्सपोर्ट दिल्यानंतर वैयक्तिक व वर्कस्पेस डेटा कायमचा हटवला जातो, तर कायदेशीर GST बिले व निनावी सुरक्षा लॉग नियमनुसार जतन राहतात.',
+      },
+      terms: {
+        usageTitle: '1. अधिकृत व्यावसायिक वापर',
+        usageBody:
+          'योग्य कर्मचाऱ्यांना अ‍ॅक्सेस देणे, गोदाम नेमणूक करणे, स्टॉक नोंदी तपासणे आणि पासवर्ड सुरक्षित ठेवणे ही व्यवसाय मालकाची जबाबदारी आहे.',
+        subProcessorsTitle: '2. तांत्रिक सब-प्रोसेसर',
+        subProcessorSupabase: 'Supabase — सुरक्षित PostgreSQL डेटाबेस आणि लॉगिन प्रणाली.',
+        subProcessorRender: 'Render — बॅकएंड API आणि रात्रीचे ऑटोमॅटिक स्टॉक रिपोर्ट शेड्युलर.',
+        subProcessorEdge: 'Cloudflare / Netlify — वेगवान आणि एन्क्रिप्टेड वेब अ‍ॅप डिलिव्हरी.',
+        breachNoticeTitle: '3. डेटा सुरक्षा सूचना (72 तासांचा नियम)',
+        breachNoticeBody:
+          'कोणत्याही अनधिकृत डेटा घटनेची माहिती संबंधित व्यवसाय मालकांना तात्काळ देऊन 72 तासांच्या कायदेशीर नियमांचे पालन करण्याची व्यवस्था आहे.',
+      },
+      grievance: {
+        cardTitle: 'नियुक्त तक्रार निवारण अधिकारी (SPDI Rule 5(9) व DPDP Sec 13)',
+        cardDesc:
+          'डेटा दुरुस्ती, खाते हटवणे किंवा प्रायव्हसी/सुरक्षेबाबत काही तक्रार असल्यास खाली संपर्क साधा:',
+        officerNameLabel: 'तक्रार अधिकारी',
+        officerEmailLabel: 'संपर्क ईमेल',
+        timelineNote:
+          'सर्व तक्रारींची तात्काळ दखल घेऊन भारतीय कायद्यानुसार (SPDI नियमांनुसार 30 दिवसांच्या आत) निवारण केले जाते.',
+      },
     },
     language: {
       selectorLabel: 'भाषा',

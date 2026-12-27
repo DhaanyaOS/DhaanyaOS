@@ -7,6 +7,7 @@ import { FormInput } from '../../components/FormInput';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { SystemStatusBadge } from '../../components/SystemStatusBadge';
+import { LegalComplianceLink } from '../../components/LegalComplianceModal';
 import { validateLoginForm, FormErrors } from '../../lib/validation';
 import { buildEmployeeAuthEmail, isValidMobileNumber } from '../../lib/phoneAuth';
 
@@ -346,9 +347,12 @@ export const LoginForm: React.FC = () => {
       </div>
 
       {/* Footer */}
-      <div className="mt-8 pt-4 text-center text-xs text-[#64748B] dark:text-[#9CA3AF] space-y-1">
+      <div className="mt-8 pt-4 text-center text-xs text-[#64748B] dark:text-[#9CA3AF] space-y-1.5">
         <p>{t.footer.copyright}</p>
         <p className="text-[11px] text-[#64748B]/80 dark:text-[#9CA3AF]/80">{t.footer.securityNote}</p>
+        <div>
+          <LegalComplianceLink />
+        </div>
       </div>
     </div>
   );
