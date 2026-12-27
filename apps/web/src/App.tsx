@@ -22,8 +22,18 @@ import { StockApprovalsPage } from './features/stock/StockApprovalsPage';
 import { StockHistoryPage } from './features/stock/StockHistoryPage';
 import { StockReportsPage } from './features/stock/StockReportsPage';
 import { OwnerStockMovementPage } from './features/stock/OwnerStockMovementPage';
+import { AdminDashboardPage } from './features/admin/AdminDashboardPage';
+import { AdminBusinessesPage } from './features/admin/AdminBusinessesPage';
+import { AdminOnboardingPage } from './features/admin/AdminOnboardingPage';
+import { AdminReportsMonitorPage } from './features/admin/AdminReportsMonitorPage';
+import { AdminSupportPage } from './features/admin/AdminSupportPage';
+import { AdminTeamPage } from './features/admin/AdminTeamPage';
+import { AdminConfigPage } from './features/admin/AdminConfigPage';
+import { AdminBillingPage } from './features/admin/AdminBillingPage';
+import { AdminSecurityPage } from './features/admin/AdminSecurityPage';
 import { AcceptInvitationPage } from './features/invitations/AcceptInvitationPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { AdminRouteGuard } from './components/AdminRouteGuard';
 import { PersistentWorkspaceLayout } from './components/WorkspaceLayout';
 import { RoleHomeRedirect } from './components/RoleHomeRedirect';
 import { WorkspaceLoadingScreen } from './components/ShimmerSkeletons';
@@ -131,6 +141,84 @@ export const App: React.FC = () => {
               <Route path={ROUTES.OWNER.STOCK_HISTORY} element={<StockHistoryPage />} />
               <Route path={ROUTES.OWNER.STOCK_REPORTS} element={<StockReportsPage />} />
               <Route path={ROUTES.OWNER.STOCK_MOVEMENT} element={<OwnerStockMovementPage />} />
+
+              {/* Platform Operator & Root Governance routes: /admin/{section} */}
+              <Route
+                path={ROUTES.ADMIN.ROOT}
+                element={<Navigate to={ROUTES.ADMIN.DASHBOARD} replace />}
+              />
+              <Route
+                path={ROUTES.ADMIN.DASHBOARD}
+                element={
+                  <AdminRouteGuard>
+                    <AdminDashboardPage />
+                  </AdminRouteGuard>
+                }
+              />
+              <Route
+                path={ROUTES.ADMIN.BUSINESSES}
+                element={
+                  <AdminRouteGuard>
+                    <AdminBusinessesPage />
+                  </AdminRouteGuard>
+                }
+              />
+              <Route
+                path={ROUTES.ADMIN.ONBOARDING}
+                element={
+                  <AdminRouteGuard>
+                    <AdminOnboardingPage />
+                  </AdminRouteGuard>
+                }
+              />
+              <Route
+                path={ROUTES.ADMIN.REPORTS_MONITOR}
+                element={
+                  <AdminRouteGuard>
+                    <AdminReportsMonitorPage />
+                  </AdminRouteGuard>
+                }
+              />
+              <Route
+                path={ROUTES.ADMIN.SUPPORT}
+                element={
+                  <AdminRouteGuard>
+                    <AdminSupportPage />
+                  </AdminRouteGuard>
+                }
+              />
+              <Route
+                path={ROUTES.ADMIN.TEAM}
+                element={
+                  <AdminRouteGuard requireSuperAdmin>
+                    <AdminTeamPage />
+                  </AdminRouteGuard>
+                }
+              />
+              <Route
+                path={ROUTES.ADMIN.CONFIG}
+                element={
+                  <AdminRouteGuard requireSuperAdmin>
+                    <AdminConfigPage />
+                  </AdminRouteGuard>
+                }
+              />
+              <Route
+                path={ROUTES.ADMIN.BILLING}
+                element={
+                  <AdminRouteGuard requireSuperAdmin>
+                    <AdminBillingPage />
+                  </AdminRouteGuard>
+                }
+              />
+              <Route
+                path={ROUTES.ADMIN.SECURITY}
+                element={
+                  <AdminRouteGuard requireSuperAdmin>
+                    <AdminSecurityPage />
+                  </AdminRouteGuard>
+                }
+              />
             </Route>
 
             {/* Legacy redirects for backwards compatibility */}

@@ -12,11 +12,55 @@ export interface BusinessData {
   defaultLanguage: BusinessLanguage;
   role: string;
   employeeCode?: string | null;
+  accountStatus?: 'PENDING' | 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | string;
+  statusReason?: string | null;
+}
+
+export interface PlatformAdminSummary {
+  role: 'SUPER_ADMIN' | 'PLATFORM_ADMIN';
+  fullName: string;
+  email: string | null;
 }
 
 export interface BusinessStatusResponse {
   hasBusiness: boolean;
   business: BusinessData | null;
+  platformAdmin?: PlatformAdminSummary | null;
+}
+
+export interface PlatformNoticeResponse {
+  onboardingGate: {
+    requireCode: boolean;
+    publicRegistrationEnabled: boolean;
+  };
+  maintenanceMode: {
+    enabled: boolean;
+    message: string;
+    minAppVersion: string;
+  };
+  grievanceOfficer: {
+    name?: string;
+    email?: string;
+    designation?: string;
+  } | null;
+  globalFlags: {
+    clientFeedback: boolean;
+    supportConsentToggle: boolean;
+  };
+  announcements: Array<{
+    id: string;
+    title_i18n: Record<string, string>;
+    body_i18n: Record<string, string>;
+    tone: 'INFO' | 'WARNING' | 'CRITICAL';
+    created_at: string;
+  }>;
+  securityNotices: Array<{
+    id: string;
+    severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+    title: string;
+    summary: string;
+    notifiedAt: string | null;
+  }>;
 }
 
 export interface AssignedEmployeeSummary {
@@ -296,6 +340,7 @@ export async function createBusiness(payload: {
   name: string;
   businessType: BusinessType;
   defaultLanguage: BusinessLanguage;
+  onboardingCode?: string;
 }): Promise<{ businessId: string }> {
   const res = await fetchWithAuth('/api/businesses', {
     method: 'POST',
@@ -311,6 +356,28 @@ export async function createBusiness(payload: {
   invalidateQueryTags('business', 'warehouses', 'employees', 'commodities', 'stock:overview');
   const businessId = json?.data?.businessId || json?.businessId;
   return { businessId };
+}
+
+/**
+ * Fetch public/authenticated platform notice, maintenance state, and Grievance Officer info.
+ */
+export async function getPlatformNotice(): Promise<PlatformNoticeResponse> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const res = await fetch(`${API_BASE_URL}/api/platform-notice`, {
+    method: 'GET',
+    headers,
+    cache: 'no-store',
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json?.data) {
+    throw new Error(json?.error?.message || 'Failed to load platform notice.');
+  }
+  return json.data as PlatformNoticeResponse;
 }
 
 export function peekCachedWarehouses(): { warehouses: Warehouse[]; role?: string } | undefined {

@@ -25,6 +25,7 @@ import {
   BusinessType,
   BusinessLanguage,
   getCurrentBusiness,
+  getPlatformNotice,
   createBusiness,
 } from '../../lib/api';
 import { getRoleHomeRoute } from '../../lib/routes';
@@ -46,7 +47,9 @@ export const OnboardingPage: React.FC = () => {
   );
 
   // Validation & Submission State
-  const [errors, setErrors] = useState<{ businessName?: string }>({});
+  const [onboardingCode, setOnboardingCode] = useState('');
+  const [requireOnboardingCode, setRequireOnboardingCode] = useState(false);
+  const [errors, setErrors] = useState<{ businessName?: string; onboardingCode?: string }>({});
   const [touched, setTouched] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -65,13 +68,25 @@ export const OnboardingPage: React.FC = () => {
 
     async function checkExistingBusiness() {
       try {
-        const result = await getCurrentBusiness();
+        const [result, notice] = await Promise.all([
+          getCurrentBusiness(),
+          getPlatformNotice().catch(() => null),
+        ]);
         if (!isMounted) return;
+
+        if (result?.platformAdmin?.role) {
+          navigate(getRoleHomeRoute(result.platformAdmin.role), { replace: true });
+          return;
+        }
 
         if (result?.hasBusiness) {
           // User already belongs to a business; route to role workspace shell
           navigate(getRoleHomeRoute(result.business?.role), { replace: true });
           return;
+        }
+
+        if (notice?.onboardingGate?.requireCode) {
+          setRequireOnboardingCode(true);
         }
       } catch (err) {
         console.warn('[Onboarding] Notice during existing business check:', err);
@@ -105,6 +120,10 @@ export const OnboardingPage: React.FC = () => {
       setErrors({ businessName: t.validation.businessNameMinLength });
       return false;
     }
+    if (requireOnboardingCode && onboardingCode.trim().length < 4) {
+      setErrors({ onboardingCode: 'Please enter the invite onboarding code provided by DhaanyaOS.' });
+      return false;
+    }
     setErrors({});
     return true;
   };
@@ -127,6 +146,7 @@ export const OnboardingPage: React.FC = () => {
         name: businessName.trim(),
         businessType,
         defaultLanguage,
+        ...(onboardingCode.trim() ? { onboardingCode: onboardingCode.trim().toUpperCase() } : {}),
       });
 
       if (user?.id) {
@@ -414,6 +434,19 @@ export const OnboardingPage: React.FC = () => {
                 {t.onboarding.defaultLanguageHelp}
               </p>
             </div>
+
+            {requireOnboardingCode && (
+              <FormInput
+                id="onboarding-code"
+                label="Business Onboarding Code"
+                type="text"
+                value={onboardingCode}
+                onChange={(e) => setOnboardingCode(e.target.value.toUpperCase())}
+                placeholder="e.g., MILL-PILOT-01"
+                disabled={isSubmitting}
+                error={errors.onboardingCode}
+              />
+            )}
 
             {/* Scope reminder notice */}
             <div className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-sky-950/30 border border-blue-100 dark:border-sky-900/40 text-xs text-[#15548A] dark:text-sky-300 flex items-start gap-2.5">

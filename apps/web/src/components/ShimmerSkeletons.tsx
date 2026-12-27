@@ -1252,3 +1252,34 @@ export const StockReportsPageSkeleton: React.FC = () => (
     </div>
   </div>
 );
+
+/**
+ * Progressive loading skeleton shared across Platform Admin & Super Admin portal pages.
+ */
+export const AdminSectionSkeleton: React.FC = () => (
+  <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading admin view">
+    <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4">
+      {[0, 1, 2, 3].map((idx) => (
+        <div
+          key={idx}
+          className="rounded-2xl border border-[#D7DEE7] bg-white p-4 dark:border-[#323843] dark:bg-[#181B20] space-y-2.5"
+        >
+          <SkeletonBox className="h-3.5 w-20" />
+          <SkeletonBox className="h-7 w-14" />
+          <SkeletonBox className="h-3 w-28" />
+        </div>
+      ))}
+    </div>
+    <div className="rounded-2xl border border-[#D7DEE7] bg-white p-4 dark:border-[#323843] dark:bg-[#181B20] space-y-3">
+      {[0, 1, 2, 3].map((idx) => (
+        <div key={idx} className="flex items-center justify-between gap-3 py-2">
+          <div className="space-y-1.5 flex-1">
+            <SkeletonBox className="h-4 w-48 max-w-full" />
+            <SkeletonBox className="h-3 w-72 max-w-full" />
+          </div>
+          <SkeletonBox className="h-6 w-20 rounded-full shrink-0" />
+        </div>
+      ))}
+    </div>
+  </div>
+);

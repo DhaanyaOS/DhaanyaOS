@@ -28,6 +28,18 @@ export const ROUTES = {
     STOCK_MOVEMENT: '/employee/stock-movement',
     SUBMISSIONS: '/employee/submissions',
   },
+  ADMIN: {
+    ROOT: '/admin',
+    DASHBOARD: '/admin/dashboard',
+    BUSINESSES: '/admin/businesses',
+    ONBOARDING: '/admin/onboarding',
+    REPORTS_MONITOR: '/admin/reports-monitor',
+    SUPPORT: '/admin/support',
+    TEAM: '/admin/team',
+    CONFIG: '/admin/config',
+    BILLING: '/admin/billing',
+    SECURITY: '/admin/security',
+  },
 } as const;
 
 /**
@@ -40,10 +52,13 @@ export function buildRoleRoute(role: string, pageName: string): string {
 }
 
 /**
- * Resolves the default dashboard URL for a membership role.
+ * Resolves the default dashboard URL for a membership or platform operator role.
  */
 export function getRoleHomeRoute(role?: string | null): string {
   const normalized = (role || '').trim().toUpperCase();
+  if (normalized === 'SUPER_ADMIN' || normalized === 'PLATFORM_ADMIN') {
+    return ROUTES.ADMIN.DASHBOARD;
+  }
   if (normalized === 'EMPLOYEE') {
     return ROUTES.EMPLOYEE.STOCK_MOVEMENT;
   }

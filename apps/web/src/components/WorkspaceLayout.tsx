@@ -27,6 +27,15 @@ import {
   Building2,
   CircleEllipsis,
   ShieldCheck,
+  UserPlus,
+  Activity,
+  LifeBuoy,
+  Sliders,
+  CreditCard,
+  Lock,
+  MessageSquarePlus,
+  AlertTriangle,
+  Info,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../i18n/LanguageContext';
@@ -35,11 +44,17 @@ import { ThemeToggle } from './ThemeToggle';
 import { SystemStatusBadge } from './SystemStatusBadge';
 import { BrandLogo } from './BrandLogo';
 import { LegalComplianceModal } from './LegalComplianceModal';
+import { ClientFeedbackModal, SupportConsentModal } from './ClientSupportModals';
 import { FloatingSelect, FloatingSelectOption } from './FloatingSelect';
 import { WorkspaceLoadingScreen } from './ShimmerSkeletons';
 import { MODAL_EXIT_MS, useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { SupportedLanguage } from '../i18n/types';
-import { getCurrentBusiness, peekCachedCurrentBusiness } from '../lib/api';
+import {
+  getCurrentBusiness,
+  getPlatformNotice,
+  peekCachedCurrentBusiness,
+  PlatformNoticeResponse,
+} from '../lib/api';
 import { ROUTES, getRoleHomeRoute } from '../lib/routes';
 import { onSessionInvalidated } from '../lib/supabase';
 
@@ -129,6 +144,10 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
   const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [legalModalOpen, setLegalModalOpen] = useState(false);
+  const [consentModalOpen, setConsentModalOpen] = useState(false);
+  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
+  const [platformNotice, setPlatformNotice] = useState<PlatformNoticeResponse | null>(null);
+  const [dismissedNoticeIds, setDismissedNoticeIds] = useState<string[]>([]);
   const { shouldRender: shouldRenderAccountMenu, isClosing: isAccountMenuClosing } =
     useAnimatedPresence(accountMenuOpen, MODAL_EXIT_MS);
   const { shouldRender: shouldRenderMoreOptions, isClosing: isMoreOptionsClosing } =
@@ -219,23 +238,116 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
       : null;
 
   const effectiveBusinessName =
-    businessName || cachedForUser?.businessName || cachedApiBusiness?.name;
+    businessName ||
+    cachedForUser?.businessName ||
+    cachedApiBusiness?.name ||
+    (cachedApiBusinessRes?.platformAdmin
+      ? cachedApiBusinessRes.platformAdmin.role === 'SUPER_ADMIN'
+        ? 'DhaanyaOS Root Console'
+        : 'DhaanyaOS Ops Console'
+      : undefined);
   const isEmployeeRoute = location.pathname.startsWith('/employee/');
+  const isAdminRoute = location.pathname.startsWith('/admin/');
   const isEmployeeAuthType = user?.user_metadata?.auth_type === 'EMPLOYEE_PHONE';
   const resolvedRole = (
     role ||
     cachedForUser?.role ||
+    cachedApiBusinessRes?.platformAdmin?.role ||
     cachedApiBusiness?.role ||
     (isEmployeeRoute || isEmployeeAuthType ? 'EMPLOYEE' : '')
   ).toUpperCase();
 
-  const isEmployee = resolvedRole === 'EMPLOYEE' || isEmployeeRoute || isEmployeeAuthType;
-  const isOwnerOrAdmin = resolvedRole === 'OWNER' || resolvedRole === 'ADMIN';
-  const homePath = isEmployee ? ROUTES.EMPLOYEE.STOCK_MOVEMENT : getRoleHomeRoute(resolvedRole);
+  const isPlatformAdmin =
+    resolvedRole === 'SUPER_ADMIN' || resolvedRole === 'PLATFORM_ADMIN' || isAdminRoute;
+  const isSuperAdmin = resolvedRole === 'SUPER_ADMIN';
+  const isEmployee =
+    !isPlatformAdmin && (resolvedRole === 'EMPLOYEE' || isEmployeeRoute || isEmployeeAuthType);
+  const isOwnerOrAdmin =
+    !isPlatformAdmin && (resolvedRole === 'OWNER' || resolvedRole === 'ADMIN');
+  const homePath = isPlatformAdmin
+    ? ROUTES.ADMIN.DASHBOARD
+    : isEmployee
+      ? ROUTES.EMPLOYEE.STOCK_MOVEMENT
+      : getRoleHomeRoute(resolvedRole);
+
+  useEffect(() => {
+    let active = true;
+    getPlatformNotice()
+      .then((notice) => {
+        if (active) setPlatformNotice(notice);
+      })
+      .catch(() => {
+        // Silent fail so UI never degrades if notice fetch fails
+      });
+    return () => {
+      active = false;
+    };
+  }, [location.pathname]);
 
   const navItems = useMemo(
     () =>
-      isEmployee
+      isPlatformAdmin
+        ? [
+            {
+              to: ROUTES.ADMIN.DASHBOARD,
+              label: 'Dashboard',
+              icon: LayoutDashboard,
+              isActive: location.pathname === ROUTES.ADMIN.DASHBOARD,
+            },
+            {
+              to: ROUTES.ADMIN.BUSINESSES,
+              label: 'Businesses',
+              icon: Building2,
+              isActive: location.pathname.startsWith(ROUTES.ADMIN.BUSINESSES),
+            },
+            {
+              to: ROUTES.ADMIN.ONBOARDING,
+              label: 'Onboarding',
+              icon: UserPlus,
+              isActive: location.pathname.startsWith(ROUTES.ADMIN.ONBOARDING),
+            },
+            {
+              to: ROUTES.ADMIN.REPORTS_MONITOR,
+              label: 'Reports Monitor',
+              icon: Activity,
+              isActive: location.pathname.startsWith(ROUTES.ADMIN.REPORTS_MONITOR),
+            },
+            {
+              to: ROUTES.ADMIN.SUPPORT,
+              label: 'Support & Errors',
+              icon: LifeBuoy,
+              isActive: location.pathname.startsWith(ROUTES.ADMIN.SUPPORT),
+            },
+            ...(isSuperAdmin
+              ? [
+                  {
+                    to: ROUTES.ADMIN.TEAM,
+                    label: 'Platform Team',
+                    icon: ShieldCheck,
+                    isActive: location.pathname.startsWith(ROUTES.ADMIN.TEAM),
+                  },
+                  {
+                    to: ROUTES.ADMIN.CONFIG,
+                    label: 'Config & Flags',
+                    icon: Sliders,
+                    isActive: location.pathname.startsWith(ROUTES.ADMIN.CONFIG),
+                  },
+                  {
+                    to: ROUTES.ADMIN.BILLING,
+                    label: 'Billing & GST',
+                    icon: CreditCard,
+                    isActive: location.pathname.startsWith(ROUTES.ADMIN.BILLING),
+                  },
+                  {
+                    to: ROUTES.ADMIN.SECURITY,
+                    label: 'Security & Audit',
+                    icon: Lock,
+                    isActive: location.pathname.startsWith(ROUTES.ADMIN.SECURITY),
+                  },
+                ]
+              : []),
+          ]
+        : isEmployee
         ? [
             {
               to: ROUTES.EMPLOYEE.STOCK_MOVEMENT,
@@ -314,12 +426,39 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
               },
             ]
           : [],
-    [isEmployee, isEmployeeRoute, isOwnerOrAdmin, location.pathname, t.workspace]
+    [isEmployee, isEmployeeRoute, isOwnerOrAdmin, isPlatformAdmin, isSuperAdmin, location.pathname, t.workspace]
   );
 
   const mobilePrimaryItems = useMemo(
     () =>
-      isEmployee
+      isPlatformAdmin
+        ? [
+            {
+              to: ROUTES.ADMIN.DASHBOARD,
+              label: 'Dashboard',
+              icon: LayoutDashboard,
+              isActive: location.pathname === ROUTES.ADMIN.DASHBOARD,
+            },
+            {
+              to: ROUTES.ADMIN.BUSINESSES,
+              label: 'Businesses',
+              icon: Building2,
+              isActive: location.pathname.startsWith(ROUTES.ADMIN.BUSINESSES),
+            },
+            {
+              to: ROUTES.ADMIN.REPORTS_MONITOR,
+              label: 'Reports',
+              icon: Activity,
+              isActive: location.pathname.startsWith(ROUTES.ADMIN.REPORTS_MONITOR),
+            },
+            {
+              to: ROUTES.ADMIN.SUPPORT,
+              label: 'Support',
+              icon: LifeBuoy,
+              isActive: location.pathname.startsWith(ROUTES.ADMIN.SUPPORT),
+            },
+          ]
+        : isEmployee
         ? [
             {
               to: ROUTES.EMPLOYEE.STOCK_MOVEMENT,
@@ -374,12 +513,49 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
               },
             ]
           : [],
-    [isEmployee, isEmployeeRoute, isOwnerOrAdmin, location.pathname, t.workspace]
+    [isEmployee, isEmployeeRoute, isOwnerOrAdmin, isPlatformAdmin, isSuperAdmin, location.pathname, t.workspace]
   );
 
   const ownerMoreOptions = useMemo(
     () =>
-      !isEmployee && (isOwnerOrAdmin || !isEmployeeRoute)
+      isPlatformAdmin
+        ? [
+            {
+              to: ROUTES.ADMIN.ONBOARDING,
+              label: 'Onboarding',
+              icon: UserPlus,
+              isActive: location.pathname.startsWith(ROUTES.ADMIN.ONBOARDING),
+            },
+            ...(isSuperAdmin
+              ? [
+                  {
+                    to: ROUTES.ADMIN.TEAM,
+                    label: 'Team',
+                    icon: ShieldCheck,
+                    isActive: location.pathname.startsWith(ROUTES.ADMIN.TEAM),
+                  },
+                  {
+                    to: ROUTES.ADMIN.CONFIG,
+                    label: 'Config',
+                    icon: Sliders,
+                    isActive: location.pathname.startsWith(ROUTES.ADMIN.CONFIG),
+                  },
+                  {
+                    to: ROUTES.ADMIN.BILLING,
+                    label: 'Billing & GST',
+                    icon: CreditCard,
+                    isActive: location.pathname.startsWith(ROUTES.ADMIN.BILLING),
+                  },
+                  {
+                    to: ROUTES.ADMIN.SECURITY,
+                    label: 'Security',
+                    icon: Lock,
+                    isActive: location.pathname.startsWith(ROUTES.ADMIN.SECURITY),
+                  },
+                ]
+              : []),
+          ]
+        : !isEmployee && (isOwnerOrAdmin || !isEmployeeRoute)
         ? [
             {
               to: ROUTES.OWNER.EMPLOYEES,
@@ -407,7 +583,7 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
             },
           ]
         : [],
-    [isEmployee, isEmployeeRoute, isOwnerOrAdmin, location.pathname, t.workspace]
+    [isEmployee, isEmployeeRoute, isOwnerOrAdmin, isPlatformAdmin, isSuperAdmin, location.pathname, t.workspace]
   );
 
   const isMoreOptionActive = ownerMoreOptions.some((item) => item.isActive);
@@ -591,6 +767,38 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                     />
                   </div>
 
+                  {isOwnerOrAdmin && platformNotice?.globalFlags?.supportConsentToggle !== false && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        setConsentModalOpen(true);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 text-left text-xs font-semibold text-[#15548A] transition-colors hover:bg-white dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229] dark:hover:text-[#F4C452]"
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <LifeBuoy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Support Access (2h)</span>
+                      </span>
+                    </button>
+                  )}
+
+                  {!isPlatformAdmin && platformNotice?.globalFlags?.clientFeedback !== false && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        setFeedbackModalOpen(true);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 text-left text-xs font-semibold text-[#15548A] transition-colors hover:bg-white dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229] dark:hover:text-[#F4C452]"
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Send Feedback</span>
+                      </span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => {
@@ -671,6 +879,36 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                 )}
               </button>
 
+              {isOwnerOrAdmin && platformNotice?.globalFlags?.supportConsentToggle !== false && (
+                <button
+                  type="button"
+                  onClick={() => setConsentModalOpen(true)}
+                  aria-label="Support Access (2h)"
+                  title="Support Access (2h)"
+                  className={`w-full flex items-center gap-2.5 rounded-xl py-1.5 text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#15548A] dark:hover:text-[#F4C452] transition-colors ${
+                    isCollapsed ? 'justify-center px-2' : 'px-3'
+                  }`}
+                >
+                  <LifeBuoy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  {!isCollapsed && <span className="truncate">Support Access (2h)</span>}
+                </button>
+              )}
+
+              {!isPlatformAdmin && platformNotice?.globalFlags?.clientFeedback !== false && (
+                <button
+                  type="button"
+                  onClick={() => setFeedbackModalOpen(true)}
+                  aria-label="Send Feedback"
+                  title="Send Feedback"
+                  className={`w-full flex items-center gap-2.5 rounded-xl py-1.5 text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#15548A] dark:hover:text-[#F4C452] transition-colors ${
+                    isCollapsed ? 'justify-center px-2' : 'px-3'
+                  }`}
+                >
+                  <MessageSquarePlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  {!isCollapsed && <span className="truncate">Send Feedback</span>}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setLegalModalOpen(true)}
@@ -723,6 +961,68 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
         {/* Main Content */}
         <div className="flex-1 min-w-0 flex flex-col">
           <main className="flex-1 w-full max-w-5xl mx-auto px-3.5 pt-5 pb-24 sm:px-6 sm:pt-6 sm:pb-24 md:px-8 md:pt-8 md:pb-28 lg:py-8">
+            {!isPlatformAdmin && platformNotice && (
+              <div className="space-y-2.5 mb-5">
+                {platformNotice.maintenanceMode?.enabled && (
+                  <div
+                    role="status"
+                    className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-200"
+                  >
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold">Scheduled Platform Maintenance</p>
+                      <p className="mt-0.5">{platformNotice.maintenanceMode.message || 'Maintenance window active.'}</p>
+                    </div>
+                  </div>
+                )}
+
+                {platformNotice.securityNotices.map((notice) => (
+                  <div
+                    key={notice.id}
+                    role="alert"
+                    className="flex items-start gap-2.5 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-900 dark:border-red-800/70 dark:bg-red-950/35 dark:text-red-200"
+                  >
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold">
+                        Security Advisory ({notice.severity}): {notice.title}
+                      </p>
+                      <p className="mt-0.5">{notice.summary}</p>
+                    </div>
+                  </div>
+                ))}
+
+                {platformNotice.announcements
+                  .filter((a) => !dismissedNoticeIds.includes(a.id))
+                  .map((ann) => {
+                    const title = ann.title_i18n?.[language] || ann.title_i18n?.en || '';
+                    const body = ann.body_i18n?.[language] || ann.body_i18n?.en || '';
+                    return (
+                      <div
+                        key={ann.id}
+                        className="flex items-start justify-between gap-3 rounded-2xl border border-[#15548A]/20 bg-[#EBF3FA]/80 px-4 py-2.5 text-xs text-[#15548A] dark:border-[#383F4B] dark:bg-[#181B20] dark:text-[#E5E7EB]"
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <Info className="h-4 w-4 shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            {title && <p className="font-bold">{title}</p>}
+                            {body && <p className="mt-0.5 opacity-90">{body}</p>}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setDismissedNoticeIds((prev) => [...prev, ann.id])}
+                          aria-label="Dismiss announcement"
+                          className="rounded-lg p-1 hover:bg-white/60 dark:hover:bg-[#2A2F38]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+
             <div key={location.pathname} className="dhaanya-page-enter">
               {children}
             </div>
@@ -885,8 +1185,24 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
 
       <LegalComplianceModal
         isOpen={legalModalOpen}
+        grievanceOfficerName={platformNotice?.grievanceOfficer?.name}
+        grievanceOfficerEmail={platformNotice?.grievanceOfficer?.email}
         onClose={() => setLegalModalOpen(false)}
       />
+
+      {isOwnerOrAdmin && (
+        <SupportConsentModal
+          isOpen={consentModalOpen}
+          onClose={() => setConsentModalOpen(false)}
+        />
+      )}
+
+      {!isPlatformAdmin && (
+        <ClientFeedbackModal
+          isOpen={feedbackModalOpen}
+          onClose={() => setFeedbackModalOpen(false)}
+        />
+      )}
     </div>
   );
 };
@@ -901,6 +1217,15 @@ export const PersistentWorkspaceLayout: React.FC = () => {
 
   const initialApiBusiness = (() => {
     const res = peekCachedCurrentBusiness();
+    if (res?.platformAdmin?.role) {
+      return {
+        name:
+          res.platformAdmin.role === 'SUPER_ADMIN'
+            ? 'DhaanyaOS Root Console'
+            : 'DhaanyaOS Ops Console',
+        role: res.platformAdmin.role,
+      };
+    }
     return res?.hasBusiness && res.business ? res.business : null;
   })();
 
@@ -930,6 +1255,17 @@ export const PersistentWorkspaceLayout: React.FC = () => {
     }
 
     const latestCached = peekCachedCurrentBusiness();
+    if (latestCached?.platformAdmin?.role) {
+      setIdentity({
+        businessName:
+          latestCached.platformAdmin.role === 'SUPER_ADMIN'
+            ? 'DhaanyaOS Root Console'
+            : 'DhaanyaOS Ops Console',
+        role: latestCached.platformAdmin.role,
+      });
+      setIsBootstrappingShell(false);
+      return;
+    }
     if (latestCached?.hasBusiness && latestCached.business) {
       setIdentity({
         businessName: latestCached.business.name,
@@ -957,6 +1293,16 @@ export const PersistentWorkspaceLayout: React.FC = () => {
     getCurrentBusiness()
       .then((res) => {
         if (!active) return;
+        if (res?.platformAdmin?.role) {
+          setIdentity({
+            businessName:
+              res.platformAdmin.role === 'SUPER_ADMIN'
+                ? 'DhaanyaOS Root Console'
+                : 'DhaanyaOS Ops Console',
+            role: res.platformAdmin.role,
+          });
+          return;
+        }
         if (res?.hasBusiness && res.business) {
           setIdentity({
             businessName: res.business.name,

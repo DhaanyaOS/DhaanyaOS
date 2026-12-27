@@ -34,9 +34,14 @@ export const RoleHomeRedirect: React.FC = () => {
       return;
     }
 
-    // Only skip the business fetch if the top navbar & bottom bar business/role metadata are already cached
+    // Only skip the business fetch if the top navbar & bottom bar identity is already cached
     const cachedBusinessRes = peekCachedCurrentBusiness();
     const cachedRole = cachedRoleByUser.get(user.id);
+    if (cachedBusinessRes?.platformAdmin?.role) {
+      cachedRoleByUser.set(user.id, cachedBusinessRes.platformAdmin.role);
+      setTargetRoute(getRoleHomeRoute(cachedBusinessRes.platformAdmin.role));
+      return;
+    }
     if (cachedBusinessRes?.hasBusiness && cachedBusinessRes.business && cachedRole) {
       setTargetRoute(getRoleHomeRoute(cachedRole));
       return;
@@ -50,6 +55,12 @@ export const RoleHomeRedirect: React.FC = () => {
       try {
         const result = await getCurrentBusiness();
         if (!isMounted) return;
+
+        if (result?.platformAdmin?.role) {
+          cachedRoleByUser.set(user!.id, result.platformAdmin.role);
+          setTargetRoute(getRoleHomeRoute(result.platformAdmin.role));
+          return;
+        }
 
         if (!result?.hasBusiness || !result.business) {
           if (user!.user_metadata?.auth_type === 'EMPLOYEE_PHONE') {
