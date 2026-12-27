@@ -1,5 +1,5 @@
 import { Response } from 'express';
-import { createUserSupabaseClient } from './supabase.js';
+import { createUserSupabaseClient, supabaseAdmin } from './supabase.js';
 
 export interface ActiveCallerMembership {
   businessId: string;
@@ -59,8 +59,32 @@ export async function resolveCallerActiveMembership(
     return null;
   }
 
+  const activeBusinessId = memberships[0].business_id;
+  try {
+    const { data: bizStatus } = await supabaseAdmin
+      .from('businesses')
+      .select('account_status, status_reason')
+      .eq('id', activeBusinessId)
+      .maybeSingle();
+
+    if (bizStatus && String(bizStatus.account_status || '').toUpperCase() === 'SUSPENDED') {
+      res.status(403).json({
+        success: false,
+        error: {
+          message:
+            bizStatus.status_reason ||
+            'This business workspace is currently suspended. Contact DhaanyaOS support.',
+          code: 'BUSINESS_SUSPENDED',
+        },
+      });
+      return null;
+    }
+  } catch {
+    // Non-blocking fallback when admin status check cannot execute
+  }
+
   return {
-    businessId: memberships[0].business_id,
+    businessId: activeBusinessId,
     role: memberships[0].role,
   };
 }

@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from './supabase.js';
+import { scrubPii } from './pii-scrubber.js';
 import {
   type ActualWeightUnit,
   computeEffectiveWeightKg,
@@ -1252,15 +1253,56 @@ export async function runReportsForAllBusinesses(options: {
   }
 
   let generatedCount = 0;
+  const triggerType =
+    options.triggerSource === 'CATCHUP'
+      ? 'STARTUP_CATCHUP'
+      : options.triggerSource === 'MANUAL'
+        ? 'MANUAL_ADMIN_RERUN'
+        : 'SCHEDULED';
+  const runFrequency = options.reportType || 'DAILY';
+
   for (const biz of businesses as Array<{ id: string; created_at: string }>) {
+    const startedAt = Date.now();
     try {
       const before = memoryReportCache.size;
       await ensureScheduledReportsForBusiness(biz.id, options);
       if (memoryReportCache.size > before) {
         generatedCount += memoryReportCache.size - before;
       }
+
+      if (options.triggerSource === 'SCHEDULED') {
+        void supabaseAdmin
+          .from('stock_report_scheduler_runs')
+          .insert({
+            frequency: runFrequency,
+            trigger_type: triggerType,
+            business_id: biz.id,
+            status: 'SUCCESS',
+            duration_ms: Date.now() - startedAt,
+          })
+          .then(({ error: logErr }) => {
+            if (logErr) {
+              console.warn('[Stock Reports] Run telemetry skipped:', logErr.message);
+            }
+          });
+      }
     } catch (bizErr) {
       console.error(`[Stock Reports] Generation failed for business ${biz.id}:`, bizErr);
+      void supabaseAdmin
+        .from('stock_report_scheduler_runs')
+        .insert({
+          frequency: runFrequency,
+          trigger_type: triggerType,
+          business_id: biz.id,
+          status: 'FAILED',
+          error_summary: scrubPii(bizErr instanceof Error ? bizErr.message : String(bizErr), 800),
+          duration_ms: Date.now() - startedAt,
+        })
+        .then(({ error: logErr }) => {
+          if (logErr) {
+            console.warn('[Stock Reports] Run failure telemetry skipped:', logErr.message);
+          }
+        });
     }
   }
 

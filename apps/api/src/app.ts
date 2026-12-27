@@ -15,6 +15,15 @@ import { stockRouter } from './routes/stock.routes.js';
 import { stockHistoryRouter } from './routes/stock-history.routes.js';
 import { stockReportsRouter } from './routes/stock-reports.routes.js';
 import { warehouseStockHistoryRouter } from './routes/warehouse-stock-history.routes.js';
+import { adminDashboardRouter } from './routes/admin/admin-dashboard.routes.js';
+import { adminBusinessesRouter } from './routes/admin/admin-businesses.routes.js';
+import { adminOnboardingRouter } from './routes/admin/admin-onboarding.routes.js';
+import { adminReportsMonitorRouter } from './routes/admin/admin-reports-monitor.routes.js';
+import { adminSupportRouter, clientSupportRouter } from './routes/admin/admin-support.routes.js';
+import { adminTeamRouter } from './routes/admin/admin-team.routes.js';
+import { adminConfigRouter } from './routes/admin/admin-config.routes.js';
+import { adminBillingRouter } from './routes/admin/admin-billing.routes.js';
+import { adminSecurityRouter } from './routes/admin/admin-security.routes.js';
 import { notFoundHandler } from './middleware/not-found.js';
 import { errorHandler } from './middleware/error-handler.js';
 
@@ -75,6 +84,20 @@ export function createApp(): Express {
   app.use('/api/stock', stockReportsRouter);
   app.use('/api/stock', stockHistoryRouter);
   app.use('/api/stock', stockRouter);
+
+  // Client Support (Feedback, Error Reporting & Owner Inspection Consent)
+  app.use('/api/support', clientSupportRouter);
+
+  // Platform Operator & Root Governance Routes (JWT + platform_admins RBAC)
+  app.use('/api/admin/overview', adminDashboardRouter);
+  app.use('/api/admin/businesses', adminBusinessesRouter);
+  app.use('/api/admin/onboarding', adminOnboardingRouter);
+  app.use('/api/admin/reports', adminReportsMonitorRouter);
+  app.use('/api/admin/support', adminSupportRouter);
+  app.use('/api/admin/team', adminTeamRouter);
+  app.use('/api/admin/config', adminConfigRouter);
+  app.use('/api/admin/billing', adminBillingRouter);
+  app.use('/api/admin/security', adminSecurityRouter);
 
   // Centralized 404 handler
   app.use(notFoundHandler);
