@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Phone, Lock, Eye, EyeOff, Loader2, Info, AlertTriangle, ArrowRight } from 'lucide-react';
 import { useTranslation } from '../../i18n/LanguageContext';
@@ -10,10 +10,33 @@ import { SystemStatusBadge } from '../../components/SystemStatusBadge';
 import { LegalComplianceLink } from '../../components/LegalComplianceModal';
 import { validateLoginForm, FormErrors } from '../../lib/validation';
 import { buildEmployeeAuthEmail, isValidMobileNumber } from '../../lib/phoneAuth';
+import { getPlatformNotice } from '../../lib/api';
 
 export const LoginForm: React.FC = () => {
   const { t } = useTranslation();
   const { signIn, isConfigured } = useAuth();
+  const [publicRegistrationEnabled, setPublicRegistrationEnabled] = useState<boolean | null>(null);
+  const [requireOnboardingCode, setRequireOnboardingCode] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    getPlatformNotice()
+      .then((notice) => {
+        if (active) {
+          setPublicRegistrationEnabled(notice?.onboardingGate?.publicRegistrationEnabled !== false);
+          setRequireOnboardingCode(Boolean(notice?.onboardingGate?.requireCode));
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setPublicRegistrationEnabled(true);
+          setRequireOnboardingCode(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [loginMode, setLoginMode] = useState<'email' | 'phone'>('email');
   const [email, setEmail] = useState('');
@@ -335,14 +358,34 @@ export const LoginForm: React.FC = () => {
             </button>
           </div>
 
-          <div className="mt-5 text-center pt-2 border-t border-[#E5E9EF] dark:border-[#2A2F38]">
-            <Link
-              to="/register"
-              className="text-xs font-semibold text-[#15548A] dark:text-[#E5E7EB] hover:text-[#258DB1] dark:hover:text-sky-300 transition-colors focus:outline-hidden focus:underline"
-            >
-              {t.auth.createAccountLink}
-            </Link>
-          </div>
+          {publicRegistrationEnabled !== false ? (
+            <div className="mt-5 text-center pt-2 border-t border-[#E5E9EF] dark:border-[#2A2F38]">
+              <Link
+                to="/register"
+                className="text-xs font-semibold text-[#15548A] dark:text-[#E5E7EB] hover:text-[#258DB1] dark:hover:text-sky-300 transition-colors focus:outline-hidden focus:underline"
+              >
+                {t.auth.createAccountLink}
+              </Link>
+            </div>
+          ) : requireOnboardingCode ? (
+            <div className="mt-5 text-center pt-2 border-t border-[#E5E9EF] dark:border-[#2A2F38] space-y-1">
+              <p className="text-[11px] font-medium text-[#64748B] dark:text-[#9CA3AF]">
+                Public account registration is closed (invite-only).
+              </p>
+              <Link
+                to="/register"
+                className="inline-block text-xs font-semibold text-[#15548A] dark:text-[#F4C452] hover:text-[#258DB1] dark:hover:text-amber-300 transition-colors focus:outline-hidden focus:underline"
+              >
+                Have an invite code? Verify &amp; create account
+              </Link>
+            </div>
+          ) : (
+            <div className="mt-5 text-center pt-2 border-t border-[#E5E9EF] dark:border-[#2A2F38]">
+              <p className="text-[11px] font-medium text-[#64748B] dark:text-[#9CA3AF]">
+                New account registration is currently disabled by the platform administrator.
+              </p>
+            </div>
+          )}
         </form>
       </div>
 

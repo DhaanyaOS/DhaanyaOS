@@ -9,6 +9,8 @@ import {
 } from '../lib/supabase';
 import { setQueryCacheUser } from '../lib/queryCache';
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
@@ -18,7 +20,8 @@ interface AuthContextType {
   signUp: (
     email: string,
     password: string,
-    fullName: string
+    fullName: string,
+    onboardingCode?: string
   ) => Promise<{ data: { user: User | null; session: Session | null }; error: AuthError | Error | null }>;
   signOut: () => Promise<{ error: AuthError | Error | null }>;
 }
@@ -167,7 +170,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signUp = async (
     email: string,
     password: string,
-    fullName: string
+    fullName: string,
+    onboardingCode?: string
   ): Promise<{ data: { user: User | null; session: Session | null }; error: AuthError | Error | null }> => {
     if (!isSupabaseConfigured) {
       return {
@@ -177,22 +181,51 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: {
-            full_name: fullName.trim(),
-          },
-        },
+      const res = await fetch(`${API_BASE_URL}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          fullName: fullName.trim(),
+          ...(onboardingCode?.trim() ? { onboardingCode: onboardingCode.trim().toUpperCase() } : {}),
+        }),
       });
 
-      if (data.session) {
-        setSession(data.session);
-        setUser(data.session.user);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const code = json?.error?.code;
+        if (code === 'PUBLIC_REGISTRATION_DISABLED') {
+          return {
+            data: { user: null, session: null },
+            error: new Error('PUBLIC_REGISTRATION_DISABLED'),
+          };
+        }
+        return {
+          data: { user: null, session: null },
+          error: new Error(json?.error?.message || `Registration failed: HTTP ${res.status}`),
+        };
       }
 
-      return { data, error };
+      const returnedUser = (json?.data?.user ?? null) as User | null;
+      const returnedSession = (json?.data?.session ?? null) as Session | null;
+
+      if (returnedSession?.access_token && returnedSession?.refresh_token) {
+        const { data: sessionData, error: sessionErr } = await supabase.auth.setSession({
+          access_token: returnedSession.access_token,
+          refresh_token: returnedSession.refresh_token,
+        });
+        if (!sessionErr && sessionData.session) {
+          setSession(sessionData.session);
+          setUser(sessionData.session.user);
+          return {
+            data: { user: sessionData.session.user, session: sessionData.session },
+            error: null,
+          };
+        }
+      }
+
+      return { data: { user: returnedUser, session: returnedSession }, error: null };
     } catch (err) {
       return {
         data: { user: null, session: null },

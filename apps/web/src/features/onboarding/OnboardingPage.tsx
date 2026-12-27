@@ -87,6 +87,19 @@ export const OnboardingPage: React.FC = () => {
 
         if (notice?.onboardingGate?.requireCode) {
           setRequireOnboardingCode(true);
+          const prefill =
+            (typeof user?.user_metadata?.onboarding_code === 'string' &&
+              user.user_metadata.onboarding_code.trim()) ||
+            (() => {
+              try {
+                return window.sessionStorage.getItem('dhaanyaos_verified_onboarding_code') || '';
+              } catch {
+                return '';
+              }
+            })();
+          if (prefill) {
+            setOnboardingCode(prefill.toUpperCase());
+          }
         }
       } catch (err) {
         console.warn('[Onboarding] Notice during existing business check:', err);
@@ -148,6 +161,12 @@ export const OnboardingPage: React.FC = () => {
         defaultLanguage,
         ...(onboardingCode.trim() ? { onboardingCode: onboardingCode.trim().toUpperCase() } : {}),
       });
+
+      try {
+        window.sessionStorage.removeItem('dhaanyaos_verified_onboarding_code');
+      } catch {
+        // Ignore storage errors
+      }
 
       if (user?.id) {
         markOwnerDashboardNoticePending(user.id);
