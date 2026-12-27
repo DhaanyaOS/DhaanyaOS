@@ -960,42 +960,87 @@ export const StockMovementPageSkeleton: React.FC = () => (
  * Centered DhaanyaOS circular workspace loader shown during authentication / role verification
  * until the navigation chrome (top navbar + bottom dock / sidebar) is ready to mount.
  */
-export const WorkspaceLoadingScreen: React.FC<{ label?: string }> = ({ label }) => (
-  <div
-    className="min-h-screen bg-[#F7F8F7] dark:bg-[#0F1115] flex flex-col items-center justify-center px-6 text-center transition-colors duration-200"
-    role="status"
-    aria-busy="true"
-    aria-label={label || 'Loading workspace'}
-  >
-    <div className="relative flex h-24 w-24 items-center justify-center">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 rounded-full border-[3.5px] border-[#15548A]/12 border-t-[#15548A] border-r-[#258DB1] dark:border-[#2A2F38] dark:border-t-[#F4C452] dark:border-r-[#D4A039] animate-spin"
-      />
-      <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#E5E9EF] bg-white shadow-sm dark:border-[#2A2F38] dark:bg-[#181B20]">
-        <img
-          src="/brand/dhaanyaos-logo.png"
-          alt="DhaanyaOS"
-          className="h-10 w-10 object-contain block dark:hidden"
-        />
-        <img
-          src="/brand/dhaanyaos-logo-dark.png"
-          alt="DhaanyaOS"
-          className="h-10 w-10 rounded-lg object-contain hidden dark:block"
-        />
-      </div>
-    </div>
+export const WorkspaceLoadingScreen: React.FC<{ label?: string }> = ({ label }) => {
+  const lightGradId = React.useId();
+  const darkGradId = React.useId();
 
-    <span className="mt-5 text-lg font-black tracking-[-0.025em] text-[#15548A] dark:text-white leading-none select-none">
-      DhaanyaOS
-    </span>
-    {label && (
-      <p className="mt-2 text-xs font-semibold tracking-wider uppercase text-[#64748B] dark:text-[#9CA3AF]">
-        {label}
-      </p>
-    )}
-  </div>
-);
+  return (
+    <div
+      className="min-h-screen bg-[#F7F8F7] dark:bg-[#0F1115] flex flex-col items-center justify-center px-6 text-center transition-colors duration-200"
+      role="status"
+      aria-busy="true"
+      aria-label={label || 'Loading workspace'}
+    >
+      <div className="relative flex h-24 w-24 items-center justify-center">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 96 96"
+          fill="none"
+          className="absolute inset-0 h-full w-full animate-spin"
+        >
+          <defs>
+            <linearGradient id={lightGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#15548A" />
+              <stop offset="100%" stopColor="#258DB1" />
+            </linearGradient>
+            <linearGradient id={darkGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#F4C452" />
+              <stop offset="100%" stopColor="#D4A039" />
+            </linearGradient>
+          </defs>
+          <circle
+            cx="48"
+            cy="48"
+            r="44"
+            strokeWidth="3.5"
+            className="stroke-[#15548A]/12 dark:stroke-[#2A2F38]"
+          />
+          <circle
+            cx="48"
+            cy="48"
+            r="44"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeDasharray="138 277"
+            stroke={`url(#${lightGradId})`}
+            className="block dark:hidden"
+          />
+          <circle
+            cx="48"
+            cy="48"
+            r="44"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeDasharray="138 277"
+            stroke={`url(#${darkGradId})`}
+            className="hidden dark:block"
+          />
+        </svg>
+        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#E5E9EF] bg-white shadow-sm dark:border-[#2A2F38] dark:bg-[#181B20]">
+          <img
+            src="/brand/dhaanyaos-logo.png"
+            alt="DhaanyaOS"
+            className="h-10 w-10 object-contain block dark:hidden"
+          />
+          <img
+            src="/brand/dhaanyaos-logo-dark.png"
+            alt="DhaanyaOS"
+            className="h-10 w-10 rounded-lg object-contain hidden dark:block"
+          />
+        </div>
+      </div>
+
+      <span className="mt-5 text-lg font-black tracking-[-0.025em] text-[#15548A] dark:text-white leading-none select-none">
+        DhaanyaOS
+      </span>
+      {label && (
+        <p className="mt-2 text-xs font-semibold tracking-wider uppercase text-[#64748B] dark:text-[#9CA3AF]">
+          {label}
+        </p>
+      )}
+    </div>
+  );
+};
 
 /**
  * Full-screen workspace shell skeleton matching updated navbar (< lg vs lg+), sidebar (lg+), and bottom dock (< lg).
