@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import {
   LayoutDashboard,
@@ -45,16 +45,27 @@ import { SystemStatusBadge } from './SystemStatusBadge';
 import { BrandLogo } from './BrandLogo';
 import { LegalComplianceModal } from './LegalComplianceModal';
 import { ClientFeedbackModal, SupportConsentModal } from './ClientSupportModals';
+import { OwnerBillingModal, getBillingStatusTone } from './OwnerBillingModal';
 import { FloatingSelect, FloatingSelectOption } from './FloatingSelect';
 import { WorkspaceLoadingScreen } from './ShimmerSkeletons';
 import { MODAL_EXIT_MS, useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { SupportedLanguage } from '../i18n/types';
 import {
+  BusinessBillingSummary,
   getCurrentBusiness,
   getPlatformNotice,
   peekCachedCurrentBusiness,
   PlatformNoticeResponse,
 } from '../lib/api';
+import { revokeOwnerSupportConsent, endSupportViewSession } from '../lib/adminApi';
+import {
+  clearSupportSession,
+  formatSupportExpiryIst,
+  getSupportSession,
+  notifyOwnerConsentChanged,
+  subscribeOwnerConsentChanged,
+  useSupportView,
+} from '../lib/supportMode';
 import { ROUTES, getRoleHomeRoute } from '../lib/routes';
 import { onSessionInvalidated } from '../lib/supabase';
 
@@ -124,6 +135,17 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
   const { user, signOut } = useAuth();
   const { language, setLanguage, t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
+  const { supportSession, isSupportView } = useSupportView();
+  const [exitingSupport, setExitingSupport] = useState(false);
+  const [revokingOwnerConsent, setRevokingOwnerConsent] = useState(false);
+  const [activeOwnerConsent, setActiveOwnerConsent] = useState<{
+    id: string;
+    expiresAt: string;
+  } | null>(() => {
+    const cached = peekCachedCurrentBusiness()?.activeSupportConsent;
+    return cached ? { id: cached.id, expiresAt: cached.expiresAt } : null;
+  });
 
   const languageOptions: FloatingSelectOption[] = useMemo(
     () => [
@@ -145,7 +167,11 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [consentModalOpen, setConsentModalOpen] = useState(false);
+  const [billingModalOpen, setBillingModalOpen] = useState(false);
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
+  const [ownerBillingSummary, setOwnerBillingSummary] = useState<BusinessBillingSummary | null>(
+    () => peekCachedCurrentBusiness()?.billingSummary ?? null
+  );
   const [platformNotice, setPlatformNotice] = useState<PlatformNoticeResponse | null>(null);
   const [dismissedNoticeIds, setDismissedNoticeIds] = useState<string[]>([]);
   const { shouldRender: shouldRenderAccountMenu, isClosing: isAccountMenuClosing } =
@@ -208,12 +234,47 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
   const handleSignOut = async () => {
     setIsSigningOut(true);
     cachedWorkspaceIdentity = null;
+    clearSupportSession();
     await signOut();
     setIsSigningOut(false);
   };
 
+  const handleExitSupportView = useCallback(async () => {
+    if (!supportSession) {
+      navigate(ROUTES.ADMIN.BUSINESSES, { replace: true });
+      return;
+    }
+    setExitingSupport(true);
+    try {
+      await endSupportViewSession(supportSession.businessId, supportSession.grantId).catch(() => {});
+    } finally {
+      clearSupportSession();
+      setExitingSupport(false);
+      navigate(ROUTES.ADMIN.BUSINESSES, { replace: true });
+    }
+  }, [navigate, supportSession]);
+
+  const handleOwnerRevokeConsentNow = useCallback(async () => {
+    setRevokingOwnerConsent(true);
+    try {
+      await revokeOwnerSupportConsent();
+      setActiveOwnerConsent(null);
+      notifyOwnerConsentChanged();
+    } catch {
+      // Leave current state intact if network fails
+    } finally {
+      setRevokingOwnerConsent(false);
+    }
+  }, []);
+
   const currentUserId = user?.id || null;
-  if (currentUserId && (businessName || role)) {
+  const cachedApiBusinessRes = peekCachedCurrentBusiness();
+  const cachedApiBusiness =
+    cachedApiBusinessRes?.hasBusiness && cachedApiBusinessRes.business
+      ? cachedApiBusinessRes.business
+      : null;
+
+  if (currentUserId && !isSupportView && (businessName || role)) {
     const prev =
       cachedWorkspaceIdentity && cachedWorkspaceIdentity.userId === currentUserId
         ? cachedWorkspaceIdentity
@@ -223,6 +284,15 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
       businessName: businessName || prev.businessName,
       role: role || prev.role,
     };
+  } else if (currentUserId && cachedApiBusinessRes?.platformAdmin?.role) {
+    cachedWorkspaceIdentity = {
+      userId: currentUserId,
+      businessName:
+        cachedApiBusinessRes.platformAdmin.role === 'SUPER_ADMIN'
+          ? 'DhaanyaOS Root Console'
+          : 'DhaanyaOS Ops Console',
+      role: cachedApiBusinessRes.platformAdmin.role,
+    };
   } else if (!currentUserId) {
     cachedWorkspaceIdentity = null;
   }
@@ -231,37 +301,59 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
     currentUserId && cachedWorkspaceIdentity?.userId === currentUserId
       ? cachedWorkspaceIdentity
       : null;
-  const cachedApiBusinessRes = peekCachedCurrentBusiness();
-  const cachedApiBusiness =
-    cachedApiBusinessRes?.hasBusiness && cachedApiBusinessRes.business
-      ? cachedApiBusinessRes.business
-      : null;
 
-  const effectiveBusinessName =
-    businessName ||
-    cachedForUser?.businessName ||
-    cachedApiBusiness?.name ||
-    (cachedApiBusinessRes?.platformAdmin
-      ? cachedApiBusinessRes.platformAdmin.role === 'SUPER_ADMIN'
-        ? 'DhaanyaOS Root Console'
-        : 'DhaanyaOS Ops Console'
-      : undefined);
   const isEmployeeRoute = location.pathname.startsWith('/employee/');
   const isAdminRoute = location.pathname.startsWith('/admin/');
   const isEmployeeAuthType = user?.user_metadata?.auth_type === 'EMPLOYEE_PHONE';
-  const resolvedRole = (
-    role ||
-    cachedForUser?.role ||
+
+  const platformAdminRole = (
     cachedApiBusinessRes?.platformAdmin?.role ||
-    cachedApiBusiness?.role ||
-    (isEmployeeRoute || isEmployeeAuthType ? 'EMPLOYEE' : '')
+    (cachedForUser?.role === 'SUPER_ADMIN' || cachedForUser?.role === 'PLATFORM_ADMIN'
+      ? cachedForUser.role
+      : '') ||
+    (role === 'SUPER_ADMIN' || role === 'PLATFORM_ADMIN' ? role : '')
   ).toUpperCase();
 
+  const resolvedRole = isSupportView
+    ? 'OWNER'
+    : (
+        (isAdminRoute && platformAdminRole ? platformAdminRole : '') ||
+        role ||
+        cachedForUser?.role ||
+        cachedApiBusinessRes?.platformAdmin?.role ||
+        cachedApiBusiness?.role ||
+        (isEmployeeRoute || isEmployeeAuthType ? 'EMPLOYEE' : '')
+      ).toUpperCase();
+
+  const effectiveBusinessName = isSupportView && supportSession
+    ? supportSession.businessName
+    : (isAdminRoute && platformAdminRole
+        ? platformAdminRole === 'SUPER_ADMIN'
+          ? 'DhaanyaOS Root Console'
+          : 'DhaanyaOS Ops Console'
+        : undefined) ||
+      businessName ||
+      cachedForUser?.businessName ||
+      cachedApiBusiness?.name ||
+      (cachedApiBusinessRes?.platformAdmin
+        ? cachedApiBusinessRes.platformAdmin.role === 'SUPER_ADMIN'
+          ? 'DhaanyaOS Root Console'
+          : 'DhaanyaOS Ops Console'
+        : undefined);
+
+  const resolvedBillingSummary =
+    (!isSupportView ? ownerBillingSummary : null) ?? cachedApiBusinessRes?.billingSummary ?? null;
+  const billingStatusBadgeLabel =
+    resolvedBillingSummary?.status || cachedApiBusiness?.accountStatus || null;
+
   const isPlatformAdmin =
-    resolvedRole === 'SUPER_ADMIN' || resolvedRole === 'PLATFORM_ADMIN' || isAdminRoute;
-  const isSuperAdmin = resolvedRole === 'SUPER_ADMIN';
+    !isSupportView &&
+    (resolvedRole === 'SUPER_ADMIN' || resolvedRole === 'PLATFORM_ADMIN' || isAdminRoute);
+  const isSuperAdmin = !isSupportView && resolvedRole === 'SUPER_ADMIN';
   const isEmployee =
-    !isPlatformAdmin && (resolvedRole === 'EMPLOYEE' || isEmployeeRoute || isEmployeeAuthType);
+    !isSupportView &&
+    !isPlatformAdmin &&
+    (resolvedRole === 'EMPLOYEE' || isEmployeeRoute || isEmployeeAuthType);
   const isOwnerOrAdmin =
     !isPlatformAdmin && (resolvedRole === 'OWNER' || resolvedRole === 'ADMIN');
   const homePath = isPlatformAdmin
@@ -283,6 +375,100 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
       active = false;
     };
   }, [location.pathname]);
+
+  // Refresh Owner's live support consent indicator banner
+  useEffect(() => {
+    if (isSupportView || isPlatformAdmin || !isOwnerOrAdmin) {
+      setActiveOwnerConsent(null);
+      return;
+    }
+
+    let active = true;
+    const syncConsent = () => {
+      getCurrentBusiness({ forceRefresh: true })
+        .then((res) => {
+          if (!active) return;
+          const g = res?.activeSupportConsent;
+          setActiveOwnerConsent(g ? { id: g.id, expiresAt: g.expiresAt } : null);
+          if (res?.billingSummary !== undefined) {
+            setOwnerBillingSummary(res.billingSummary ?? null);
+          }
+        })
+        .catch(() => {});
+      getPlatformNotice()
+        .then((notice) => {
+          if (active) setPlatformNotice(notice);
+        })
+        .catch(() => {});
+    };
+
+    syncConsent();
+    const unsub = subscribeOwnerConsentChanged(syncConsent);
+    window.addEventListener('focus', syncConsent);
+    return () => {
+      active = false;
+      unsub();
+      window.removeEventListener('focus', syncConsent);
+    };
+  }, [isOwnerOrAdmin, isPlatformAdmin, isSupportView, location.pathname]);
+
+  // Poll consent/flag status while Owner consent banner is visible so global revocation hides it promptly
+  useEffect(() => {
+    if (isSupportView || isPlatformAdmin || !isOwnerOrAdmin || !activeOwnerConsent) {
+      return;
+    }
+
+    let active = true;
+    const pollId = window.setInterval(() => {
+      getCurrentBusiness({ forceRefresh: true })
+        .then((res) => {
+          if (!active) return;
+          const g = res?.activeSupportConsent;
+          setActiveOwnerConsent(g ? { id: g.id, expiresAt: g.expiresAt } : null);
+        })
+        .catch(() => {});
+    }, 10_000);
+
+    return () => {
+      active = false;
+      window.clearInterval(pollId);
+    };
+  }, [activeOwnerConsent, isOwnerOrAdmin, isPlatformAdmin, isSupportView]);
+
+  // In Consented Support View, watch for consent expiry or instant Owner revocation
+  const wasSupportViewRef = useRef(isSupportView);
+  useEffect(() => {
+    if (wasSupportViewRef.current && !isSupportView && !location.pathname.startsWith('/admin/')) {
+      navigate(ROUTES.ADMIN.BUSINESSES, { replace: true });
+    }
+    wasSupportViewRef.current = isSupportView;
+  }, [isSupportView, location.pathname, navigate]);
+
+  useEffect(() => {
+    if (!isSupportView || !supportSession) return;
+
+    const expiryMs = new Date(supportSession.expiresAt).getTime() - Date.now();
+    const expiryTimer =
+      expiryMs > 0
+        ? window.setTimeout(() => {
+            clearSupportSession('Support inspection ended because the 2-hour consent window expired.');
+          }, expiryMs + 250)
+        : null;
+
+    const verifyConsentStillActive = () => {
+      void getCurrentBusiness({ forceRefresh: true }).catch(() => {});
+    };
+
+    const pollInterval = window.setInterval(verifyConsentStillActive, 10_000);
+    const onFocus = () => verifyConsentStillActive();
+    window.addEventListener('focus', onFocus);
+
+    return () => {
+      if (expiryTimer !== null) window.clearTimeout(expiryTimer);
+      window.clearInterval(pollInterval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [isSupportView, supportSession]);
 
   const navItems = useMemo(
     () =>
@@ -600,7 +786,7 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
       user.user_metadata.picture.trim()) ||
     '';
   const userInitials = getUserInitials(rawFullName, user?.email);
-  const displayRole = resolvedRole;
+  const displayRole = isSupportView ? platformAdminRole || 'PLATFORM_ADMIN' : resolvedRole;
 
   useEffect(() => {
     setAvatarError(false);
@@ -767,37 +953,68 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                     />
                   </div>
 
-                  {isOwnerOrAdmin && platformNotice?.globalFlags?.supportConsentToggle !== false && (
+                  {isOwnerOrAdmin && (
                     <button
                       type="button"
                       onClick={() => {
                         setAccountMenuOpen(false);
-                        setConsentModalOpen(true);
+                        setBillingModalOpen(true);
                       }}
                       className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 text-left text-xs font-semibold text-[#15548A] transition-colors hover:bg-white dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229] dark:hover:text-[#F4C452]"
                     >
                       <span className="flex items-center gap-2 truncate">
-                        <LifeBuoy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">Support Access (2h)</span>
+                        <CreditCard className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                          {resolvedBillingSummary?.planName || 'Plan & Billing'}
+                        </span>
                       </span>
+                      {billingStatusBadgeLabel && (
+                        <span
+                          className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${getBillingStatusTone(
+                            billingStatusBadgeLabel
+                          )}`}
+                        >
+                          {billingStatusBadgeLabel}
+                        </span>
+                      )}
                     </button>
                   )}
 
-                  {!isPlatformAdmin && platformNotice?.globalFlags?.clientFeedback !== false && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        setFeedbackModalOpen(true);
-                      }}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 text-left text-xs font-semibold text-[#15548A] transition-colors hover:bg-white dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229] dark:hover:text-[#F4C452]"
-                    >
-                      <span className="flex items-center gap-2 truncate">
-                        <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">Send Feedback</span>
-                      </span>
-                    </button>
-                  )}
+                  {!isSupportView &&
+                    isOwnerOrAdmin &&
+                    platformNotice?.globalFlags?.supportConsentToggle !== false && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          setConsentModalOpen(true);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 text-left text-xs font-semibold text-[#15548A] transition-colors hover:bg-white dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229] dark:hover:text-[#F4C452]"
+                      >
+                        <span className="flex items-center gap-2 truncate">
+                          <LifeBuoy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">Support Access (2h)</span>
+                        </span>
+                      </button>
+                    )}
+
+                  {!isSupportView &&
+                    !isPlatformAdmin &&
+                    platformNotice?.globalFlags?.clientFeedback !== false && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          setFeedbackModalOpen(true);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 text-left text-xs font-semibold text-[#15548A] transition-colors hover:bg-white dark:border-[#2A2F38] dark:bg-[#13161B] dark:text-[#D1D5DB] dark:hover:bg-[#1E2229] dark:hover:text-[#F4C452]"
+                      >
+                        <span className="flex items-center gap-2 truncate">
+                          <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">Send Feedback</span>
+                        </span>
+                      </button>
+                    )}
 
                   <button
                     type="button"
@@ -879,35 +1096,69 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
                 )}
               </button>
 
-              {isOwnerOrAdmin && platformNotice?.globalFlags?.supportConsentToggle !== false && (
+              {isOwnerOrAdmin && (
                 <button
                   type="button"
-                  onClick={() => setConsentModalOpen(true)}
-                  aria-label="Support Access (2h)"
-                  title="Support Access (2h)"
+                  onClick={() => setBillingModalOpen(true)}
+                  aria-label="Plan & Billing Status"
+                  title={
+                    resolvedBillingSummary?.planName
+                      ? `Plan & Billing: ${resolvedBillingSummary.planName} (${billingStatusBadgeLabel || 'ACTIVE'})`
+                      : 'Plan & Billing Status'
+                  }
                   className={`w-full flex items-center gap-2.5 rounded-xl py-1.5 text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#15548A] dark:hover:text-[#F4C452] transition-colors ${
-                    isCollapsed ? 'justify-center px-2' : 'px-3'
+                    isCollapsed ? 'justify-center px-2' : 'justify-between px-3'
                   }`}
                 >
-                  <LifeBuoy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  {!isCollapsed && <span className="truncate">Support Access (2h)</span>}
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    {!isCollapsed && <span className="truncate">Plan &amp; Billing</span>}
+                  </span>
+                  {!isCollapsed && billingStatusBadgeLabel && (
+                    <span
+                      className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${getBillingStatusTone(
+                        billingStatusBadgeLabel
+                      )}`}
+                    >
+                      {billingStatusBadgeLabel}
+                    </span>
+                  )}
                 </button>
               )}
 
-              {!isPlatformAdmin && platformNotice?.globalFlags?.clientFeedback !== false && (
-                <button
-                  type="button"
-                  onClick={() => setFeedbackModalOpen(true)}
-                  aria-label="Send Feedback"
-                  title="Send Feedback"
-                  className={`w-full flex items-center gap-2.5 rounded-xl py-1.5 text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#15548A] dark:hover:text-[#F4C452] transition-colors ${
-                    isCollapsed ? 'justify-center px-2' : 'px-3'
-                  }`}
-                >
-                  <MessageSquarePlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  {!isCollapsed && <span className="truncate">Send Feedback</span>}
-                </button>
-              )}
+              {!isSupportView &&
+                isOwnerOrAdmin &&
+                platformNotice?.globalFlags?.supportConsentToggle !== false && (
+                  <button
+                    type="button"
+                    onClick={() => setConsentModalOpen(true)}
+                    aria-label="Support Access (2h)"
+                    title="Support Access (2h)"
+                    className={`w-full flex items-center gap-2.5 rounded-xl py-1.5 text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#15548A] dark:hover:text-[#F4C452] transition-colors ${
+                      isCollapsed ? 'justify-center px-2' : 'px-3'
+                    }`}
+                  >
+                    <LifeBuoy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    {!isCollapsed && <span className="truncate">Support Access (2h)</span>}
+                  </button>
+                )}
+
+              {!isSupportView &&
+                !isPlatformAdmin &&
+                platformNotice?.globalFlags?.clientFeedback !== false && (
+                  <button
+                    type="button"
+                    onClick={() => setFeedbackModalOpen(true)}
+                    aria-label="Send Feedback"
+                    title="Send Feedback"
+                    className={`w-full flex items-center gap-2.5 rounded-xl py-1.5 text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF] hover:bg-[#F7F8F7] dark:hover:bg-[#1E2229] hover:text-[#15548A] dark:hover:text-[#F4C452] transition-colors ${
+                      isCollapsed ? 'justify-center px-2' : 'px-3'
+                    }`}
+                  >
+                    <MessageSquarePlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    {!isCollapsed && <span className="truncate">Send Feedback</span>}
+                  </button>
+                )}
 
               <button
                 type="button"
@@ -960,7 +1211,109 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
 
         {/* Main Content */}
         <div className="flex-1 min-w-0 flex flex-col">
+          {/* Sticky, Non-Dismissible Admin Read-Only Support Mode Banner */}
+          {isSupportView && supportSession && (
+            <div
+              role="region"
+              aria-label="Read-Only Support Mode"
+              className="sticky top-16 z-40 border-b border-amber-300 bg-amber-50/95 px-3.5 py-2.5 text-xs text-amber-950 backdrop-blur-sm dark:border-amber-800/70 dark:bg-amber-950/90 dark:text-amber-100 sm:px-6 md:px-8"
+            >
+              <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <p className="font-bold leading-snug">
+                    READ-ONLY SUPPORT MODE: Viewing {supportSession.businessName} until{' '}
+                    {formatSupportExpiryIst(supportSession.expiresAt)}. All edits are disabled.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={exitingSupport}
+                  onClick={() => void handleExitSupportView()}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 shadow-2xs transition-colors hover:bg-amber-100 disabled:opacity-60 dark:border-amber-700 dark:bg-[#181B20] dark:text-amber-200 dark:hover:bg-[#232730]"
+                >
+                  {exitingSupport && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>Exit Support View</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Business Owner Active Inspection Banner with Instant Revoke */}
+          {!isSupportView &&
+            isOwnerOrAdmin &&
+            activeOwnerConsent &&
+            platformNotice?.globalFlags?.supportConsentToggle !== false && (
+            <div
+              role="status"
+              className="sticky top-16 z-40 border-b border-amber-300 bg-amber-50/95 px-3.5 py-2.5 text-xs text-amber-950 backdrop-blur-sm dark:border-amber-800/70 dark:bg-amber-950/90 dark:text-amber-100 sm:px-6 md:px-8"
+            >
+              <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <p className="font-semibold">
+                    DhaanyaOS Support Inspection is active until{' '}
+                    {formatSupportExpiryIst(activeOwnerConsent.expiresAt)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={revokingOwnerConsent}
+                  onClick={() => void handleOwnerRevokeConsentNow()}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3 py-1.5 text-xs font-bold text-red-700 shadow-2xs transition-colors hover:bg-red-50 disabled:opacity-60 dark:border-red-800 dark:bg-[#181B20] dark:text-red-300 dark:hover:bg-red-950/40"
+                >
+                  {revokingOwnerConsent && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>Revoke Access Now</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <main className="flex-1 w-full max-w-5xl mx-auto px-3.5 pt-5 pb-24 sm:px-6 sm:pt-6 sm:pb-24 md:px-8 md:pt-8 md:pb-28 lg:py-8">
+            {!isPlatformAdmin &&
+              !isSupportView &&
+              cachedApiBusiness?.accountStatus?.toUpperCase() === 'SUSPENDED' && (
+                <div
+                  role="alert"
+                  className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-900 dark:border-red-800/70 dark:bg-red-950/35 dark:text-red-200"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                    <div className="min-w-0">
+                      <p className="font-bold">Workspace Suspended</p>
+                      <p className="mt-0.5 opacity-90">
+                        {cachedApiBusiness.statusReason
+                          ? `Reason: ${cachedApiBusiness.statusReason}. `
+                          : ''}
+                        Operational actions are paused. You can still view Plan &amp; Billing Status or grant Support Access (2h).
+                      </p>
+                    </div>
+                  </div>
+                  {isOwnerOrAdmin && (
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setBillingModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3 py-1.5 text-xs font-bold text-red-800 transition-colors hover:bg-red-100/70 dark:border-red-800 dark:bg-[#181B20] dark:text-red-200 dark:hover:bg-red-950/60"
+                      >
+                        <CreditCard className="h-3.5 w-3.5" />
+                        <span>Plan &amp; Billing</span>
+                      </button>
+                      {platformNotice?.globalFlags?.supportConsentToggle !== false && (
+                        <button
+                          type="button"
+                          onClick={() => setConsentModalOpen(true)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3 py-1.5 text-xs font-bold text-red-800 transition-colors hover:bg-red-100/70 dark:border-red-800 dark:bg-[#181B20] dark:text-red-200 dark:hover:bg-red-950/60"
+                        >
+                          <LifeBuoy className="h-3.5 w-3.5" />
+                          <span>Support Access (2h)</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
             {!isPlatformAdmin && platformNotice && (
               <div className="space-y-2.5 mb-5">
                 {platformNotice.maintenanceMode?.enabled && (
@@ -1191,6 +1544,13 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
       />
 
       {isOwnerOrAdmin && (
+        <OwnerBillingModal
+          isOpen={billingModalOpen}
+          onClose={() => setBillingModalOpen(false)}
+        />
+      )}
+
+      {isOwnerOrAdmin && (
         <SupportConsentModal
           isOpen={consentModalOpen}
           onClose={() => setConsentModalOpen(false)}
@@ -1214,9 +1574,17 @@ const WorkspaceLayoutShell: React.FC<WorkspaceLayoutProps> = ({
 export const PersistentWorkspaceLayout: React.FC = () => {
   const { user } = useAuth();
   const { t } = useTranslation();
+  const { supportSession } = useSupportView();
 
   const initialApiBusiness = (() => {
+    const activeSupport = getSupportSession();
     const res = peekCachedCurrentBusiness();
+    if (activeSupport) {
+      return {
+        name: activeSupport.businessName,
+        role: res?.platformAdmin?.role || cachedWorkspaceIdentity?.role || 'PLATFORM_ADMIN',
+      };
+    }
     if (res?.platformAdmin?.role) {
       return {
         name:
@@ -1255,18 +1623,47 @@ export const PersistentWorkspaceLayout: React.FC = () => {
     }
 
     const latestCached = peekCachedCurrentBusiness();
-    if (latestCached?.platformAdmin?.role) {
+
+    if (supportSession) {
+      if (latestCached?.platformAdmin?.role) {
+        cachedWorkspaceIdentity = {
+          userId: user.id,
+          businessName:
+            latestCached.platformAdmin.role === 'SUPER_ADMIN'
+              ? 'DhaanyaOS Root Console'
+              : 'DhaanyaOS Ops Console',
+          role: latestCached.platformAdmin.role,
+        };
+      }
       setIdentity({
-        businessName:
-          latestCached.platformAdmin.role === 'SUPER_ADMIN'
-            ? 'DhaanyaOS Root Console'
-            : 'DhaanyaOS Ops Console',
+        businessName: supportSession.businessName,
+        role:
+          latestCached?.platformAdmin?.role ||
+          (cachedWorkspaceIdentity?.userId === user.id ? cachedWorkspaceIdentity.role : undefined) ||
+          'PLATFORM_ADMIN',
+      });
+      setIsBootstrappingShell(false);
+      return;
+    }
+
+    if (latestCached?.platformAdmin?.role) {
+      const adminBusinessName =
+        latestCached.platformAdmin.role === 'SUPER_ADMIN'
+          ? 'DhaanyaOS Root Console'
+          : 'DhaanyaOS Ops Console';
+      cachedWorkspaceIdentity = {
+        userId: user.id,
+        businessName: adminBusinessName,
+        role: latestCached.platformAdmin.role,
+      };
+      setIdentity({
+        businessName: adminBusinessName,
         role: latestCached.platformAdmin.role,
       });
       setIsBootstrappingShell(false);
       return;
     }
-    if (latestCached?.hasBusiness && latestCached.business) {
+    if (latestCached?.hasBusiness && latestCached.business && !latestCached.isSupportInspection) {
       setIdentity({
         businessName: latestCached.business.name,
         role: latestCached.business.role,
@@ -1275,30 +1672,45 @@ export const PersistentWorkspaceLayout: React.FC = () => {
       return;
     }
 
-    if (
+    const hasImmediateIdentity = Boolean(
       cachedWorkspaceIdentity?.userId === user.id &&
-      cachedWorkspaceIdentity.role &&
-      cachedWorkspaceIdentity.businessName
-    ) {
+        cachedWorkspaceIdentity.role &&
+        cachedWorkspaceIdentity.businessName
+    );
+    if (hasImmediateIdentity && cachedWorkspaceIdentity) {
       setIdentity({
         businessName: cachedWorkspaceIdentity.businessName,
         role: cachedWorkspaceIdentity.role,
       });
       setIsBootstrappingShell(false);
-      return;
     }
 
     let active = true;
-    setIsBootstrappingShell(true);
-    getCurrentBusiness()
+    if (!hasImmediateIdentity) {
+      setIsBootstrappingShell(true);
+    }
+    getCurrentBusiness({ forceRefresh: true })
       .then((res) => {
         if (!active) return;
-        if (res?.platformAdmin?.role) {
+        if (res?.isSupportInspection && res.hasBusiness && res.business) {
           setIdentity({
-            businessName:
-              res.platformAdmin.role === 'SUPER_ADMIN'
-                ? 'DhaanyaOS Root Console'
-                : 'DhaanyaOS Ops Console',
+            businessName: res.business.name,
+            role: res.platformAdmin?.role || 'PLATFORM_ADMIN',
+          });
+          return;
+        }
+        if (res?.platformAdmin?.role) {
+          const adminBusinessName =
+            res.platformAdmin.role === 'SUPER_ADMIN'
+              ? 'DhaanyaOS Root Console'
+              : 'DhaanyaOS Ops Console';
+          cachedWorkspaceIdentity = {
+            userId: user.id,
+            businessName: adminBusinessName,
+            role: res.platformAdmin.role,
+          };
+          setIdentity({
+            businessName: adminBusinessName,
             role: res.platformAdmin.role,
           });
           return;
@@ -1320,7 +1732,7 @@ export const PersistentWorkspaceLayout: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [supportSession, user?.id]);
 
   useEffect(() => {
     return onSessionInvalidated(() => {
@@ -1330,6 +1742,9 @@ export const PersistentWorkspaceLayout: React.FC = () => {
   }, []);
 
   const syncIdentity = useCallback((next: WorkspaceShellIdentity) => {
+    if (getSupportSession()) {
+      return;
+    }
     setIdentity((prev) => {
       const nextName = next.businessName || prev.businessName;
       const nextRole = next.role || prev.role;
@@ -1378,7 +1793,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
   const syncIdentity = shellContext?.syncIdentity;
 
   useEffect(() => {
-    if (!isInsideShell || !syncIdentity) return;
+    if (!isInsideShell || !syncIdentity || getSupportSession()) return;
     if (businessName || role) {
       syncIdentity({ businessName, role });
     }

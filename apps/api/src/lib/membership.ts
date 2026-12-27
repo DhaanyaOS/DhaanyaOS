@@ -1,20 +1,35 @@
 import { Response } from 'express';
 import { createUserSupabaseClient, supabaseAdmin } from './supabase.js';
+import { getActiveSupportContext } from './support-context.js';
 
 export interface ActiveCallerMembership {
   businessId: string;
   role: string;
 }
 
+export interface ResolveMembershipOptions {
+  allowSuspended?: boolean;
+}
+
 /**
  * Resolves the authenticated user's single unambiguous ACTIVE business membership.
  * Always filters by user_id = verified JWT user ID and status = 'ACTIVE'.
+ * In a verified Consented Read-Only Support View session, scopes safely to the consented business.
  */
 export async function resolveCallerActiveMembership(
   token: string,
   userId: string,
-  res: Response
+  res: Response,
+  options?: ResolveMembershipOptions
 ): Promise<ActiveCallerMembership | null> {
+  const supportCtx = getActiveSupportContext();
+  if (supportCtx) {
+    return {
+      businessId: supportCtx.businessId,
+      role: 'OWNER',
+    };
+  }
+
   const userClient = createUserSupabaseClient(token);
 
   const { data: memberships, error } = await userClient
@@ -60,27 +75,29 @@ export async function resolveCallerActiveMembership(
   }
 
   const activeBusinessId = memberships[0].business_id;
-  try {
-    const { data: bizStatus } = await supabaseAdmin
-      .from('businesses')
-      .select('account_status, status_reason')
-      .eq('id', activeBusinessId)
-      .maybeSingle();
+  if (!options?.allowSuspended) {
+    try {
+      const { data: bizStatus } = await supabaseAdmin
+        .from('businesses')
+        .select('account_status, status_reason')
+        .eq('id', activeBusinessId)
+        .maybeSingle();
 
-    if (bizStatus && String(bizStatus.account_status || '').toUpperCase() === 'SUSPENDED') {
-      res.status(403).json({
-        success: false,
-        error: {
-          message:
-            bizStatus.status_reason ||
-            'This business workspace is currently suspended. Contact DhaanyaOS support.',
-          code: 'BUSINESS_SUSPENDED',
-        },
-      });
-      return null;
+      if (bizStatus && String(bizStatus.account_status || '').toUpperCase() === 'SUSPENDED') {
+        res.status(403).json({
+          success: false,
+          error: {
+            message:
+              bizStatus.status_reason ||
+              'This business workspace is currently suspended. Contact DhaanyaOS support.',
+            code: 'BUSINESS_SUSPENDED',
+          },
+        });
+        return null;
+      }
+    } catch {
+      // Non-blocking fallback when admin status check cannot execute
     }
-  } catch {
-    // Non-blocking fallback when admin status check cannot execute
   }
 
   return {

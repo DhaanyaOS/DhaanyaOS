@@ -1,6 +1,7 @@
 import { supabase, isInvalidAuthSessionError, clearLocalAuthSession } from './supabase';
 import { reportBackendStatus } from './backendStatus';
 import { fetchWithSwrCache, invalidateQueryTags, peekQueryCache } from './queryCache';
+import { clearSupportSession, getSupportSession } from './supportMode';
 
 export type BusinessType = 'DAL_MILL' | 'TRADING' | 'BOTH';
 export type BusinessLanguage = 'en' | 'hi' | 'mr';
@@ -22,8 +23,81 @@ export interface PlatformAdminSummary {
   email: string | null;
 }
 
+export interface BusinessBillingSummary {
+  assigned: boolean;
+  status: 'TRIAL' | 'ACTIVE' | 'GRACE' | 'EXPIRED' | null;
+  planCode: string | null;
+  planName: string | null;
+  priceInrMonthly: number | null;
+  trialEndsAt: string | null;
+  currentPeriodEndsAt: string | null;
+}
+
+export interface BusinessBillingDetailResponse {
+  business: {
+    id: string;
+    name: string;
+    accountStatus: string;
+    statusReason: string | null;
+  };
+  subscription: {
+    assigned: boolean;
+    status: 'TRIAL' | 'ACTIVE' | 'GRACE' | 'EXPIRED' | null;
+    trialEndsAt: string | null;
+    currentPeriodEndsAt: string | null;
+    updatedAt: string | null;
+    plan: {
+      id: string;
+      code: string;
+      name: string;
+      priceInrMonthly: number;
+      maxWarehouses: number | null;
+      maxEmployees: number | null;
+      isActive: boolean;
+    } | null;
+  };
+  limits: {
+    maxWarehouses: number | null;
+    maxEmployees: number | null;
+    maxDailySubmissions: number | null;
+  };
+  usage: {
+    warehouses: number;
+    employees: number;
+  };
+  invoices: Array<{
+    id: string;
+    invoiceNumber: string;
+    billingLegalName: string;
+    gstin: string | null;
+    amountInr: number;
+    gstAmountInr: number;
+    totalAmountInr: number;
+    paymentMode: string;
+    referenceId: string | null;
+    paidAt: string;
+    periodStart: string;
+    periodEnd: string;
+    retainUntil: string;
+  }>;
+}
+
 export interface BusinessStatusResponse {
   hasBusiness: boolean;
+  isSupportInspection?: boolean;
+  supportInspection?: {
+    grantId: string | null;
+    businessId: string;
+    businessName: string;
+    expiresAt: string | null;
+  };
+  activeSupportConsent?: {
+    id: string;
+    reason: string | null;
+    expiresAt: string;
+    createdAt: string;
+  } | null;
+  billingSummary?: BusinessBillingSummary | null;
   business: BusinessData | null;
   platformAdmin?: PlatformAdminSummary | null;
 }
@@ -215,6 +289,22 @@ export async function checkSystemHealth(signal?: AbortSignal): Promise<boolean> 
   }
 }
 
+function shouldAttachSupportHeader(url: string): boolean {
+  try {
+    const pathname = new URL(url, window.location.origin).pathname;
+    if (
+      pathname.startsWith('/api/admin') ||
+      pathname === '/api/health' ||
+      pathname === '/api/platform-notice'
+    ) {
+      return false;
+    }
+    return pathname.startsWith('/api/');
+  } catch {
+    return false;
+  }
+}
+
 async function performAuthFetch(
   url: string,
   options: RequestInit,
@@ -224,6 +314,12 @@ async function performAuthFetch(
   headers.set('Content-Type', 'application/json');
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const supportSession = getSupportSession();
+  const attachedSupportHeader = Boolean(supportSession && shouldAttachSupportHeader(url));
+  if (attachedSupportHeader && supportSession) {
+    headers.set('X-Support-Business-Id', supportSession.businessId);
   }
 
   try {
@@ -236,6 +332,16 @@ async function performAuthFetch(
     } else {
       reportBackendStatus('online');
     }
+
+    if (res.status === 403 && attachedSupportHeader) {
+      const errBody = await res.clone().json().catch(() => null);
+      if (errBody?.error?.code === 'SUPPORT_CONSENT_REQUIRED') {
+        clearSupportSession(
+          'Support inspection ended automatically because Business Owner consent expired or was revoked.'
+        );
+      }
+    }
+
     return res;
   } catch (err) {
     if (!options.signal?.aborted) {
@@ -331,6 +437,24 @@ export async function getCurrentBusiness(options?: {
       forceRefresh: options?.forceRefresh,
     }
   );
+}
+
+/**
+ * Retrieve the Owner's business billing plan, limits/usage, and GST invoice ledger
+ */
+export async function getBusinessBilling(): Promise<BusinessBillingDetailResponse> {
+  const res = await fetchWithAuth('/api/businesses/billing', {
+    method: 'GET',
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(
+      json?.error?.message || `Failed to fetch billing plan status: HTTP ${res.status}`
+    );
+  }
+
+  return json.data as BusinessBillingDetailResponse;
 }
 
 /**

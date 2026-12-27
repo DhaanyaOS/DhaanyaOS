@@ -5,7 +5,8 @@ import { requirePlatformAdmin } from '../../middleware/platform-admin.js';
 import { supabaseAdmin } from '../../lib/supabase.js';
 import { resolveCallerActiveMembership, isOwnerOrAdminRole } from '../../lib/membership.js';
 import { scrubPii } from '../../lib/pii-scrubber.js';
-import { recordPlatformAudit, recordPlatformError } from '../../lib/platform-audit.js';
+import { extractClientIp, recordPlatformAudit, recordPlatformError } from '../../lib/platform-audit.js';
+import { formatIstTimestamp, isSupportConsentGloballyEnabled } from '../../lib/support-context.js';
 
 export const adminSupportRouter = Router();
 export const clientSupportRouter = Router();
@@ -237,7 +238,9 @@ clientSupportRouter.post('/client-error', requireAuth, async (req: Request, res:
 });
 
 clientSupportRouter.get('/consent', requireAuth, async (req: Request, res: Response): Promise<void> => {
-  const membership = await resolveCallerActiveMembership(req.token!, req.user!.id, res);
+  const membership = await resolveCallerActiveMembership(req.token!, req.user!.id, res, {
+    allowSuspended: true,
+  });
   if (!membership) return;
 
   if (!isOwnerOrAdminRole(membership.role)) {
@@ -245,6 +248,12 @@ clientSupportRouter.get('/consent', requireAuth, async (req: Request, res: Respo
       success: false,
       error: { message: 'Only Business Owners can manage support inspection consent.', code: 'FORBIDDEN' },
     });
+    return;
+  }
+
+  const globallyEnabled = await isSupportConsentGloballyEnabled(supabaseAdmin);
+  if (!globallyEnabled) {
+    res.status(200).json({ success: true, data: { activeGrant: null, globallyEnabled: false } });
     return;
   }
 
@@ -268,13 +277,27 @@ clientSupportRouter.get('/consent', requireAuth, async (req: Request, res: Respo
 });
 
 clientSupportRouter.post('/consent', requireAuth, async (req: Request, res: Response): Promise<void> => {
-  const membership = await resolveCallerActiveMembership(req.token!, req.user!.id, res);
+  const membership = await resolveCallerActiveMembership(req.token!, req.user!.id, res, {
+    allowSuspended: true,
+  });
   if (!membership) return;
 
   if (!isOwnerOrAdminRole(membership.role)) {
     res.status(403).json({
       success: false,
       error: { message: 'Only Business Owners can grant support inspection consent.', code: 'FORBIDDEN' },
+    });
+    return;
+  }
+
+  const globallyEnabled = await isSupportConsentGloballyEnabled(supabaseAdmin);
+  if (!globallyEnabled) {
+    res.status(403).json({
+      success: false,
+      error: {
+        message: 'Support inspection consent is disabled globally by platform configuration.',
+        code: 'FEATURE_DISABLED',
+      },
     });
     return;
   }
@@ -318,7 +341,9 @@ clientSupportRouter.post('/consent', requireAuth, async (req: Request, res: Resp
 });
 
 clientSupportRouter.delete('/consent', requireAuth, async (req: Request, res: Response): Promise<void> => {
-  const membership = await resolveCallerActiveMembership(req.token!, req.user!.id, res);
+  const membership = await resolveCallerActiveMembership(req.token!, req.user!.id, res, {
+    allowSuspended: true,
+  });
   if (!membership) return;
 
   if (!isOwnerOrAdminRole(membership.role)) {
@@ -329,15 +354,91 @@ clientSupportRouter.delete('/consent', requireAuth, async (req: Request, res: Re
     return;
   }
 
+  const globallyEnabled = await isSupportConsentGloballyEnabled(supabaseAdmin);
+  if (!globallyEnabled) {
+    res.status(200).json({ success: true, data: { activeGrant: null, globallyEnabled: false } });
+    return;
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data: activeGrants } = await supabaseAdmin
+    .from('support_inspection_grants')
+    .select('id, business_id, expires_at')
+    .eq('business_id', membership.businessId)
+    .is('revoked_at', null);
+
   const { error } = await supabaseAdmin
     .from('support_inspection_grants')
-    .update({ revoked_at: new Date().toISOString() })
+    .update({ revoked_at: nowIso })
     .eq('business_id', membership.businessId)
     .is('revoked_at', null);
 
   if (error) {
     res.status(500).json({ success: false, error: { message: error.message, code: 'CONSENT_REVOKE_FAILED' } });
     return;
+  }
+
+  // Record SUPPORT_VIEW_REVOKED boundary in platform_admin_audit_logs for each active grant revoked.
+  if (activeGrants && activeGrants.length > 0) {
+    const clientIp = extractClientIp(req);
+    const timestampIst = formatIstTimestamp(nowIso);
+    const userAgent =
+      typeof req.headers['user-agent'] === 'string'
+        ? req.headers['user-agent'].slice(0, 300)
+        : null;
+
+    // Resolve inspecting operator (latest SUPPORT_VIEW_STARTED) or fallback active SUPER_ADMIN
+    const { data: fallbackRootAdmin } = await supabaseAdmin
+      .from('platform_admins')
+      .select('id, user_id, role')
+      .eq('is_active', true)
+      .eq('role', 'SUPER_ADMIN')
+      .limit(1)
+      .maybeSingle();
+
+    for (const grant of activeGrants) {
+      const { data: startLog } = await supabaseAdmin
+        .from('platform_admin_audit_logs')
+        .select('actor_user_id, actor_role, diff_json')
+        .eq('action', 'SUPPORT_VIEW_STARTED')
+        .eq('target_business_id', membership.businessId)
+        .filter('diff_json->>consent_id', 'eq', grant.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const startDiff = (startLog?.diff_json || {}) as Record<string, unknown>;
+      const auditActorUserId = startLog?.actor_user_id || fallbackRootAdmin?.user_id || null;
+      const auditActorRole = startLog?.actor_role || fallbackRootAdmin?.role || null;
+      const inspectingAdminId =
+        typeof startDiff.admin_id === 'string' ? startDiff.admin_id : fallbackRootAdmin?.id ?? null;
+
+      if (auditActorUserId && auditActorRole) {
+        const { error: auditErr } = await supabaseAdmin.from('platform_admin_audit_logs').insert({
+          actor_user_id: auditActorUserId,
+          actor_role: auditActorRole,
+          action: 'SUPPORT_VIEW_REVOKED',
+          target_type: 'BUSINESS',
+          target_id: membership.businessId,
+          target_business_id: membership.businessId,
+          reason: 'Business Owner clicked Revoke Access Now',
+          diff_json: {
+            admin_id: inspectingAdminId,
+            admin_role: auditActorRole,
+            business_id: membership.businessId,
+            consent_id: grant.id,
+            revoked_by_owner_user_id: req.user!.id,
+            ip_address: clientIp,
+            timestamp_ist: timestampIst,
+          },
+          ip_address: clientIp,
+          user_agent: userAgent,
+        });
+        if (auditErr) {
+          console.warn('[Client Support] Could not log SUPPORT_VIEW_REVOKED audit:', auditErr.message);
+        }
+      }
+    }
   }
 
   res.status(200).json({ success: true, data: { revoked: true } });

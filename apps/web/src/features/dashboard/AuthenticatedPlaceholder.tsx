@@ -6,10 +6,12 @@ import {
   AlertTriangle,
   Warehouse as WarehouseIcon,
   ArrowRight,
+  CreditCard,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { WorkspaceLayout } from '../../components/WorkspaceLayout';
+import { OwnerBillingModal, getBillingStatusTone } from '../../components/OwnerBillingModal';
 import { useQueryTagSync } from '../../hooks/useQueryTagSync';
 import { CommodityStockOverview } from './CommodityStockOverview';
 import {
@@ -23,6 +25,7 @@ import {
   peekCachedCurrentBusiness,
   peekCachedStockOverview,
   peekCachedWarehouses,
+  BusinessBillingSummary,
   BusinessData,
   StockOverviewResponse,
   Warehouse,
@@ -47,6 +50,10 @@ export const AuthenticatedPlaceholder: React.FC = () => {
     !(cachedBusiness && cachedWarehousesRes && cachedOverview)
   );
   const [business, setBusiness] = useState<BusinessData | null>(cachedBusiness);
+  const [billingSummary, setBillingSummary] = useState<BusinessBillingSummary | null>(
+    cachedBusinessRes?.billingSummary ?? null
+  );
+  const [billingModalOpen, setBillingModalOpen] = useState(false);
   const [warehouses, setWarehouses] = useState<Warehouse[]>(cachedWarehousesRes?.warehouses || []);
   const [stockOverview, setStockOverview] = useState<StockOverviewResponse | null>(
     cachedOverview || null
@@ -101,6 +108,7 @@ export const AuthenticatedPlaceholder: React.FC = () => {
 
         // Priority stage 1: show the top Business Identity Card immediately
         setBusiness(result.business);
+        setBillingSummary(result.billingSummary ?? null);
         setIsLoading(false);
 
         // Priority stage 2: load warehouse counts and commodity stock for the overview.
@@ -183,23 +191,57 @@ export const AuthenticatedPlaceholder: React.FC = () => {
         <div className="space-y-6">
           {/* Business Identity Card */}
           <div className="bg-white dark:bg-[#181B20] border border-[#E5E9EF] dark:border-[#2A2F38] rounded-2xl p-6 sm:p-8 shadow-xs transition-colors duration-200 space-y-6">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#ECEEF2] tracking-tight flex items-center gap-3">
-                <span className="inline-flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl border border-[#15548A]/15 bg-[#15548A]/[0.08] text-[#15548A] shadow-2xs dark:border-[#323843] dark:bg-[#232730] dark:text-[#F4C452]">
-                  <Building2 className="h-5 w-5 sm:h-6 sm:w-6 stroke-[2.1]" />
-                </span>
-                <span>{business?.name}</span>
-              </h1>
-              <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#9CA3AF]">
-                {t.workspace.welcomePrefix}{' '}
-                <span className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
-                  {user?.user_metadata?.full_name || user?.email}
-                </span>{' '}
-                — {t.workspace.shellTitle}
-              </p>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202B36] dark:text-[#ECEEF2] tracking-tight flex items-center gap-3">
+                  <span className="inline-flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl border border-[#15548A]/15 bg-[#15548A]/[0.08] text-[#15548A] shadow-2xs dark:border-[#323843] dark:bg-[#232730] dark:text-[#F4C452]">
+                    <Building2 className="h-5 w-5 sm:h-6 sm:w-6 stroke-[2.1]" />
+                  </span>
+                  <span>{business?.name}</span>
+                </h1>
+                <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#9CA3AF]">
+                  {t.workspace.welcomePrefix}{' '}
+                  <span className="font-semibold text-[#202B36] dark:text-[#ECEEF2]">
+                    {user?.user_metadata?.full_name || user?.email}
+                  </span>{' '}
+                  — {t.workspace.shellTitle}
+                </p>
+              </div>
+
+              {(billingSummary || business?.accountStatus) && (
+                <button
+                  type="button"
+                  onClick={() => setBillingModalOpen(true)}
+                  className="inline-flex self-start items-center gap-2 rounded-xl border border-[#E5E9EF] bg-[#F7F8F7] px-3 py-2 text-left text-xs transition-colors hover:border-[#15548A]/35 hover:bg-white dark:border-[#2A2F38] dark:bg-[#13161B] dark:hover:border-[#4B5563] dark:hover:bg-[#1E2229]"
+                >
+                  <CreditCard className="h-4 w-4 shrink-0 text-[#15548A] dark:text-[#F4C452]" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] dark:text-[#9CA3AF]">
+                      {billingSummary?.planName || 'Plan & Billing'}
+                    </p>
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${getBillingStatusTone(
+                          billingSummary?.status || business?.accountStatus
+                        )}`}
+                      >
+                        {billingSummary?.status || business?.accountStatus || 'ACTIVE'}
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#15548A] dark:text-[#F4C452]">
+                        View details
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              )}
             </div>
 
           </div>
+
+          <OwnerBillingModal
+            isOpen={billingModalOpen}
+            onClose={() => setBillingModalOpen(false)}
+          />
 
           {isSummaryLoading ? (
             <DashboardStockOverviewSkeleton />
